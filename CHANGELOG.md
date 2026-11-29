@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.30.3](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.30.2...v1.30.3) (2026-11-29)
+
+
+### Bug Fixes
+
+* refresh expired DeepThinking group QR code ([#334](https://github.com/songoao25/dsh-bottom-info-bar/issues/334)) ([1c3fa7d](https://github.com/songoao25/dsh-bottom-info-bar/commit/1c3fa7d609b56e7019e489697567babd8c78c2bc))
+
 ## [1.30.2](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.30.1...v1.30.2) (2026-11-27)
 
 
