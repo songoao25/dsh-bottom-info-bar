@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.30.4](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.30.3...v1.30.4) (2026-11-30)
+
+
+### Bug Fixes
+
+* set busy_timeout on ledger read connections to stop database-is-locked CI flakes ([#338](https://github.com/songoao25/dsh-bottom-info-bar/issues/338)) ([d3957e9](https://github.com/songoao25/dsh-bottom-info-bar/commit/d3957e9543e3c97646e8951a6308bab0c5b51456))
+
 ## [1.30.3](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.30.2...v1.30.3) (2026-11-29)
 
 
