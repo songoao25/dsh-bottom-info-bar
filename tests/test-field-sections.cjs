@@ -235,7 +235,8 @@ const bibSetFieldBlocks = (function () {
     !textOf(groups({ ...props, searchActive: true, matchesSearch: () => false })).includes(t('group.native.desc.pills')), true);
   // 2026-11-13 用户拍板：goOnly 字段（DSH Go 宽屏增量列）只在 Go 配置页列开关；
   // 桌面设置页不摆「点了没效果」的行，也不计入启用/搜索计数。
-  const goOnlyIds = ['todaySpend', 'last30dSpend'];
+  // issue #341：今天花费有了桌面渲染分支，不再是 goOnly；只剩近 30 天花费仍 goOnly。
+  const goOnlyIds = ['last30dSpend'];
   check('桌面设置页（含搜索/启用计数）不列 goOnly 字段',
     !goOnlyIds.some(id => settingsFieldsForPage(true).some(f => f.id === id))
     && !goOnlyIds.some(id => settingsFieldsForPage(false).some(f => f.id === id)), true);
@@ -243,6 +244,10 @@ const bibSetFieldBlocks = (function () {
     goOnlyIds.every(id => fieldsForHost(true).some(f => f.id === id))
     && clientSrc.indexOf('settingsFieldsForHost(deps.nativePills)') > 0
     && clientSrc.indexOf('BIB_GO_COST_FIELDS = [\'sessionCost\', \'todaySpend\', \'last30dSpend\'') > 0, true);
+  check('桌面设置页列出今天花费（issue #341：有桌面渲染分支，不再 goOnly；通用小节）',
+    rowIdsOf(modern).includes('todaySpend')
+    && rowIdsOf(legacy).includes('todaySpend')
+    && idsInSection('common').includes('todaySpend'), true);
 }
 
 // ---------- ⑤ 入库产物一致（lib/ 是构建产物，必须已重建） ----------

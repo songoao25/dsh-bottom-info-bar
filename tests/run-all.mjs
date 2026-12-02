@@ -68,6 +68,7 @@ const cases = [
   ['test-connection-compat（Issue #313 DSH 0.2.3 移除 requestRejection 后 RPC 不得 500）', ['tests/test-connection-compat.mjs'], join(root), process.execPath],
   ['test-field-config-client（v1.9 PR2 客户端过滤/零回归着色/注册表一致性）', ['tests/test-field-config-client.cjs'], join(root), process.execPath],
   ['test-field-sections（设置页小节：完整划分 / 文案成对 / 与 group 及显隐零耦合）', ['tests/test-field-sections.cjs'], join(root), process.execPath],
+  ['test-desktop-today-spend（issue #341：桌面主行今天花费 / 开关 / 两密度 / 设置页）', ['tests/test-desktop-today-spend.cjs'], join(root), process.execPath],
   ['test-usage-stream-ledger（每次回答只记一笔）', ['tests/test-usage-stream-ledger.mjs'], join(root), process.execPath],
   ['test-host-regressions（host.js 审计必修项回归）', ['tests/test-host-regressions.mjs'], join(root), process.execPath],
   ['test-subscription-providers-consistency（共享常量单一生源一致性）', ['tests/test-subscription-providers-consistency.cjs'], join(root), process.execPath],
