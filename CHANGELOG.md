@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.31.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.30.4...v1.31.0) (2026-12-02)
+
+
+### Features
+
+* **desktop:** show today's spend next to session spend ([#342](https://github.com/songoao25/dsh-bottom-info-bar/issues/342)) ([399d358](https://github.com/songoao25/dsh-bottom-info-bar/commit/399d358ebfda5c4cc5c73f94639aec31faa21f7b))
+
 ## [1.30.4](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.30.3...v1.30.4) (2026-11-30)
 
 
