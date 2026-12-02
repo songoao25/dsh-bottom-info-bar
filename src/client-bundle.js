@@ -281,9 +281,10 @@ function settingsFieldsForHost(pills) {
     return !NATIVE_PILL_FIELDS.some(function (entry) { return entry.fieldId === field.id; });
   });
 }
-// 桌面设置页的字段清单：goOnly 字段（今天花费 / 近 30 天花费这类 DSH Go 宽屏增量列）
+// 桌面设置页的字段清单：goOnly 字段（近 30 天花费这类 DSH Go 宽屏增量列）
 // 只在 Go 配置页出现。桌面信息栏没有对应渲染分支，开关在这里点了没有效果，
 // 所以桌面设置页既不列行、也不计入「已启用 N 项」（用户 2026-11-13 拍板）。
+// 今天花费自 issue #341 起有了桌面渲染分支，不再是 goOnly，桌面设置页照常列行并计入启用数。
 // Go 配置页仍走 settingsFieldsForHost 全量，行为不变。
 function settingsFieldsForPage(pills) {
   return settingsFieldsForHost(pills).filter(function (field) { return field.goOnly !== true; });
@@ -5330,6 +5331,25 @@ module.exports = {
             groups.push(fieldSpan('sessionCost', 'convo', React.createElement('span', {
               title: costTitle.join('\n') },
               metric(t('ui.session'), costTxt))));
+          }
+          // 今天花费（issue #341）：桌面主行紧跟「会话」右侧；与 sessionCost 同一入口，
+          // 订阅·充值余额形态同样受益（共用 pushSessionCost）；Go 宽屏增量列不受影响。
+          // 数值取 usage.todaySpend（与悬停「今天」同源：当前服务商账户＋币种、北京时间当天、
+          // 含子代理）；null / 非有限数不渲染、不占位；今天尚未花费时显示 ¥0.000
+          // （与新会话 ¥0.000 同一口径）。显示货币换算与「会话」一致：与悬停「今天」行
+          // 同取 hoverNative（usdSymbol ? 'USD' : 'CNY'），主行与悬停两个数永远相同。
+          // 注意：hoverNative 只在上面的 sessionCost 分支内声明，这里按同一规则现算，
+          // 不能直接引用（sessionCost 关掉时上面整个分支不执行）。
+          if (fieldVisible('todaySpend') && usg.todaySpend != null && isFinite(usg.todaySpend)) {
+            const todayNative = usdSymbol ? 'USD' : 'CNY';
+            const todayParts = displayMoneyParts(todayNative, usg.todaySpend, 3);
+            // 标签用短式「今天」（与「本会话」平行；设置页与 Go 增量列用长式
+            // field.todaySpend.label「今天花费」）。ui.today 是「今天 {symbol}{value}」的
+            // 整句模板，沿用 Go 明细行同一招取裸标签。
+            const todayLabel = t('ui.today', { symbol: '¥', value: '' }).replace(/\s*¥?\s*$/, '').trim();
+            groups.push(fieldSpan('todaySpend', 'today', React.createElement('span', {
+              title: t('field.todaySpend.note') },
+              metric(todayLabel, todayParts.symbol + todayParts.text))));
           }
         } else if (errs.usage) {
           trailingErrorGroups.push(fieldSpan('usageError', 'usageerr',

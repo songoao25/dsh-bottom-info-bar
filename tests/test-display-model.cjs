@@ -254,7 +254,8 @@ const SCENARIOS = [
     name: '余额制峰谷（DeepSeek 形态）',
     provider: 'deepseek', model: 'deepseek-chat', modelName: 'DeepSeek Chat',
     // 这四条曾经都是"只有完整模式才显示"：余额 / 高峰时段 / 距高峰倒计时 / 本会话花费
-    expect: ['customText', 'mainTime', 'anchorGroup', 'balance', 'period', 'countdown', 'sessionCost', 'contextUsage'],
+    // issue #341：今天花费补到桌面主行、紧跟本会话花费之后，两种密度都要出现。
+    expect: ['customText', 'mainTime', 'anchorGroup', 'balance', 'period', 'countdown', 'sessionCost', 'todaySpend', 'contextUsage'],
     reply: function (method) {
       if (method === 'getPricing') return jsonOk({ provider: 'deepseek', model: 'deepseek-chat', modelDisplay: 'DeepSeek Chat', mode: 'peak-valley', period: 'peak', prices: { inputCacheMiss: 2, inputCacheHit: 0.5, output: 8 }, nextSwitch: { at: NOW + 90 * MINUTE, atLabel: '23:30' } });
       if (method === 'getBillingMode') return jsonOk({ provider: 'deepseek', model: 'deepseek-chat', mode: 'balance' });
