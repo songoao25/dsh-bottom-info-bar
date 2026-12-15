@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.31.1](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.31.0...v1.31.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* write CSV cost as a plain decimal so spreadsheets sum it (issue [#354](https://github.com/songoao25/dsh-bottom-info-bar/issues/354)) ([#355](https://github.com/songoao25/dsh-bottom-info-bar/issues/355)) ([67a5a3e](https://github.com/songoao25/dsh-bottom-info-bar/commit/67a5a3eac8f0e6e6ebc0f2f52b36af52867c0f64))
+
 ## [1.31.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.30.4...v1.31.0) (2026-12-02)
 
 
