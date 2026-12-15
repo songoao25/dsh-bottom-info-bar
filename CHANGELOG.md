@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.31.2](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.31.1...v1.31.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* recognize qwen-token-plan-individual-cn as an Alibaba CN subscription provider (issue [#357](https://github.com/songoao25/dsh-bottom-info-bar/issues/357)) ([#358](https://github.com/songoao25/dsh-bottom-info-bar/issues/358)) ([2fff296](https://github.com/songoao25/dsh-bottom-info-bar/commit/2fff296759ba99d35830365e3def9b2204201a56))
+
 ## [1.31.1](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.31.0...v1.31.1) (2026-12-15)
 
 
