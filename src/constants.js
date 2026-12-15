@@ -3,7 +3,7 @@
 // v1.7：新增小米 MiMo Token Plan 三集群（月度 Credits 额度窗）
 // v1.16.0：新增 MiniMax（海螺）Token Plan 双站点（Global minimax / CN minimax-cn，5 小时 + 周窗口）
 // v1.22.0：新增阿里 Token Plan 中国站/国际站（百炼 Credits 订阅，月度窗口）与 Kimi For Coding（5 小时 + 周窗口）
-export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'kimi-coding']
+export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'kimi-coding']
 // 云账单 provider 集合：这些 provider 走"账单型"显示（本月真实花费 / 预算%），与余额型/额度型互斥（FR-14）
 export const BILLING_PROVIDERS = ['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface']
 
@@ -35,7 +35,7 @@ export const CREDENTIAL_CATALOG = [
     id: 'alibaba',
     labelKey: 'ui.qwenTokenPlan',
     mode: 'subscription',
-    providers: ['qwen-token-plan', 'qwen-token-plan-cn', 'qwen-token-plan-individual'],
+    providers: ['qwen-token-plan', 'qwen-token-plan-cn', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn'],
     official: true,
     verification: 'unverified',
     detectRefs: ['QWEN_TOKEN_PLAN_API_KEY', 'QWEN_TOKEN_PLAN_CN_API_KEY'],
@@ -240,7 +240,7 @@ export const DSH_PRESET_PROVIDERS = [
   'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'deepseek', 'fireworks', 'github-copilot',
   'google', 'google-vertex', 'groq', 'huggingface', 'kimi-coding', 'minimax', 'minimax-cn',
   'mistral', 'moonshotai', 'moonshotai-cn', 'nvidia', 'openai', 'openai-codex', 'opencode',
-  'opencode-go', 'openrouter', 'qwen-token-plan', 'qwen-token-plan-cn', 'qwen-token-plan-individual',
+  'opencode-go', 'openrouter', 'qwen-token-plan', 'qwen-token-plan-cn', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn',
   'together', 'vercel-ai-gateway', 'xai', 'xiaomi', 'xiaomi-token-plan-ams',
   'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'zai', 'zai-coding-cn',
 ]
@@ -249,7 +249,7 @@ export const DSH_PRESET_PROVIDERS = [
 // 汇总，绝不把不同币种换算或伪装为账户余额。跨区同名模型必须在此处显式分开。
 export const PROVIDER_DEFAULT_CURRENCY = {
   'deepseek': 'CNY', 'deepseek-official': 'CNY', 'moonshotai-cn': 'CNY', 'stepfun': 'CNY',
-  'xiaomi': 'CNY', 'xiaomi-token-plan-cn': 'CNY', 'qwen-token-plan-cn': 'CNY', 'minimax-cn': 'CNY',
+  'xiaomi': 'CNY', 'xiaomi-token-plan-cn': 'CNY', 'qwen-token-plan-cn': 'CNY', 'qwen-token-plan-individual-cn': 'CNY', 'minimax-cn': 'CNY',
   'ant-ling': 'USD', 'anthropic': 'USD', 'amazon-bedrock': 'USD', 'azure-openai-responses': 'USD',
   'baseten': 'USD', 'cerebras': 'USD', 'cloudflare-ai-gateway': 'USD', 'cloudflare-workers-ai': 'USD',
   'fireworks': 'USD', 'github-copilot': 'USD', 'google': 'USD', 'google-vertex': 'USD', 'groq': 'USD',
@@ -345,6 +345,7 @@ export const PROVIDER_IDENTITY = {
   'qwen-token-plan': { account: 'qwen-token-plan', subscription: 'alibaba-intl', billing: null },
   'qwen-token-plan-cn': { account: 'qwen-token-plan-cn', subscription: 'alibaba-cn', billing: null },
   'qwen-token-plan-individual': { account: 'qwen-token-plan-individual', subscription: 'alibaba-intl', billing: null },
+  'qwen-token-plan-individual-cn': { account: 'qwen-token-plan-individual-cn', subscription: 'alibaba-cn', billing: null },
   'vercel-ai-gateway': { account: 'vercel-ai-gateway', subscription: null, billing: null },
   'xai': { account: 'xai', subscription: null, billing: null },
 }

@@ -315,7 +315,7 @@ async function main() {
   }).map(function (entry) { return entry.id }), [])
   const alibabaEntry = catalog.filter(function (entry) { return entry.id === 'alibaba' })[0]
   const kimiEntry = catalog.filter(function (entry) { return entry.id === 'kimi-coding' })[0]
-  ok('A22 阿里三条额度 provider 都登记在 alibaba 目录', ['qwen-token-plan', 'qwen-token-plan-cn', 'qwen-token-plan-individual'].every(function (provider) {
+  ok('A22 阿里四条额度 provider 都登记在 alibaba 目录', ['qwen-token-plan', 'qwen-token-plan-cn', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn'].every(function (provider) {
     return alibabaEntry.providers.indexOf(provider) >= 0
   }))
   check('A23 kimi-coding 的 oauthRecord 与 host 只读凭据记录键一致', [kimiEntry.oauthRecord, KIMI_CODING_RECORD_KEY],

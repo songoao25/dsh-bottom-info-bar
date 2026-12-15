@@ -825,32 +825,32 @@ async function main() {
   check('F34 凭据服务优先于环境变量', kimiCtxEnvH.calls[0].init.headers.Authorization, 'Bearer ctx-key')
 
   // ================= G) 常量 / 接线 / 文案一致性 =================
-  ok('G1 SUBSCRIPTION_PROVIDERS 含四个新 id',
-    ['qwen-token-plan', 'qwen-token-plan-cn', 'qwen-token-plan-individual', 'kimi-coding'].every(function (id) {
+  ok('G1 SUBSCRIPTION_PROVIDERS 含五个新 id',
+    ['qwen-token-plan', 'qwen-token-plan-cn', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'kimi-coding'].every(function (id) {
       return SUBSCRIPTION_PROVIDERS.indexOf(id) >= 0
     }), JSON.stringify(SUBSCRIPTION_PROVIDERS))
-  ok('G2 DSH_PRESET_PROVIDERS 含阿里三 id 与 kimi-coding',
-    ['qwen-token-plan', 'qwen-token-plan-cn', 'qwen-token-plan-individual', 'kimi-coding'].every(function (id) {
+  ok('G2 DSH_PRESET_PROVIDERS 含阿里四 id 与 kimi-coding',
+    ['qwen-token-plan', 'qwen-token-plan-cn', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'kimi-coding'].every(function (id) {
       return DSH_PRESET_PROVIDERS.indexOf(id) >= 0
     }))
-  check('G3 阿里三 id 的订阅源：intl / cn / intl',
-    ['qwen-token-plan', 'qwen-token-plan-cn', 'qwen-token-plan-individual'].map(function (id) {
+  check('G3 阿里四 id 的订阅源：intl / cn / intl / cn（issue #357 个人版中国站挂 alibaba-cn）',
+    ['qwen-token-plan', 'qwen-token-plan-cn', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn'].map(function (id) {
       return PROVIDER_IDENTITY[id] && PROVIDER_IDENTITY[id].subscription
-    }), ['alibaba-intl', 'alibaba-cn', 'alibaba-intl'])
+    }), ['alibaba-intl', 'alibaba-cn', 'alibaba-intl', 'alibaba-cn'])
   check('G4 kimi-coding 的订阅源 = kimi-coding', PROVIDER_IDENTITY['kimi-coding'] && PROVIDER_IDENTITY['kimi-coding'].subscription, 'kimi-coding')
   // 2026-11-12：fetch 外包了 annotateSubscriptionNoKey（no-key 引导参数），断言放宽到「仍接同一 fetch 函数」
   ok('G5 host.js：alibaba-cn / alibaba-intl 各为独立源',
     hostSrc.indexOf("'alibaba-cn': { fetch: function () { return fetchAlibabaTokenPlanUsage('cn')") >= 0
     && hostSrc.indexOf("'alibaba-intl': { fetch: function () { return fetchAlibabaTokenPlanUsage('intl')") >= 0)
   ok('G6 host.js：kimi-coding 接 fetchKimiCodingUsage', hostSrc.indexOf("'kimi-coding': { fetch: function () { return fetchKimiCodingUsage()") >= 0)
-  ok('G7 host.js：展示名映射含阿里三 id 与 kimi-coding',
+  ok('G7 host.js：展示名映射含阿里四 id 与 kimi-coding',
     ["'qwen-token-plan': t('ui.qwenTokenPlan')", "'qwen-token-plan-cn': t('ui.qwenTokenPlan')",
-      "'qwen-token-plan-individual': t('ui.qwenTokenPlan')", "'kimi-coding': t('ui.kimiCoding')"].every(function (needle) {
+      "'qwen-token-plan-individual': t('ui.qwenTokenPlan')", "'qwen-token-plan-individual-cn': t('ui.qwenTokenPlan')", "'kimi-coding': t('ui.kimiCoding')"].every(function (needle) {
       return hostSrc.indexOf(needle) >= 0
     }))
   const serviceFn = extractClientFnBody('subscriptionServiceName')
-  ok('G8 client-bundle：subscriptionServiceName 含四个 provider 品牌分支',
-    ["provider === 'qwen-token-plan'", "provider === 'qwen-token-plan-cn'", "provider === 'qwen-token-plan-individual'", "provider === 'kimi-coding'"].every(function (needle) {
+  ok('G8 client-bundle：subscriptionServiceName 含五个 provider 品牌分支',
+    ["provider === 'qwen-token-plan'", "provider === 'qwen-token-plan-cn'", "provider === 'qwen-token-plan-individual'", "provider === 'qwen-token-plan-individual-cn'", "provider === 'kimi-coding'"].every(function (needle) {
       return serviceFn.indexOf(needle) >= 0
     }), serviceFn.slice(0, 160))
   ok('G9 client-bundle：品牌名走字典键 ui.qwenTokenPlan / ui.kimiCoding',
