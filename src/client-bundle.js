@@ -5110,7 +5110,7 @@ module.exports = {
         if (provider === 'minimax' || provider === 'minimax-cn') return t('ui.minimax');
         if (provider === 'command' || provider === 'command-code') return t('ui.commandCode');
         // v1.22：阿里 Token Plan（中国站/国际站）与 Kimi For Coding
-        if (provider === 'qwen-token-plan' || provider === 'qwen-token-plan-cn' || provider === 'qwen-token-plan-individual') return t('ui.qwenTokenPlan');
+        if (provider === 'qwen-token-plan' || provider === 'qwen-token-plan-cn' || provider === 'qwen-token-plan-individual' || provider === 'qwen-token-plan-individual-cn') return t('ui.qwenTokenPlan');
         if (provider === 'kimi-coding') return t('ui.kimiCoding');
         return t('ui.subscription');
       }

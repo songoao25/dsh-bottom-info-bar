@@ -4336,6 +4336,7 @@ export default {
       'qwen-token-plan': t('ui.qwenTokenPlan'),
       'qwen-token-plan-cn': t('ui.qwenTokenPlan'),
       'qwen-token-plan-individual': t('ui.qwenTokenPlan'),
+      'qwen-token-plan-individual-cn': t('ui.qwenTokenPlan'),
       'kimi-coding': t('ui.kimiCoding'),
     };
 
