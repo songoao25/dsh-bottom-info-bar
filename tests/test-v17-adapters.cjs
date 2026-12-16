@@ -69,6 +69,9 @@ const subMatch = constantsSrc.match(/export const SUBSCRIPTION_PROVIDERS = (\[[\
 const billMatch = constantsSrc.match(/export const BILLING_PROVIDERS = (\[[\s\S]*?\]);?/);
 const SUBSCRIPTION_PROVIDERS = eval('(' + subMatch[1] + ')');
 const BILLING_PROVIDERS = eval('(' + billMatch[1] + ')');
+const PROVIDER_IDENTITY = eval('(' + constantsSrc.match(/export const PROVIDER_IDENTITY = (\{[\s\S]*?\n\});?/)[1] + ')');
+const DERIVED_PROTOCOL_SUFFIXES = eval('(' + accountingSrc.match(/const DERIVED_PROTOCOL_SUFFIXES = (\[[^\]]*\])/) [1] + ')');
+const providerIdentityFor = extractFn('providerIdentityFor');
 
 const parseFiniteNonNegativeAmount = extractFn('parseFiniteNonNegativeAmount');
 const parseBalanceInfos = extractFn('parseBalanceInfos');
@@ -368,7 +371,7 @@ check('client：账单型显示预算 Y%', clientSrc.includes("metric(t('ui.budg
 check('client：账单型不显示余额类字段（本会话也不显示）', !billFn.includes('余额 ') && !billFn.includes('本会话 '), true);
 check('client：JWT 到期卡片（到期 YYYY-MM-DD）', clientSrc.includes("metric(t('ui.expires'), formatDate(sub.expiryAt))"), true);
 check('client：JWT 套餐档位只进 hover（模型位显示模型，不再被档位顶掉）', !clientSrc.includes('subscriptionPlanShort(') && clientSrc.includes('planLine'), true);
-check('client：BILLING_PROVIDERS 兜底注入', clientSrc.includes('BILLING_PROVIDERS.indexOf(activeSessionModel.provider)'), true);
+check('client：BILLING_PROVIDERS 兜底注入', clientSrc.includes('providerListHas(BILLING_PROVIDERS, activeSessionModel.provider)'), true);
 check('client：账单服务名映射', clientSrc.includes("return 'AWS Bedrock'") && clientSrc.includes("return 'Cloudflare'") && clientSrc.includes("return 'Together'"), true);
 check('client：订阅服务名含小米 MiMo', clientSrc.includes("return t('ui.xiaomiMiMo')"), true);
 
