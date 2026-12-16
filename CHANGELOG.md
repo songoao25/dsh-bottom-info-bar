@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.31.3](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.31.2...v1.31.3) (2026-12-16)
+
+
+### Bug Fixes
+
+* recognise model-sync derived provider groups (opencode-go-*) ([#362](https://github.com/songoao25/dsh-bottom-info-bar/issues/362)) ([2187078](https://github.com/songoao25/dsh-bottom-info-bar/commit/21870783546a34d6e4911efa07d02ce50c328859))
+
 ## [1.31.2](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.31.1...v1.31.2) (2026-12-15)
 
 
