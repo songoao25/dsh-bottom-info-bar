@@ -61,6 +61,8 @@ const pure = new Function(
   + extractFn('parseFiniteNonNegativeAmount') + '\n'
   + extractFn('platformWalletSum') + '\n'
   + extractFn('parsePlatformAccountBalance') + '\n'
+  + 'const DERIVED_PROTOCOL_SUFFIXES = ' + JSON.stringify(eval('(' + readFileSync(join(root, 'src', 'accounting.js'), 'utf8').match(/const DERIVED_PROTOCOL_SUFFIXES = (\[[^\]]*\])/) [1] + ')')) + '\n'
+  + extractFn('providerIdentityFor') + '\n'
   + extractFn('accountForProvider') + '\n'
   + extractFn('balanceAccountForProvider') + '\n'
   + 'return { parseFiniteNonNegativeAmount, parsePlatformAccountBalance, accountForProvider, balanceAccountForProvider }',

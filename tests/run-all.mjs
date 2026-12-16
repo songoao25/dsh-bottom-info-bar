@@ -21,6 +21,7 @@ if (build.status !== 0) {
 console.log('build OK → lib/')
 
 const cases = [
+  ['test-derived-provider-identity（model-sync 派生分组身份继承）', ['tests/test-derived-provider-identity.mjs'], join(root), process.execPath],
   ['test-npm-verification（offline registry readback and failure reporting）', ['tests/test-npm-verification.mjs'], root, process.execPath],
   ['test-multilingual', ['tests/test-multilingual.mjs'], root, process.execPath],
   ['test-language-runtime', ['tests/test-language-runtime.mjs'], root, process.execPath],

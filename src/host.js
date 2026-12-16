@@ -20,7 +20,7 @@ import { classifyRestart, createSelfUpdater, selfUpdateDelayMs } from './self-up
 // 启动诊断采样器（默认关闭，见文件头；run-all 会在测试里打开桩定时器验证）
 import { createStartupTrace } from './startup-trace.js'
 import * as hostLocale from './host-locale.js'
-import { accountForProvider, BUILTIN_PRICING_CHECKED_AT, createAccounting, currentPeriod, HOLIDAYS_THROUGH_YEAR, isPricingStale, safeMapKey } from './accounting.js'
+import { accountForProvider, BUILTIN_PRICING_CHECKED_AT, createAccounting, currentPeriod, HOLIDAYS_THROUGH_YEAR, isPricingStale, providerIdentityFor, safeMapKey } from './accounting.js'
 import { createLedgerClient } from './ledger-client.js'
 import { registerNative } from './native.js'
 const t = hostLocale.createHostTranslator()
@@ -395,13 +395,13 @@ const PROVIDER_REPORTED_CURRENCY = { openrouter: 'USD' }
 // v1.7：小米 Token Plan 按地区分源（各地区独立 baseUrl 与凭据，避免跨地区串数据）
 // v1.16.0：MiniMax 双站点各自独立成源（对齐 xiaomi 地区隔离先例，快照/退避/并发去重互不串）
 function subscriptionSourceFor(providerId) {
-  const meta = providerId && Object.hasOwn(PROVIDER_IDENTITY, providerId) ? PROVIDER_IDENTITY[providerId] : null
+  const meta = providerIdentityFor(providerId)
   return meta ? meta.subscription : null
 }
 
 // 云账单 provider → 账单源标识（together / fireworks / amazon-bedrock / cloudflare）；非账单型 → null（FR-14）
 function billingSourceFor(providerId) {
-  const meta = providerId && Object.hasOwn(PROVIDER_IDENTITY, providerId) ? PROVIDER_IDENTITY[providerId] : null
+  const meta = providerIdentityFor(providerId)
   return meta ? meta.billing : null
 }
 
@@ -430,10 +430,10 @@ function providerDisplayFromCache(providerId, cache, staticMap, translate) {
 // v1.7：FR-14 三态互斥——订阅 provider → subscription（额度窗），云账单 provider → billing（本月花费），其余 → balance。
 // 这里不保留手动覆盖参数，避免用户选择的模型与账单通道脱节。
 function detectBillingMode(providerId) {
-  if (BILLING_PROVIDERS.indexOf(providerId) >= 0) {
+  if (billingSourceFor(providerId)) {
     return { mode: 'billing', provider: providerId || '', reason: 'provider:' + (providerId || 'unknown') }
   }
-  const sub = SUBSCRIPTION_PROVIDERS.indexOf(providerId) >= 0
+  const sub = subscriptionSourceFor(providerId) !== null
   return { mode: sub ? 'subscription' : 'balance', provider: providerId || '', reason: 'provider:' + (providerId || 'unknown') }
 }
 

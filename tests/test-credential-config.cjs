@@ -21,6 +21,7 @@ const { dictionaries } = require('./locale-fixture.cjs')
 
 const root = join(__dirname, '..')
 const hostSrc = readFileSync(join(root, 'src', 'host.js'), 'utf8')
+const accountingSrc = readFileSync(join(root, 'src', 'accounting.js'), 'utf8')
 const constantsSrc = readFileSync(join(root, 'src', 'constants.js'), 'utf8')
 const clientSrc = readFileSync(join(root, 'src', 'client-bundle.js'), 'utf8')
 const buildSrc = readFileSync(join(root, 'scripts', 'build.mjs'), 'utf8')
@@ -202,8 +203,10 @@ async function main() {
   }
   const PROVIDER_IDENTITY = C.PROVIDER_IDENTITY
   // host 的 PROFILE 里 subscriptionSourceFor 是模块级纯函数（依赖 PROVIDER_IDENTITY）
-  C.subscriptionSourceFor = eval('(function (PROVIDER_IDENTITY) { ' + extractFn(hostSrc, 'subscriptionSourceFor')
-    + ' return subscriptionSourceFor })')(PROVIDER_IDENTITY)
+  const _derivedSuffixes = eval('(' + accountingSrc.match(/const DERIVED_PROTOCOL_SUFFIXES = (\[[^\]]*\])/) [1] + ')')
+  const _providerIdentityFor = eval('(function (PROVIDER_IDENTITY, DERIVED_PROTOCOL_SUFFIXES) { ' + extractFn(accountingSrc, 'providerIdentityFor') + ' return providerIdentityFor })')(PROVIDER_IDENTITY, _derivedSuffixes)
+  C.subscriptionSourceFor = eval('(function (PROVIDER_IDENTITY, providerIdentityFor) { ' + extractFn(hostSrc, 'subscriptionSourceFor')
+    + ' return subscriptionSourceFor })')(PROVIDER_IDENTITY, _providerIdentityFor)
   // 真身派生 CREDENTIAL_CONFIG_REFS：直接求值 host 源码里的 reduce 表达式
   const refsExprStart = hostSrc.indexOf('const CREDENTIAL_CONFIG_REFS = ')
   const refsExprEnd = hostSrc.indexOf('const CREDENTIAL_VALUE_MAX_LEN', refsExprStart)

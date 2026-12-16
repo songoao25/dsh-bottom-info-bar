@@ -59,6 +59,8 @@ const BILLING_PROVIDERS = eval('(' + billingMatch[1] + ')');
 const identityMatch = constantsSrc.match(/export const PROVIDER_IDENTITY = (\{[\s\S]*?\n\});?/);
 if (!identityMatch) throw new Error('无法从 constants.js 中提取 PROVIDER_IDENTITY');
 const PROVIDER_IDENTITY = eval('(' + identityMatch[1] + ')');
+const DERIVED_PROTOCOL_SUFFIXES = eval('(' + accountingSrc.match(/const DERIVED_PROTOCOL_SUFFIXES = (\[[^\]]*\])/) [1] + ')');
+const providerIdentityFor = extractFn('providerIdentityFor');
 
 // 提取纯函数（eval 出的函数闭包指向本模块作用域，能解析到上面的常量与函数）
 const detectBillingMode = extractFn('detectBillingMode');
