@@ -33,7 +33,9 @@
 
 ### Volcengine Ark
 
-Custom provider `volcengine-ark` is recognized without an account balance API. Built-in pricing covers `deepseek-v4-1-flash-economy-261017` and `deepseek-v4-1-flash-261017`, using Beijing weekday peak windows (09:00–12:00, 14:00–18:00) at request completion. Prices verified against [Ark pricing](https://www.volcengine.com/docs/ark/model-pricing) on 2026-10-29. Cache storage fees are excluded. Historical account assignments and stored costs are unchanged; previously unpriced records are not backfilled. Other custom provider IDs and model aliases require separate pricing entries.
+Custom provider `volcengine-ark` plus plan lanes `ark-agent-plan` / `ark-coding-plan`. Built-in pricing covers `deepseek-v4-1-flash-economy-261017` and `deepseek-v4-1-flash-261017`, using Beijing weekday peak windows (09:00–12:00, 14:00–18:00) at request completion. Prices verified against [Ark pricing](https://www.volcengine.com/docs/ark/model-pricing) on 2026-10-29. Cache storage fees are excluded. Previously unpriced records are not backfilled. Other custom provider IDs and model aliases require separate pricing entries.
+
+订阅额度：用量在控制面 OpenAPI，套餐推理 Key 调不动，必须另配火山引擎 AK/SK（`VOLC_ACCESS_KEY` / `VOLC_SECRET_KEY`，IAM 子用户授 `ArkReadOnlyAccess` 只读即可，插件设置页「额度凭据」可填），以 HMAC-SHA256 V4 签名调 `POST https://open.volcengineapi.com/?Action=GetAFPUsage|GetCodingPlanUsage&Region=cn-beijing&Version=2024-01-01`。Agent Plan 显示 5 小时/周/月三窗口（`Result.AFPFiveHour/AFPWeekly/AFPMonthly`，Quota/Used/Percent），Coding Plan 显示 session/周/月三窗口（`Result.QuotaUsage[]`，只给 Percent 已用百分比）；`ark-agent-plan` / `ark-coding-plan` 只查对应套餐（同账号可双订，不互相回落），通用 `volcengine-ark` 先查 Agent、无套餐再查 Coding。未配置、签名/权限失败、无套餐、无法识别都给明确提示并保留上一份快照，不显示 0%。Action 与字段契约来自官方 ark-cli 与多份社区实现一致口径（官方未公开逐字段文档）；签名有已知向量单测，解析有单测与属性检查，未用真实 AK/SK 端到端实测。
 
 ### 阿里 Token Plan（百炼 Credits 订阅）
 
@@ -46,3 +48,7 @@ Provider id `kimi-coding`，凭据是订阅的专属 API Key（`KIMI_API_KEY`，
 ### OpenKodo
 
 Custom provider `openkodo`（非 DSH 预置目录成员），凭据是推理 API Key 本身（`OPENKODO_API_KEY`，`ok_live_…`，DSH 凭据或同名环境变量），以 Bearer 调官方只读接口 `GET https://api.openkodo.dev/api/plugin/usage`；显示 5 小时、7 天与月度套餐三个窗口的已用百分比与重置倒计时。字段口径对齐官方插件 OpenKodo/OpenKodo-magpie-plugin：百分比字段优先、micros 推算兜底、旧服务端块起点推算重置；按官方口径套餐不是美元余额，只显示百分比，不换算金额。无套餐、401/403、无法识别的响应都给明确提示并保留上一份快照，不显示 0%。验证程度：按官方文档与官方插件源码实现，解析层有单测与属性检查覆盖，未用真实 Key 端到端实测。
+
+### ClinePass
+
+Provider id `clinebot`（DSH 生态插件登记名）/ `clinepass` / `cline-pass`，凭据是推理 API Key 本身（`CLINE_API_KEY`，回退 `CLINEBOT_API_KEY`，DSH 凭据或同名环境变量），以 Bearer 调 `GET https://api.cline.bot/api/v1/users/me/plan/usage-limits`；显示 5 小时、周、月三窗口已用百分比与重置倒计时（`data.limits[]` 的 `type`/`percentUsed`/`resetsAt`）。官方文档只公布三窗口口径、不公布数值上限，只显示百分比不换算金额。无套餐（404 或空 limits）、401/403、无法识别都给明确提示并保留上一份快照，不显示 0%。端点字段来自多份社区实现一致口径（dsh-clinebot 等，真实订阅验证过），属于非官方文档接口，可能随上游变化。验证程度：解析层有单测与属性检查覆盖，未用真实 Key 端到端实测。

@@ -163,8 +163,8 @@ TestRenderer.act(function () { renderer.update(sectionEl(FULL_STATE)) })
 
 // ---- 老宿主 fallback：state=null 仍列出目录 inline 凭据（阿里两行） ----
 TestRenderer.act(function () { renderer.update(sectionEl(null)) })
-check('R6 老宿主（state=null）仍列出目录 inline 凭据（阿里 AccessKey 两项）',
-  credentialInputIds(renderer.root), ['ALIBABA_CLOUD_ACCESS_KEY_ID', 'ALIBABA_CLOUD_ACCESS_KEY_SECRET'])
+check('R6 老宿主（state=null）仍列出目录 inline 凭据（阿里 + 火山 AccessKey 四项）',
+  credentialInputIds(renderer.root), ['ALIBABA_CLOUD_ACCESS_KEY_ID', 'ALIBABA_CLOUD_ACCESS_KEY_SECRET', 'VOLC_ACCESS_KEY', 'VOLC_SECRET_KEY'])
 
 // ---- ErrorBoundary：卡内崩溃收敛成警示条，不外抛 ----
 const Boom = function () { throw new Error('boom-for-boundary-test') }

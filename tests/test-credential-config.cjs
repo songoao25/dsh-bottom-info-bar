@@ -323,8 +323,8 @@ async function main() {
   }))
   check('A23 kimi-coding 的 oauthRecord 与 host 只读凭据记录键一致', [kimiEntry.oauthRecord, KIMI_CODING_RECORD_KEY],
     ['llm-pi-ai/kimi-coding', 'llm-pi-ai/kimi-coding'])
-  ok('A24 只有阿里 AccessKey 两项是 inline（其余一律复用推理 Key / 登录态，2026-11-12 只留阿里）',
-    JSON.stringify(inlineRefs) === JSON.stringify(['ALIBABA_CLOUD_ACCESS_KEY_ID', 'ALIBABA_CLOUD_ACCESS_KEY_SECRET']), JSON.stringify(inlineRefs))
+  ok('A24 只有阿里与火山 AccessKey 四项是 inline（其余一律复用推理 Key / 登录态）',
+    JSON.stringify(inlineRefs) === JSON.stringify(['ALIBABA_CLOUD_ACCESS_KEY_ID', 'ALIBABA_CLOUD_ACCESS_KEY_SECRET', 'VOLC_ACCESS_KEY', 'VOLC_SECRET_KEY']), JSON.stringify(inlineRefs))
   check('A25 host 的 CREDENTIAL_CONFIG_REFS 与目录 inline ref 去重结果逐项一致（白名单只收 inline，2026-11-12 收紧）', C.CREDENTIAL_CONFIG_REFS, inlineRefs)
   ok('A26 host 白名单确实由 CREDENTIAL_CATALOG.reduce 派生（源码守卫）',
     hostSrc.indexOf('const CREDENTIAL_CONFIG_REFS = CREDENTIAL_CATALOG.reduce(') >= 0
@@ -423,10 +423,10 @@ async function main() {
     { ref: 'ALIBABA_CLOUD_ACCESS_KEY_ID', configured: true, source: 'file', writable: true })
   // D5（2026-11-12 二次收紧）：只有阿里百炼需要单独填写额度凭据 → groups 只含 alibaba 一组；
   // bound 仍按四判据，排序规则保留（当前只有一组时退化为目录顺序）。
-  check('D5 groups 只含 inline 组（当前仅 alibaba）且保持目录顺序', described.groups.map(function (g) { return g.id }), ['alibaba'])
+  check('D5 groups 只含 inline 组（alibaba + volcengine-ark）且保持目录顺序', described.groups.map(function (g) { return g.id }), ['alibaba', 'volcengine-ark'])
   check('D5b bound/total 与逐组 bound 值',
     [described.bound, described.total, described.groups.map(function (g) { return g.bound })],
-    [1, 1, [true]])
+    [1, 2, [true, false]])
   check('D6 groups 每项字段固定为 bound/id/labelKey/label/mode/credentials',
     described.groups.map(function (g) { return Object.keys(g).sort().join(',') }).filter(function (keys) { return keys !== 'bound,credentials,id,label,labelKey,mode' }), [])
   // D6b（2026-11-12）：detectRefs 命中即 bound —— 用户没填阿里 AccessKey，但 DSH 设置 → 模型
@@ -851,8 +851,9 @@ async function main() {
   function docSentences(text) {
     return String(text).split(/[。！？；\n]+|\.\s+(?=[A-Z—])/).map(function (s) { return s.trim() }).filter(Boolean)
   }
-  ok('H8 目录 inline 服务商只有阿里（插件页只收阿里凭据）',
-    JSON.stringify(inlineEntries.map(function (entry) { return entry.id })), JSON.stringify(['alibaba']))
+  ok('H8 目录 inline 服务商只有阿里与火山（插件页只收这两家凭据）',
+    JSON.stringify(inlineEntries.map(function (entry) { return entry.id })) === JSON.stringify(['alibaba', 'volcengine-ark']),
+    JSON.stringify(inlineEntries.map(function (entry) { return entry.id })))
   const docProblems = []
   for (const rel of DOC_FILES) {
     const text = readFileSync(join(root, rel), 'utf8')
@@ -862,8 +863,8 @@ async function main() {
       if (hit.length) docProblems.push(rel + '：「' + sentence.slice(0, 70) + '…」命中 ' + hit.join('/'))
     }
     if (/^docs\/DETAIL\./.test(rel) && !docSentences(text).some(function (s) {
-      return QUOTA_CRED_PHRASE.test(s) && /Only Alibaba|只有阿里/.test(s)
-    })) docProblems.push(rel + '：缺少「只有阿里 + 额度凭据」同句锚点（公告未同步新口径）')
+      return QUOTA_CRED_PHRASE.test(s) && /Only Alibaba and Volcengine|只有阿里与火山|只有阿里與火山/.test(s)
+    })) docProblems.push(rel + '：缺少「只有阿里与火山 + 额度凭据」同句锚点（公告未同步新口径）')
   }
   ok('H9 公告/README/INSTALL 的「额度凭据」语境不得再列非 inline 服务商', docProblems.length === 0,
     docProblems.slice(0, 3).join(' | '))
