@@ -3,7 +3,7 @@
 // v1.7：新增小米 MiMo Token Plan 三集群（月度 Credits 额度窗）
 // v1.16.0：新增 MiniMax（海螺）Token Plan 双站点（Global minimax / CN minimax-cn，5 小时 + 周窗口）
 // v1.22.0：新增阿里 Token Plan 中国站/国际站（百炼 Credits 订阅，月度窗口）与 Kimi For Coding（5 小时 + 周窗口）
-export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'kimi-coding', 'openkodo']
+export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass']
 // 云账单 provider 集合：这些 provider 走"账单型"显示（本月真实花费 / 预算%），与余额型/额度型互斥（FR-14）
 export const BILLING_PROVIDERS = ['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface']
 
@@ -136,6 +136,35 @@ export const CREDENTIAL_CATALOG = [
     detectRefs: ['OPENKODO_API_KEY'],
   },
   {
+    id: 'volcengine-ark',
+    label: 'Volcengine Ark',
+    mode: 'subscription',
+    providers: ['volcengine-ark', 'ark-agent-plan', 'ark-coding-plan'],
+    official: true,
+    verification: 'third-party',
+    // 用量在控制面 OpenAPI（GetAFPUsage / GetCodingPlanUsage），推理套餐 Key 调不动，
+    // 必须另配火山引擎 AK/SK 签名——与阿里 Token Plan 同例，inline 在插件设置页填。
+    credentials: [
+      { ref: 'VOLC_ACCESS_KEY', labelKey: 'ui.credentialVolcengineIdLabel', hintKey: 'ui.credentialVolcengineIdHint', inline: true },
+      { ref: 'VOLC_SECRET_KEY', labelKey: 'ui.credentialVolcengineSecretLabel', hintKey: 'ui.credentialVolcengineHint', inline: true },
+    ],
+    detectRefs: ['ARK_AGENT_PLAN_API_KEY', 'ARK_CODING_PLAN_API_KEY'],
+  },
+  {
+    id: 'clinepass',
+    label: 'ClinePass',
+    mode: 'subscription',
+    providers: ['clinebot', 'clinepass', 'cline-pass'],
+    official: false,
+    verification: 'third-party',
+    // 推理 Key 本身就能查用量接口，复用 DSH 设置 → 模型 里配的那把，不重复输入。
+    credentials: [
+      { ref: 'CLINE_API_KEY', inline: false },
+      { ref: 'CLINEBOT_API_KEY', inline: false },
+    ],
+    detectRefs: ['CLINE_API_KEY', 'CLINEBOT_API_KEY'],
+  },
+  {
     id: 'codex',
     label: 'ChatGPT / Codex',
     mode: 'subscription',
@@ -263,12 +292,14 @@ export const DSH_PRESET_PROVIDERS = [
 export const PROVIDER_DEFAULT_CURRENCY = {
   'deepseek': 'CNY', 'deepseek-official': 'CNY', 'moonshotai-cn': 'CNY', 'stepfun': 'CNY',
   'xiaomi': 'CNY', 'xiaomi-token-plan-cn': 'CNY', 'qwen-token-plan-cn': 'CNY', 'qwen-token-plan-individual-cn': 'CNY', 'minimax-cn': 'CNY',
+  'volcengine-ark': 'CNY', 'ark-agent-plan': 'CNY', 'ark-coding-plan': 'CNY',
   'ant-ling': 'USD', 'anthropic': 'USD', 'amazon-bedrock': 'USD', 'azure-openai-responses': 'USD',
   'baseten': 'USD', 'cerebras': 'USD', 'cloudflare-ai-gateway': 'USD', 'cloudflare-workers-ai': 'USD',
   'fireworks': 'USD', 'github-copilot': 'USD', 'google': 'USD', 'google-vertex': 'USD', 'groq': 'USD',
   'huggingface': 'USD', 'kimi-coding': 'USD', 'mistral': 'USD', 'moonshotai': 'USD', 'nvidia': 'USD', 'openai': 'USD',
   'openai-codex': 'USD', 'chatgpt': 'USD', 'chatgpt-siwc': 'USD', 'codex': 'USD', 'openrouter': 'USD',
   'qwen-token-plan': 'USD', 'qwen-token-plan-individual': 'USD', 'together': 'USD', 'openkodo': 'USD',
+  'clinebot': 'USD', 'clinepass': 'USD', 'cline-pass': 'USD',
   'vercel-ai-gateway': 'USD', 'xai': 'USD',
 }
 
@@ -361,6 +392,15 @@ export const PROVIDER_IDENTITY = {
   'qwen-token-plan-individual-cn': { account: 'qwen-token-plan-individual-cn', subscription: 'alibaba-cn', billing: null },
   // OpenKodo 订阅网关（官方用量接口 GET /api/plugin/usage，5 小时 / 7 天 / 月度三窗口）
   'openkodo': { account: 'openkodo', subscription: 'openkodo', billing: null },
+  // 火山方舟双套餐各成独立源（同账号可双订，查哪个由 provider 定，不互相回落）；
+  // 通用 volcengine-ark 不知订的哪套，走 auto 源（先 Agent、无套餐再 Coding）。
+  'volcengine-ark': { account: 'volcengine-ark', subscription: 'volcengine-ark', billing: null },
+  'ark-agent-plan': { account: 'volcengine-ark', subscription: 'volcengine-agent', billing: null },
+  'ark-coding-plan': { account: 'volcengine-ark', subscription: 'volcengine-coding', billing: null },
+  // ClinePass 订阅（clinebot 是 DSH 生态插件登记的 provider id，clinepass/cline-pass 为手写别名）
+  'clinebot': { account: 'clinepass', subscription: 'clinepass', billing: null },
+  'clinepass': { account: 'clinepass', subscription: 'clinepass', billing: null },
+  'cline-pass': { account: 'clinepass', subscription: 'clinepass', billing: null },
   'vercel-ai-gateway': { account: 'vercel-ai-gateway', subscription: null, billing: null },
   'xai': { account: 'xai', subscription: null, billing: null },
 }

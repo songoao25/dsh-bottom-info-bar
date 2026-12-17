@@ -648,6 +648,186 @@ function parseOpenKodoUsage(body, windowLabels) {
   return { plan: plan, windows: windows }
 }
 
+// ---------- 火山方舟 Coding Plan / Agent Plan 订阅额度解析（控制面 OpenAPI） ----------
+// 数据源：POST https://open.volcengineapi.com/?Action=…&Region=cn-beijing&Version=2024-01-01
+// 用量不在数据面：套餐推理 Key 调不动，必须火山引擎 AK/SK 做 HMAC-SHA256 V4 签名
+// （官方签名文档口径：X-Date 为 yyyyMMdd'T'HHmmss'Z'、credential scope 结尾 request、
+// kDate=HMAC(SK, 短日期) 不加前缀）。Action 与字段契约来自官方 ark-cli 二进制提取与
+// 多份社区实现一致口径（cc-switch / dsh-volcark-quota / dsh-ark-plans，真机验证过）：
+//   Agent Plan  GetAFPUsage        → Result.AFPFiveHour/AFPWeekly/AFPMonthly
+//                                    （Quota/Used 绝对 AFP 值、Percent、ResetTime/ResetTimestamp；
+//                                      AFPDaily 控制台不展示、Quota 常高于周上限，跳过）
+//   Coding Plan GetCodingPlanUsage → Result.QuotaUsage[]（Level=session/weekly/monthly，
+//                                    只给 Percent 已用百分比 0-100、ResetTimestamp 秒级）
+// Percent 是 0-100 已用百分比（0.5 表示 0.5%，绝不放大成 50%）。业务错误以
+// ResponseMetadata.Error.{Code,Message} 返回（HTTP 200 与 4xx 都可能）。
+const VOLCENGINE_OPENAPI_HOST = 'open.volcengineapi.com'
+const VOLCENGINE_OPENAPI_VERSION = '2024-01-01'
+const VOLCENGINE_REGION = 'cn-beijing'
+const VOLCENGINE_SERVICE = 'ark'
+const VOLCENGINE_CONTENT_TYPE = 'application/json; charset=utf-8'
+// 固定顺序（火山官方 demo 口径，不按字母序）：canonical headers 与 SignedHeaders 同序。
+const VOLCENGINE_SIGNED_HEADERS = 'host;x-date;x-content-sha256;content-type'
+
+function volcengineSha256Hex(data) {
+  return createHash('sha256').update(data).digest('hex')
+}
+
+function volcengineHmac(key, data) {
+  return createHmac('sha256', key).update(data).digest()
+}
+
+// 纯函数签名（now 作参数便于确定性单测与已知向量核对）：返回请求 URL 与全部请求头。
+// 空 body、query 按 key 字母序；同一份 canonical query 同时用于签名与实际 URL，逐字一致。
+function volcengineSignedRequest(accessKey, secretKey, action, now) {
+  const pad = function (n) { return String(n).padStart(2, '0') }
+  const xDate = now.getUTCFullYear() + pad(now.getUTCMonth() + 1) + pad(now.getUTCDate())
+    + 'T' + pad(now.getUTCHours()) + pad(now.getUTCMinutes()) + pad(now.getUTCSeconds()) + 'Z'
+  const shortDate = xDate.slice(0, 8)
+  const query = 'Action=' + encodeURIComponent(action)
+    + '&Region=' + encodeURIComponent(VOLCENGINE_REGION)
+    + '&Version=' + encodeURIComponent(VOLCENGINE_OPENAPI_VERSION)
+  const bodyHash = volcengineSha256Hex('')
+  const canonicalHeaders = 'host:' + VOLCENGINE_OPENAPI_HOST + '\n'
+    + 'x-date:' + xDate + '\n'
+    + 'x-content-sha256:' + bodyHash + '\n'
+    + 'content-type:' + VOLCENGINE_CONTENT_TYPE + '\n'
+  const canonicalRequest = ['POST', '/', query, canonicalHeaders, VOLCENGINE_SIGNED_HEADERS, bodyHash].join('\n')
+  const credentialScope = shortDate + '/' + VOLCENGINE_REGION + '/' + VOLCENGINE_SERVICE + '/request'
+  const stringToSign = ['HMAC-SHA256', xDate, credentialScope, volcengineSha256Hex(canonicalRequest)].join('\n')
+  const kSigning = volcengineHmac(
+    volcengineHmac(volcengineHmac(volcengineHmac(secretKey, shortDate), VOLCENGINE_REGION), VOLCENGINE_SERVICE),
+    'request')
+  const signature = createHmac('sha256', kSigning).update(stringToSign).digest('hex')
+  return {
+    url: 'https://' + VOLCENGINE_OPENAPI_HOST + '/?' + query,
+    headers: {
+      'Content-Type': VOLCENGINE_CONTENT_TYPE,
+      'X-Date': xDate,
+      'X-Content-Sha256': bodyHash,
+      Authorization: 'HMAC-SHA256 Credential=' + accessKey + '/' + credentialScope
+        + ', SignedHeaders=' + VOLCENGINE_SIGNED_HEADERS + ', Signature=' + signature,
+    },
+  }
+}
+
+// 提取 OpenAPI 业务错误信封；无错误 → null。
+function volcengineResponseError(body) {
+  if (!body || typeof body !== 'object') return null
+  const meta = body.ResponseMetadata && typeof body.ResponseMetadata === 'object' ? body.ResponseMetadata : null
+  const err = (meta && meta.Error) || body.Error
+  if (!err || typeof err !== 'object') return null
+  const code = typeof err.Code === 'string' ? err.Code : ''
+  const message = typeof err.Message === 'string' ? err.Message : ''
+  return code.length > 0 || message.length > 0 ? { code: code, message: message } : null
+}
+
+// 鉴权类错误（AK/SK 不对、签名失败、无只读权限）：硬停并引导换凭据，不当普通故障重试。
+function volcengineIsAuthError(code, status) {
+  if (status === 401 || status === 403) return true
+  if (typeof code !== 'string' || code.length === 0) return false
+  return /auth|signature|accessdenied|denied|unauthorized|forbidden|credential|invalidaccesskey/i.test(code)
+}
+
+// 窗口已用百分比：Percent（0-100）优先；缺失时 Used/Quota 推算；都无 → null。
+// 结果恒为 [0,100] 整数，超额截断、不谎报负数。
+function volcengineUsedPercent(entry) {
+  const pct = parsePercent(entry.Percent)
+  if (pct != null) return Math.round(pct)
+  const quota = parseFiniteNonNegativeAmount(entry.Quota)
+  const used = parseFiniteNonNegativeAmount(entry.Used)
+  if (quota == null || quota <= 0 || used == null) return null
+  return Math.round(Math.max(0, Math.min(100, (used / quota) * 100)))
+}
+
+function volcengineResetAt(entry) {
+  const fromTime = normalizeResetAt(entry.ResetTime)
+  return fromTime != null ? fromTime : normalizeResetAt(entry.ResetTimestamp)
+}
+
+// Agent Plan：Result.AFPFiveHour/AFPWeekly/AFPMonthly。Quota<=0 = 该窗口未启用，跳过；
+// 三窗口全跳过但 AFP 键存在 = 认识响应但无生效套餐（零窗口），由调用方降级提示。
+// 完全不认识（无 Result 对象、无 AFP 键）→ null，调用方保留上一份好快照。
+function parseVolcengineAgentUsage(body, windowLabels) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  const result = body.Result && typeof body.Result === 'object' ? body.Result : null
+  if (!result) return null
+  const wl = windowLabels || WINDOW_LABELS
+  const fields = [['five_hour', 'AFPFiveHour'], ['seven_day', 'AFPWeekly'], ['monthly', 'AFPMonthly']]
+  let recognized = false
+  const windows = []
+  for (const pair of fields) {
+    const entry = result[pair[1]]
+    if (!entry || typeof entry !== 'object') continue
+    recognized = true
+    const quota = parseFiniteNonNegativeAmount(entry.Quota)
+    if (quota == null || quota <= 0) continue
+    const usedPercent = volcengineUsedPercent(entry)
+    if (usedPercent == null) continue
+    windows.push({ key: pair[0], label: wl[pair[0]], usedPercent: usedPercent, resetsAt: volcengineResetAt(entry) })
+  }
+  if (!recognized) return null
+  const tier = typeof result.Tier === 'string' && result.Tier.trim().length > 0 ? ' ' + result.Tier.trim() : ''
+  return { plan: 'Volcengine Ark Agent Plan' + tier, windows: windows }
+}
+
+const VOLCENGINE_CODING_LEVELS = {
+  session: 'five_hour', '5h': 'five_hour', fivehour: 'five_hour', five_hour: 'five_hour', rolling_5h: 'five_hour',
+  weekly: 'seven_day', week: 'seven_day', '7d': 'seven_day',
+  monthly: 'monthly', month: 'monthly',
+}
+
+// Coding Plan：Result.QuotaUsage[]（Level/Percent/ResetTimestamp）。未知 Level 跳过、
+// 同窗口重复只取第一条；数组存在但零窗口 = 无生效套餐；无数组 → null 不认识。
+function parseVolcengineCodingUsage(body, windowLabels) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  const result = body.Result && typeof body.Result === 'object' ? body.Result : null
+  if (!result || !Array.isArray(result.QuotaUsage)) return null
+  const wl = windowLabels || WINDOW_LABELS
+  const byKey = {}
+  for (const entry of result.QuotaUsage) {
+    if (!entry || typeof entry !== 'object') continue
+    const level = typeof entry.Level === 'string' ? entry.Level.trim().toLowerCase() : ''
+    const key = VOLCENGINE_CODING_LEVELS[level]
+    if (!key || byKey[key]) continue
+    const usedPercent = volcengineUsedPercent(entry)
+    if (usedPercent == null) continue
+    byKey[key] = { key: key, label: wl[key], usedPercent: usedPercent, resetsAt: volcengineResetAt(entry) }
+  }
+  const windows = ['five_hour', 'seven_day', 'monthly'].filter(function (k) { return byKey[k] }).map(function (k) { return byKey[k] })
+  return { plan: 'Volcengine Ark Coding Plan', windows: windows }
+}
+
+// ---------- ClinePass 订阅额度解析 ----------
+// 数据源：GET https://api.cline.bot/api/v1/users/me/plan/usage-limits（Bearer 推理 Key）。
+// 官方文档只公布三窗口口径（5 小时滚动/周/月），端点字段来自多份社区实现一致口径
+// （dsh-clinebot / opencodex / tokenmaxxr 真实订阅验证）：
+//   { success: true, data: { limits: [{ type: 'five_hour'|'weekly'|'monthly',
+//                                       percentUsed: 0-100, resetsAt: ISO }] } }
+// 无生效套餐时端点 404 或 data 为空。只显示百分比，不换算金额（官方不公布数值上限）。
+const CLINEPASS_USAGE_URL = 'https://api.cline.bot/api/v1/users/me/plan/usage-limits'
+const CLINEPASS_WINDOW_TYPES = { five_hour: 'five_hour', weekly: 'seven_day', monthly: 'monthly' }
+
+function parseClinePassUsage(body, windowLabels) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  if (body.success === false) return null
+  const data = body.data && typeof body.data === 'object' ? body.data : null
+  if (!data) return body.data === null ? { plan: 'ClinePass', windows: [] } : null
+  if (!Array.isArray(data.limits)) return null
+  const wl = windowLabels || WINDOW_LABELS
+  const byKey = {}
+  for (const entry of data.limits) {
+    if (!entry || typeof entry !== 'object') continue
+    const key = typeof entry.type === 'string' ? CLINEPASS_WINDOW_TYPES[entry.type.trim().toLowerCase()] : null
+    if (!key || byKey[key]) continue
+    const pct = parsePercent(entry.percentUsed)
+    if (pct == null) continue
+    byKey[key] = { key: key, label: wl[key], usedPercent: Math.round(pct), resetsAt: normalizeResetAt(entry.resetsAt) }
+  }
+  const windows = ['five_hour', 'seven_day', 'monthly'].filter(function (k) { return byKey[k] }).map(function (k) { return byKey[k] })
+  return { plan: 'ClinePass', windows: windows }
+}
+
 // ---------- FR-15 / MiniMax Token Plan 解析（半官方 B 级端点） ----------
 // 数据源：GET /v1/token_plan/remains（官方 CLI MiniMax-AI/cli 已切换到此端点；旧端点
 // /v1/api/openplatform/coding_plan/remains 已被官方弃用）。Global api.minimax.io 与国内
@@ -3356,6 +3536,105 @@ export default {
       }
     }
 
+    // 火山方舟凭据：插件设置页「额度凭据」/ DSH 凭据 VOLC_ACCESS_KEY + VOLC_SECRET_KEY，
+    // 环境变量同名及社区常用别名兜底。只发往火山官方 OpenAPI，不存储、不进错误信息。
+    async function resolveVolcengineKeys() {
+      const akNames = ['VOLC_ACCESS_KEY', 'VOLC_ACCESS_KEY_ID', 'VOLC_ARK_ACCESS_KEY_ID']
+      const skNames = ['VOLC_SECRET_KEY', 'VOLC_ACCESS_KEY_SECRET', 'VOLC_ARK_ACCESS_KEY_SECRET']
+      let ak = await resolveWithFallback(akNames)
+      let sk = await resolveWithFallback(skNames)
+      if (!ak) { for (const n of akNames) { ak = processEnvValue(n); if (ak) break } }
+      if (!sk) { for (const n of skNames) { sk = processEnvValue(n); if (sk) break } }
+      return ak && sk ? { ak: ak, sk: sk } : null
+    }
+
+    // 单个套餐查询：plan='agent'|'coding'。返回 data / error 两态，error.kind 区分
+    // no-key / auth / no-plan / parse / http / exception，auto 回落只认 no-plan。
+    async function fetchVolcenginePlanUsage(plan) {
+      const keys = await resolveVolcengineKeys()
+      if (!keys) return { error: { kind: 'no-key', code: 'subscription.volcengine-not-configured', message: t('error.subscription.volcengine-not-configured') } }
+      const action = plan === 'agent' ? 'GetAFPUsage' : 'GetCodingPlanUsage'
+      try {
+        const signed = volcengineSignedRequest(keys.ak, keys.sk, action, new Date())
+        const res = await fetch(signed.url, {
+          method: 'POST',
+          headers: signed.headers,
+          body: '',
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        })
+        let body = null
+        try { body = await res.json() } catch (err) { body = null }
+        const apiError = volcengineResponseError(body)
+        if (apiError && volcengineIsAuthError(apiError.code, res.status)) {
+          return { error: { kind: 'auth', code: 'subscription.volcengine-auth-failed', message: t('error.subscription.volcengine-auth-failed') } }
+        }
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }) } }
+        if (apiError) {
+          // 非鉴权业务错误（如未开通套餐）：按无套餐降级，不显示假 0%。
+          return { error: { kind: 'no-plan', code: 'subscription.volcengine-no-plan', message: t('error.subscription.volcengine-no-plan') } }
+        }
+        if (!body) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } }
+        const parsed = plan === 'agent'
+          ? parseVolcengineAgentUsage(body, windowLabels)
+          : parseVolcengineCodingUsage(body, windowLabels)
+        if (!parsed) return { error: { kind: 'parse', code: 'subscription.volcengine-unrecognized', message: t('error.subscription.volcengine-unrecognized') } }
+        if (parsed.windows.length === 0) {
+          return { error: { kind: 'no-plan', code: 'subscription.volcengine-no-plan', message: t('error.subscription.volcengine-no-plan') } }
+        }
+        return { data: { provider: plan === 'agent' ? 'ark-agent-plan' : 'ark-coding-plan', plan: parsed.plan, windows: parsed.windows } }
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } }
+      }
+    }
+
+    // 通用 volcengine-ark 不知订的哪套：先 Agent Plan，无套餐再 Coding Plan；
+    // 鉴权失败/网络异常不回落（回落只会把真错误盖成另一套的错误）。
+    async function fetchVolcengineAutoUsage() {
+      const agent = await fetchVolcenginePlanUsage('agent')
+      if (agent.data || !agent.error || agent.error.kind !== 'no-plan') return agent
+      return fetchVolcenginePlanUsage('coding')
+    }
+
+    // ClinePass 凭据：DSH 凭据 CLINE_API_KEY / CLINEBOT_API_KEY → 同名环境变量。
+    async function resolveClinePassKey() {
+      const configured = await resolveWithFallback(['CLINE_API_KEY', 'CLINEBOT_API_KEY'])
+      if (configured) return configured
+      return processEnvValue('CLINE_API_KEY') || processEnvValue('CLINEBOT_API_KEY')
+    }
+
+    async function fetchClinePassUsage() {
+      const key = await resolveClinePassKey()
+      if (!key) return { error: { kind: 'no-key', code: 'subscription.clinepass-not-configured', message: t('error.subscription.clinepass-not-configured') } }
+      try {
+        const res = await fetch(CLINEPASS_USAGE_URL, {
+          headers: { Authorization: 'Bearer ' + key, Accept: 'application/json' },
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        })
+        if (res.status === 401 || res.status === 403) {
+          return { error: { kind: 'auth', code: 'subscription.clinepass-auth-failed', message: t('error.subscription.clinepass-auth-failed') } }
+        }
+        // 无生效套餐时端点 404：明确提示，不显示 0%。
+        if (res.status === 404) {
+          return { error: { kind: 'no-plan', code: 'subscription.clinepass-no-plan', message: t('error.subscription.clinepass-no-plan') } }
+        }
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }) } }
+        let body
+        try {
+          body = await res.json()
+        } catch (err) {
+          return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } }
+        }
+        const parsed = parseClinePassUsage(body, windowLabels)
+        if (!parsed) return { error: { kind: 'parse', code: 'subscription.clinepass-unrecognized', message: t('error.subscription.clinepass-unrecognized') } }
+        if (parsed.windows.length === 0) {
+          return { error: { kind: 'no-plan', code: 'subscription.clinepass-no-plan', message: t('error.subscription.clinepass-no-plan') } }
+        }
+        return { data: { provider: 'clinepass', plan: parsed.plan, windows: parsed.windows } }
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } }
+      }
+    }
+
     // ---------- FR-15 / MiniMax Token Plan 订阅额度查询 ----------
     // 端点：GET /v1/token_plan/remains（Bearer Subscription Key + Accept: application/json）。
     // 按 provider 路由 baseUrl：minimax → api.minimax.io；minimax-cn → api.minimaxi.com。
@@ -4204,6 +4483,10 @@ export default {
       'alibaba-intl': 'qwen-token-plan',
       'kimi-coding': 'kimi-coding',
       openkodo: 'openkodo',
+      'volcengine-ark': 'volcengine-ark',
+      'volcengine-agent': 'ark-agent-plan',
+      'volcengine-coding': 'ark-coding-plan',
+      clinepass: 'clinebot',
     }
     const SUBSCRIPTION_SOURCES = {
       codex: { fetch: function () { return fetchCodexUsage().then(function (r) { return annotateSubscriptionNoKey('codex', r); }); } },
@@ -4223,6 +4506,11 @@ export default {
       // v1.22.0：Kimi For Coding（与智谱/小米同型的滚动窗口）
       'kimi-coding': { fetch: function () { return fetchKimiCodingUsage().then(function (r) { return annotateSubscriptionNoKey('kimi-coding', r); }); } },
       openkodo: { fetch: function () { return fetchOpenKodoUsage().then(function (r) { return annotateSubscriptionNoKey('openkodo', r); }); } },
+      // 火山方舟双套餐各成独立源 + 通用 auto 源（快照/退避互不串）
+      'volcengine-ark': { fetch: function () { return fetchVolcengineAutoUsage().then(function (r) { return annotateSubscriptionNoKey('volcengine-ark', r); }); } },
+      'volcengine-agent': { fetch: function () { return fetchVolcenginePlanUsage('agent').then(function (r) { return annotateSubscriptionNoKey('ark-agent-plan', r); }); } },
+      'volcengine-coding': { fetch: function () { return fetchVolcenginePlanUsage('coding').then(function (r) { return annotateSubscriptionNoKey('ark-coding-plan', r); }); } },
+      clinepass: { fetch: function () { return fetchClinePassUsage().then(function (r) { return annotateSubscriptionNoKey('clinebot', r); }); } },
     };
 
 
@@ -4439,6 +4727,12 @@ export default {
       'qwen-token-plan-individual-cn': t('ui.qwenTokenPlan'),
       'kimi-coding': t('ui.kimiCoding'),
       openkodo: 'OpenKodo',
+      'volcengine-ark': 'Volcengine Ark',
+      'ark-agent-plan': 'Volcengine Ark',
+      'ark-coding-plan': 'Volcengine Ark',
+      clinebot: 'ClinePass',
+      clinepass: 'ClinePass',
+      'cline-pass': 'ClinePass',
     };
 
     // ---------- DSH 模型/服务商目录名与能力缓存（M5：与模型切换器完全一致） ----------
