@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.32.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.31.3...v1.32.0) (2026-12-17)
+
+
+### Features
+
+* support OpenKodo subscription quota windows ([#365](https://github.com/songoao25/dsh-bottom-info-bar/issues/365)) ([c97edab](https://github.com/songoao25/dsh-bottom-info-bar/commit/c97edab85746093f1312d80da0cb192e6172069b))
+
 ## [1.31.3](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.31.2...v1.31.3) (2026-12-16)
 
 
