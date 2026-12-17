@@ -42,3 +42,7 @@ Provider id `qwen-token-plan`、`qwen-token-plan-individual`（国际站 `ap-sou
 ### Kimi For Coding
 
 Provider id `kimi-coding`，凭据是订阅的专属 API Key（`KIMI_API_KEY`，DSH 里 kimi-coding 的凭据名；回退 `KIMI_CODING_API_KEY` / `MOONSHOT_API_KEY`），以 Bearer 调 `GET https://api.kimi.com/coding/v1/usages`，国内站失败时自动回退国际站 `https://api.kimi.ai/coding/v1/usages`；显示 5 小时与周两个窗口，401/403 按凭据失效提示，不显示 0%。Key 同样可以在插件设置页的「额度凭据」里填。Kimi 没有公开的官方文档，端点与字段来自三份独立社区实现的一致口径，属于非官方文档接口，可能随上游变化；解析失败时保留上一份快照并提示无法识别。验证程度：解析层有单测覆盖，端点本身未在本机用真实 Key 实测。
+
+### OpenKodo
+
+Custom provider `openkodo`（非 DSH 预置目录成员），凭据是推理 API Key 本身（`OPENKODO_API_KEY`，`ok_live_…`，DSH 凭据或同名环境变量），以 Bearer 调官方只读接口 `GET https://api.openkodo.dev/api/plugin/usage`；显示 5 小时、7 天与月度套餐三个窗口的已用百分比与重置倒计时。字段口径对齐官方插件 OpenKodo/OpenKodo-magpie-plugin：百分比字段优先、micros 推算兜底、旧服务端块起点推算重置；按官方口径套餐不是美元余额，只显示百分比，不换算金额。无套餐、401/403、无法识别的响应都给明确提示并保留上一份快照，不显示 0%。验证程度：按官方文档与官方插件源码实现，解析层有单测与属性检查覆盖，未用真实 Key 端到端实测。

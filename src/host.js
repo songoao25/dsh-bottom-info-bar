@@ -587,6 +587,67 @@ function parseCommandCodeUsage(creditsBody, subscriptionBody, windowLabels) {
   }
 }
 
+// ---------- OpenKodo 订阅额度解析（官方用量接口） ----------
+// 数据源：GET https://api.openkodo.dev/api/plugin/usage（Bearer 推理 Key ok_live_…）。
+// 字段口径以官方插件 OpenKodo/OpenKodo-magpie-plugin 的 usage 实现为准：
+//   plan / email；plan_used_pct / window_5h_used_pct / window_7d_used_pct（已用百分比，优先）；
+//   credits_included_micros / credits_remaining_micros / credits_per_5h_micros /
+//   credits_per_week_micros 与 cost_5h_micros / cost_7d_micros（百分比缺失时推算）；
+//   resets_5h_at / resets_7d_at（固定块重置时刻，旧服务端只有 oldest_5h / oldest_7d 块起点）；
+//   period_end（月度套餐周期结束）。
+// 官方口径：套餐不是美元余额、每个模型月限额不同，三窗口只显示已用百分比，
+// 绝不把 credits 换算成金额或余额。无套餐时各 cap 为 0 且无百分比 → 零窗口，由调用方降级提示。
+const OPENKODO_USAGE_URL = 'https://api.openkodo.dev/api/plugin/usage'
+const OPENKODO_FIVE_HOURS_MS = 5 * 60 * 60 * 1000
+const OPENKODO_SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000
+
+// 窗口已用百分比：官方百分比字段优先；缺失/非法时用 micros 推算；两者都无 → null（窗口不存在）。
+// 结果恒在 [0,100] 整数：超额截断到 100、剩余大于总额（退款/赠送）截断到 0，不谎报负数。
+function openKodoUsedPercent(pctField, usedMicros, capMicros) {
+  const pct = parsePercent(pctField)
+  if (pct != null) return Math.round(pct)
+  const cap = parseFiniteNonNegativeAmount(capMicros)
+  if (cap == null || cap <= 0) return null
+  const used = parseFiniteNonNegativeAmount(usedMicros)
+  if (used == null) return null
+  return Math.round(Math.max(0, Math.min(100, (used / cap) * 100)))
+}
+
+// 固定块重置时刻：resets_*_at 优先；旧服务端只有块起点 oldest_* 时加一个窗口时长。
+function openKodoResetAt(resetsAt, blockStart, spanMs) {
+  const reset = normalizeResetAt(resetsAt)
+  if (reset != null) return reset
+  const start = normalizeResetAt(blockStart)
+  return start != null ? start + spanMs : null
+}
+
+function parseOpenKodoUsage(body, windowLabels) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  const wl = windowLabels || WINDOW_LABELS
+  const windows = []
+  const fiveHour = openKodoUsedPercent(body.window_5h_used_pct, body.cost_5h_micros, body.credits_per_5h_micros)
+  if (fiveHour != null) {
+    windows.push({ key: 'five_hour', label: wl.five_hour, usedPercent: fiveHour, resetsAt: openKodoResetAt(body.resets_5h_at, body.oldest_5h, OPENKODO_FIVE_HOURS_MS) })
+  }
+  const sevenDay = openKodoUsedPercent(body.window_7d_used_pct, body.cost_7d_micros, body.credits_per_week_micros)
+  if (sevenDay != null) {
+    windows.push({ key: 'seven_day', label: wl.seven_day, usedPercent: sevenDay, resetsAt: openKodoResetAt(body.resets_7d_at, body.oldest_7d, OPENKODO_SEVEN_DAYS_MS) })
+  }
+  const included = parseFiniteNonNegativeAmount(body.credits_included_micros)
+  const remaining = parseFiniteNonNegativeAmount(body.credits_remaining_micros)
+  const monthlyUsedMicros = included != null && remaining != null ? Math.max(0, included - remaining) : null
+  const monthly = openKodoUsedPercent(body.plan_used_pct, monthlyUsedMicros, body.credits_included_micros)
+  if (monthly != null) {
+    windows.push({ key: 'monthly', label: wl.monthly, usedPercent: monthly, resetsAt: normalizeResetAt(body.period_end) })
+  }
+  const rawPlan = typeof body.plan === 'string' ? body.plan.trim() : ''
+  // 完全不认识的响应（无套餐名、无窗口）→ null，调用方保留上一份好快照；
+  // 认识但零窗口 = 无套餐账户，带 plan 返回由调用方给明确降级提示，不伪造 0%。
+  if (windows.length === 0 && rawPlan.length === 0) return null
+  const plan = rawPlan.length > 0 && rawPlan.toLowerCase() !== 'no plan' ? 'OpenKodo ' + rawPlan : 'OpenKodo'
+  return { plan: plan, windows: windows }
+}
+
 // ---------- FR-15 / MiniMax Token Plan 解析（半官方 B 级端点） ----------
 // 数据源：GET /v1/token_plan/remains（官方 CLI MiniMax-AI/cli 已切换到此端点；旧端点
 // /v1/api/openplatform/coding_plan/remains 已被官方弃用）。Global api.minimax.io 与国内
@@ -3258,6 +3319,43 @@ export default {
       }
     }
 
+    // OpenKodo 凭据：DSH 凭据 OPENKODO_API_KEY → 同名环境变量。只读复用推理 Key 查官方用量，
+    // 不存 Key、不发往官方接口以外的任何地方，错误信息不含密钥。
+    async function resolveOpenKodoKey() {
+      const configured = await resolveWithFallback(['OPENKODO_API_KEY'])
+      if (configured) return configured
+      return typeof process.env.OPENKODO_API_KEY === 'string' && process.env.OPENKODO_API_KEY.length > 0
+        ? process.env.OPENKODO_API_KEY : null
+    }
+
+    async function fetchOpenKodoUsage() {
+      const key = await resolveOpenKodoKey()
+      if (!key) return { error: { kind: 'no-key', code: 'subscription.openkodo-not-configured', message: t('error.subscription.openkodo-not-configured') } }
+      try {
+        const res = await fetch(OPENKODO_USAGE_URL, {
+          headers: { Authorization: 'Bearer ' + key, Accept: 'application/json' },
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        })
+        if (res.status === 401 || res.status === 403) {
+          return { error: { kind: 'auth', code: 'subscription.openkodo-auth-failed', message: t('error.subscription.openkodo-auth-failed') } }
+        }
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }) } }
+        let body
+        try {
+          body = await res.json()
+        } catch (err) {
+          return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } }
+        }
+        const parsed = parseOpenKodoUsage(body, windowLabels)
+        if (!parsed) return { error: { kind: 'parse', code: 'subscription.openkodo-unrecognized', message: t('error.subscription.openkodo-unrecognized') } }
+        // 认识响应但零窗口 = 账户没有生效套餐（钱包充值不经此接口暴露）：明确提示，不显示 0%。
+        if (parsed.windows.length === 0) return { error: { kind: 'parse', code: 'subscription.openkodo-no-plan', message: t('error.subscription.openkodo-no-plan') } }
+        return { data: { provider: 'openkodo', plan: parsed.plan, windows: parsed.windows } }
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } }
+      }
+    }
+
     // ---------- FR-15 / MiniMax Token Plan 订阅额度查询 ----------
     // 端点：GET /v1/token_plan/remains（Bearer Subscription Key + Accept: application/json）。
     // 按 provider 路由 baseUrl：minimax → api.minimax.io；minimax-cn → api.minimaxi.com。
@@ -4105,6 +4203,7 @@ export default {
       'alibaba-cn': 'qwen-token-plan-cn',
       'alibaba-intl': 'qwen-token-plan',
       'kimi-coding': 'kimi-coding',
+      openkodo: 'openkodo',
     }
     const SUBSCRIPTION_SOURCES = {
       codex: { fetch: function () { return fetchCodexUsage().then(function (r) { return annotateSubscriptionNoKey('codex', r); }); } },
@@ -4123,6 +4222,7 @@ export default {
       'alibaba-intl': { fetch: function () { return fetchAlibabaTokenPlanUsage('intl').then(function (r) { return annotateSubscriptionNoKey('qwen-token-plan', r); }); } },
       // v1.22.0：Kimi For Coding（与智谱/小米同型的滚动窗口）
       'kimi-coding': { fetch: function () { return fetchKimiCodingUsage().then(function (r) { return annotateSubscriptionNoKey('kimi-coding', r); }); } },
+      openkodo: { fetch: function () { return fetchOpenKodoUsage().then(function (r) { return annotateSubscriptionNoKey('openkodo', r); }); } },
     };
 
 
@@ -4338,6 +4438,7 @@ export default {
       'qwen-token-plan-individual': t('ui.qwenTokenPlan'),
       'qwen-token-plan-individual-cn': t('ui.qwenTokenPlan'),
       'kimi-coding': t('ui.kimiCoding'),
+      openkodo: 'OpenKodo',
     };
 
     // ---------- DSH 模型/服务商目录名与能力缓存（M5：与模型切换器完全一致） ----------
