@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.33.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.32.0...v1.33.0) (2026-12-17)
+
+
+### Features
+
+* 支持火山方舟 Agent/Coding Plan 与 ClinePass 订阅额度 ([#367](https://github.com/songoao25/dsh-bottom-info-bar/issues/367)) ([a627adc](https://github.com/songoao25/dsh-bottom-info-bar/commit/a627adc79e1416401f1db4bfc3be4e19e9b7ab10))
+
 ## [1.32.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.31.3...v1.32.0) (2026-12-17)
 
 
