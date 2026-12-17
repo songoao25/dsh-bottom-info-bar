@@ -3,7 +3,7 @@
 // v1.7：新增小米 MiMo Token Plan 三集群（月度 Credits 额度窗）
 // v1.16.0：新增 MiniMax（海螺）Token Plan 双站点（Global minimax / CN minimax-cn，5 小时 + 周窗口）
 // v1.22.0：新增阿里 Token Plan 中国站/国际站（百炼 Credits 订阅，月度窗口）与 Kimi For Coding（5 小时 + 周窗口）
-export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'kimi-coding']
+export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'kimi-coding', 'openkodo']
 // 云账单 provider 集合：这些 provider 走"账单型"显示（本月真实花费 / 预算%），与余额型/额度型互斥（FR-14）
 export const BILLING_PROVIDERS = ['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface']
 
@@ -121,6 +121,19 @@ export const CREDENTIAL_CATALOG = [
     credentials: [
       { ref: 'OPENCODE_GO_API_KEY', inline: false },
     ],
+  },
+  {
+    id: 'openkodo',
+    label: 'OpenKodo',
+    mode: 'subscription',
+    providers: ['openkodo'],
+    official: true,
+    verification: 'third-party',
+    // 推理 Key（ok_live_…）本身就能查官方用量接口，复用 DSH 设置 → 模型 里配的那把，不重复输入。
+    credentials: [
+      { ref: 'OPENKODO_API_KEY', inline: false },
+    ],
+    detectRefs: ['OPENKODO_API_KEY'],
   },
   {
     id: 'codex',
@@ -255,7 +268,7 @@ export const PROVIDER_DEFAULT_CURRENCY = {
   'fireworks': 'USD', 'github-copilot': 'USD', 'google': 'USD', 'google-vertex': 'USD', 'groq': 'USD',
   'huggingface': 'USD', 'kimi-coding': 'USD', 'mistral': 'USD', 'moonshotai': 'USD', 'nvidia': 'USD', 'openai': 'USD',
   'openai-codex': 'USD', 'chatgpt': 'USD', 'chatgpt-siwc': 'USD', 'codex': 'USD', 'openrouter': 'USD',
-  'qwen-token-plan': 'USD', 'qwen-token-plan-individual': 'USD', 'together': 'USD',
+  'qwen-token-plan': 'USD', 'qwen-token-plan-individual': 'USD', 'together': 'USD', 'openkodo': 'USD',
   'vercel-ai-gateway': 'USD', 'xai': 'USD',
 }
 
@@ -346,6 +359,8 @@ export const PROVIDER_IDENTITY = {
   'qwen-token-plan-cn': { account: 'qwen-token-plan-cn', subscription: 'alibaba-cn', billing: null },
   'qwen-token-plan-individual': { account: 'qwen-token-plan-individual', subscription: 'alibaba-intl', billing: null },
   'qwen-token-plan-individual-cn': { account: 'qwen-token-plan-individual-cn', subscription: 'alibaba-cn', billing: null },
+  // OpenKodo 订阅网关（官方用量接口 GET /api/plugin/usage，5 小时 / 7 天 / 月度三窗口）
+  'openkodo': { account: 'openkodo', subscription: 'openkodo', billing: null },
   'vercel-ai-gateway': { account: 'vercel-ai-gateway', subscription: null, billing: null },
   'xai': { account: 'xai', subscription: null, billing: null },
 }

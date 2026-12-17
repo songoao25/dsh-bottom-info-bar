@@ -50,6 +50,7 @@ const cases = [
   ['test-minimax-token-plan（MiniMax Token Plan 多桶最紧聚合 + Subscription Key 错误码降级）', ['tests/test-minimax-token-plan.cjs'], join(root), process.execPath],
   ['test-alibaba-token-plan（阿里 Token Plan：ACS3 签名向量/多层信封解析/CLI 令牌回退/错误分类）', ['tests/test-alibaba-token-plan.cjs'], join(root), process.execPath],
   ['test-kimi-coding-plan（Kimi For Coding：窗口解析/双站回退/多种凭据形态/失败降级）', ['tests/test-kimi-coding-plan.cjs'], join(root), process.execPath],
+  ['test-openkodo-quota（OpenKodo：官方用量接口三窗口/百分比优先/无套餐降级/属性检查）', ['tests/test-openkodo-quota.cjs'], join(root), process.execPath],
   ['test-quota-display-mode（订阅窗口百分比方向：默认 remaining / 切换 used / 落盘与回滚）', ['tests/test-quota-display-mode.cjs'], join(root), process.execPath],
   ['test-display-currency（Issue #317 显示货币：auto + 7 币种换算 / 设置落盘 / 13 语文案 / 构建注入）', ['tests/test-display-currency.cjs'], join(root), process.execPath],
   ['test-minimax-e2e（独立装置：真实 apply + 桩 ctx + 拦截 fetch 的双站点路由/错误码/快照降级）', ['tests/test-minimax-e2e.mjs'], join(root), process.execPath],
