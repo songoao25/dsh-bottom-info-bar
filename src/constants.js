@@ -3,7 +3,7 @@
 // v1.7：新增小米 MiMo Token Plan 三集群（月度 Credits 额度窗）
 // v1.16.0：新增 MiniMax（海螺）Token Plan 双站点（Global minimax / CN minimax-cn，5 小时 + 周窗口）
 // v1.22.0：新增阿里 Token Plan 中国站/国际站（百炼 Credits 订阅，月度窗口）与 Kimi For Coding（5 小时 + 周窗口）
-export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass', 'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan']
+export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'dsh-opencode-go', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass', 'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan']
 // 云账单 provider 集合：这些 provider 走"账单型"显示（本月真实花费 / 预算%），与余额型/额度型互斥（FR-14）
 export const BILLING_PROVIDERS = ['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface']
 
@@ -115,7 +115,7 @@ export const CREDENTIAL_CATALOG = [
     id: 'opencode-go',
     label: 'OpenCode Go',
     mode: 'subscription',
-    providers: ['opencode-go', 'opencode'],
+    providers: ['opencode-go', 'opencode', 'dsh-opencode-go'],
     official: false,
     verification: 'third-party',
     credentials: [
@@ -374,6 +374,9 @@ export const PROVIDER_IDENTITY = {
   'chatgpt-siwc': { account: 'codex', subscription: 'codex', billing: null },
   'opencode-go': { account: 'opencode-go', subscription: 'opencode-go', billing: null },
   'opencode': { account: 'opencode-go', subscription: 'opencode-go', billing: null },
+  // dsh-opencode-go 插件提供的模型 provider（0.7.3 的 PROVIDER_ID 是 dsh-opencode-go）。
+  // 账户和订阅窗口并入 opencode-go；多账号/代理由该插件的 opencodeGoUsage 服务负责。
+  'dsh-opencode-go': { account: 'opencode-go', subscription: 'opencode-go', billing: null },
   'zai': { account: 'zai', subscription: 'zai', billing: null },
   'zai-coding-cn': { account: 'zai', subscription: 'zai', billing: null },
   'xiaomi': { account: 'xiaomi', subscription: null, billing: null },
