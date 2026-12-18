@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.34.1](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.34.0...v1.34.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* recognise dsh-opencode-go as OpenCode Go ([#373](https://github.com/songoao25/dsh-bottom-info-bar/issues/373)) ([16e7296](https://github.com/songoao25/dsh-bottom-info-bar/commit/16e7296fa91b7d78281549793933d6b820cd3827)), refs [#371](https://github.com/songoao25/dsh-bottom-info-bar/issues/371)
+
 ## [1.34.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.33.0...v1.34.0) (2026-12-18)
 
 
