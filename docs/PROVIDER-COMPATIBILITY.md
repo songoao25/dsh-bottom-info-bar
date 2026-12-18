@@ -15,7 +15,7 @@
 | `moonshotai-cn` | 是 | 真实余额 | 中国站，人民币账户桶；不与国际站串账 |
 | `openrouter`、`stepfun`、`xiaomi` | 是 | 真实余额 | 已核验的服务商账户端点 |
 | `openai` | 是 | 估算余额 | OpenAI 没有通用公开余额端点；估算值会明确标注 |
-| `openai-codex`、`opencode`、`opencode-go`、`zai`、`zai-coding-cn`、`xiaomi-token-plan-*`、`minimax`、`minimax-cn`、`qwen-token-plan`、`qwen-token-plan-cn`、`qwen-token-plan-individual`、`qwen-token-plan-individual-cn`、`kimi-coding` | 是 | 真实订阅/套餐数据 | 走各自已适配的额度来源；阿里 Token Plan 与 Kimi For Coding 的验证边界见文末小节 |
+| `openai-codex`、`opencode`、`opencode-go`、`dsh-opencode-go`、`zai`、`zai-coding-cn`、`xiaomi-token-plan-*`、`minimax`、`minimax-cn`、`qwen-token-plan`、`qwen-token-plan-cn`、`qwen-token-plan-individual`、`qwen-token-plan-individual-cn`、`kimi-coding` | 是 | 真实订阅/套餐数据 | 走各自已适配的额度来源；`dsh-opencode-go` 复用 `opencode-go` 订阅源并优先读取该插件的 `opencodeGoUsage` 服务；阿里 Token Plan 与 Kimi For Coding 的验证边界见文末小节 |
 | `together`、`fireworks`、`amazon-bedrock`、`cloudflare-ai-gateway`、`cloudflare-workers-ai` | 是 | 真实本月账单 | 走服务商/云账户账单接口 |
 | `ant-ling`、`anthropic`、`azure-openai-responses`、`baseten`、`cerebras`、`github-copilot`、`google`、`google-vertex`、`groq`、`huggingface`、`mistral`、`nvidia`、`vercel-ai-gateway`、`xai` | 是 | 明确降级 | 当前没有可由 DSH 常规推理凭据安全、稳定读取的统一余额/配额接口；仍显示模型并保持本地账本 |
 

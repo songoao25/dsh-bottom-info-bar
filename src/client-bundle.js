@@ -5116,7 +5116,7 @@ module.exports = {
       function subscriptionServiceName(provider) {
         if (provider === 'chatgpt' || provider === 'openai-codex' || provider === 'chatgpt-siwc') return 'ChatGPT';
         if (provider === 'codex') return 'Codex';
-        if (provider === 'opencode-go' || provider === 'opencode') return 'OpenCode Go';
+        if (provider === 'opencode-go' || provider === 'opencode' || provider === 'dsh-opencode-go') return 'OpenCode Go';
         if (provider === 'zai' || provider === 'zai-coding-cn') return t('ui.zhipu');
         if (provider === 'xiaomi-token-plan-cn' || provider === 'xiaomi-token-plan-sgp' || provider === 'xiaomi-token-plan-ams') return t('ui.xiaomiMiMo');
         // v1.16：MiniMax Token Plan（minimax = Global / minimax-cn = CN）；品牌名不翻译，走字典键保持一致来源
