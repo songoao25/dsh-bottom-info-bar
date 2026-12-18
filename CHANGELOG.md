@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.34.2](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.34.1...v1.34.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **accounting:** stop bare-model price fallback for WorkBuddy credits ([#375](https://github.com/songoao25/dsh-bottom-info-bar/issues/375)) ([#376](https://github.com/songoao25/dsh-bottom-info-bar/issues/376)) ([ce5d12c](https://github.com/songoao25/dsh-bottom-info-bar/commit/ce5d12c188ae9388b09d7abe557a7718028c209c))
+
 ## [1.34.1](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.34.0...v1.34.1) (2026-12-18)
 
 
