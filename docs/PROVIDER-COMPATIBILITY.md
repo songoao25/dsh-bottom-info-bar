@@ -52,3 +52,7 @@ Custom provider `openkodo`（非 DSH 预置目录成员），凭据是推理 API
 ### ClinePass
 
 Provider id `clinebot`（DSH 生态插件登记名）/ `clinepass` / `cline-pass`，凭据是推理 API Key 本身（`CLINE_API_KEY`，回退 `CLINEBOT_API_KEY`，DSH 凭据或同名环境变量），以 Bearer 调 `GET https://api.cline.bot/api/v1/users/me/plan/usage-limits`；显示 5 小时、周、月三窗口已用百分比与重置倒计时（`data.limits[]` 的 `type`/`percentUsed`/`resetsAt`）。官方文档只公布三窗口口径、不公布数值上限，只显示百分比不换算金额。无套餐（404 或空 limits）、401/403、无法识别都给明确提示并保留上一份快照，不显示 0%。端点字段来自多份社区实现一致口径（dsh-clinebot 等，真实订阅验证过），属于非官方文档接口，可能随上游变化。验证程度：解析层有单测与属性检查覆盖，未用真实 Key 端到端实测。
+
+### 腾讯云 Token Plan 个人版
+
+Provider id `tokenhub-plan`（DSH 模型导入向导登记名）/ `tencent-tokenplan`（OpenClaw 官方插件名）/ `tencent-token-plan`；通用 `tokenhub` 是按量计费，不进订阅集合。额度在腾讯云控制面 API，套餐推理 Key（`sk-tp-…`）调不动，必须另配腾讯云 SecretId/SecretKey（`TENCENTCLOUD_SECRET_ID` / `TENCENTCLOUD_SECRET_KEY`，子用户授 TokenHub 只读权限即可，插件设置页「额度凭据」可填），以 TC3-HMAC-SHA256 签名调 `POST https://tokenhub.tencentcloudapi.com/`（Action=`DescribeTokenPlanPersonalPackage`，Version=`2026-03-22`，Region=`ap-guangzhou`）。通用版（ProductType=`personal`）与 Hy 版（`personal-hunyuan`）两池可同时持有，信息栏按积分加权合并显示一个月窗口已用百分比（`TotalUsed`/`TotalCredits`，缺失时回退 `CycleCredits`）与较早的周期到期日（`PeriodEndDate`）；`PackageStatus=used_up` 恒显示 100%，未购买/欠费隔离/已终止给无套餐提示，不显示 0%。字段契约来自腾讯云官方管控面 API 文档（2026-11-17 新增接口）与社区已验证实现一致口径；签名有已知向量单测，解析有单测与属性检查，未用真实 SecretId/SecretKey 端到端实测。

@@ -828,6 +828,135 @@ function parseClinePassUsage(body, windowLabels) {
   return { plan: 'ClinePass', windows: windows }
 }
 
+// ---------- 腾讯云 Token Plan 个人版订阅额度解析（控制面 API） ----------
+// 数据源：POST https://tokenhub.tencentcloudapi.com/（Action=DescribeTokenPlanPersonalPackage，
+// Version=2026-03-22，Region=ap-guangzhou，TC3-HMAC-SHA256 签名，service=tokenhub）。
+// 套餐推理 Key（sk-tp-…）调不动，必须腾讯云 SecretId/SecretKey 签名——与阿里/火山同例。
+// 字段契约来自腾讯云官方管控面 API 文档（2026-11-17 新增接口）与社区已验证实现一致口径：
+//   入参 ProductType=personal（通用版）| personal-hunyuan（Hy 版），两池可同时持有；
+//   出参 Response.{PackageStatus, TotalCredits, TotalUsed, CycleCredits, PeriodEndDate, …}，
+//   已用百分比 = TotalUsed / TotalCredits（TotalCredits 缺失时回退 CycleCredits）。
+// PackageStatus：active 生效中 / used_up 额度用尽 / unpurchased 未购买 / isolated 欠费隔离 /
+// destroyed、stopped、failed 已终止 / processing 处理中。业务错误以 Response.Error 返回。
+const TENCENT_TOKEN_PLAN_HOST = 'tokenhub.tencentcloudapi.com'
+const TENCENT_TOKEN_PLAN_SERVICE = 'tokenhub'
+const TENCENT_TOKEN_PLAN_ACTION = 'DescribeTokenPlanPersonalPackage'
+const TENCENT_TOKEN_PLAN_VERSION = '2026-03-22'
+const TENCENT_TOKEN_PLAN_REGION = 'ap-guangzhou'
+const TENCENT_TOKEN_PLAN_CONTENT_TYPE = 'application/json; charset=utf-8'
+const TENCENT_TOKEN_PLAN_PRODUCT_TYPES = ['personal', 'personal-hunyuan']
+
+// 纯函数签名（now 作参数便于确定性单测与已知向量核对）：返回请求 URL、请求头与 body。
+// TC3 口径：canonical headers = content-type;host;x-tc-action（action 小写），
+// credential scope = 日期/tokenhub/tc3_request，kDate=HMAC('TC3'+SecretKey, 日期)。
+function tencentTokenPlanSignedRequest(secretId, secretKey, productType, now) {
+  const timestamp = Math.floor(now.getTime() / 1000)
+  const date = now.toISOString().slice(0, 10)
+  const payload = JSON.stringify({ ProductType: productType })
+  const canonicalHeaders = 'content-type:' + TENCENT_TOKEN_PLAN_CONTENT_TYPE + '\n'
+    + 'host:' + TENCENT_TOKEN_PLAN_HOST + '\n'
+    + 'x-tc-action:' + TENCENT_TOKEN_PLAN_ACTION.toLowerCase() + '\n'
+  const signedHeaders = 'content-type;host;x-tc-action'
+  const canonicalRequest = ['POST', '/', '', canonicalHeaders, signedHeaders, volcengineSha256Hex(payload)].join('\n')
+  const credentialScope = date + '/' + TENCENT_TOKEN_PLAN_SERVICE + '/tc3_request'
+  const stringToSign = ['TC3-HMAC-SHA256', String(timestamp), credentialScope, volcengineSha256Hex(canonicalRequest)].join('\n')
+  const kSigning = volcengineHmac(
+    volcengineHmac(volcengineHmac('TC3' + secretKey, date), TENCENT_TOKEN_PLAN_SERVICE),
+    'tc3_request')
+  const signature = createHmac('sha256', kSigning).update(stringToSign).digest('hex')
+  return {
+    url: 'https://' + TENCENT_TOKEN_PLAN_HOST + '/',
+    body: payload,
+    headers: {
+      'Content-Type': TENCENT_TOKEN_PLAN_CONTENT_TYPE,
+      Host: TENCENT_TOKEN_PLAN_HOST,
+      'X-TC-Action': TENCENT_TOKEN_PLAN_ACTION,
+      'X-TC-Version': TENCENT_TOKEN_PLAN_VERSION,
+      'X-TC-Region': TENCENT_TOKEN_PLAN_REGION,
+      'X-TC-Timestamp': String(timestamp),
+      Authorization: 'TC3-HMAC-SHA256 Credential=' + secretId + '/' + credentialScope
+        + ', SignedHeaders=' + signedHeaders + ', Signature=' + signature,
+    },
+  }
+}
+
+// 提取控制面业务错误信封（Response.Error）；无错误 → null。
+function tencentTokenPlanResponseError(body) {
+  if (!body || typeof body !== 'object') return null
+  const response = body.Response && typeof body.Response === 'object' ? body.Response : null
+  const err = response && response.Error
+  if (!err || typeof err !== 'object') return null
+  const code = typeof err.Code === 'string' ? err.Code : ''
+  const message = typeof err.Message === 'string' ? err.Message : ''
+  return code.length > 0 || message.length > 0 ? { code: code, message: message } : null
+}
+
+// 鉴权类错误（SecretId/SecretKey 不对、签名失败、无只读权限）：硬停并引导换凭据。
+function tencentTokenPlanIsAuthError(code, status) {
+  if (status === 401 || status === 403) return true
+  if (typeof code !== 'string' || code.length === 0) return false
+  return /authfailure|signature|unauthorized|forbidden|credential|secretid|notauthorized/i.test(code)
+}
+
+// 单池解析：返回 { state: 'active'|'used-up'|'no-plan'|'unknown', total, used, resetsAt }。
+// 完全不认识（无 Response 对象、无 PackageStatus）→ null，调用方保留上一份好快照。
+// active 但额度字段缺失/非法 → state unknown（不伪造 0%）。
+function parseTencentTokenPlanPackage(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  const response = body.Response && typeof body.Response === 'object' ? body.Response : null
+  if (!response || typeof response.PackageStatus !== 'string') return null
+  const status = response.PackageStatus.trim().toLowerCase()
+  if (status === 'unpurchased' || status === 'isolated' || status === 'destroyed'
+    || status === 'stopped' || status === 'failed') {
+    return { state: 'no-plan', total: null, used: null, resetsAt: null }
+  }
+  if (status !== 'active' && status !== 'used_up') {
+    return { state: 'unknown', total: null, used: null, resetsAt: null }
+  }
+  let total = parseFiniteNonNegativeAmount(response.TotalCredits)
+  if (total == null || total <= 0) total = parseFiniteNonNegativeAmount(response.CycleCredits)
+  const used = parseFiniteNonNegativeAmount(response.TotalUsed)
+  if (total == null || total <= 0 || used == null) {
+    return { state: 'unknown', total: null, used: null, resetsAt: null }
+  }
+  return {
+    state: status === 'used_up' ? 'used-up' : 'active',
+    total: total,
+    used: status === 'used_up' ? total : Math.min(used, total),
+    resetsAt: normalizeResetAt(response.PeriodEndDate),
+  }
+}
+
+// 双池合并：通用版与 Hy 版可同时持有，信息栏只有一个一个月窗口——按积分加权合并
+// （已用 = 两池已用之和 / 两池总额之和），重置时刻取两池中较早的周期到期日。
+// 任一池不认识（null/unknown）且另一池也无数据 → null；一池无套餐不拖累另一池。
+function parseTencentTokenPlanUsage(bodies, windowLabels) {
+  const wl = windowLabels || WINDOW_LABELS
+  const pools = []
+  let recognized = false
+  for (const body of bodies) {
+    const pool = parseTencentTokenPlanPackage(body)
+    if (!pool) continue
+    recognized = true
+    if (pool.state === 'active' || pool.state === 'used-up') pools.push(pool)
+  }
+  if (!recognized) return null
+  if (pools.length === 0) return { plan: 'Tencent Token Plan', windows: [] }
+  let total = 0
+  let used = 0
+  let resetsAt = null
+  for (const pool of pools) {
+    total += pool.total
+    used += pool.used
+    if (pool.resetsAt != null && (resetsAt == null || pool.resetsAt < resetsAt)) resetsAt = pool.resetsAt
+  }
+  const usedPercent = Math.round(Math.max(0, Math.min(100, (used / total) * 100)))
+  return {
+    plan: 'Tencent Token Plan',
+    windows: [{ key: 'monthly', label: wl.monthly, usedPercent: usedPercent, resetsAt: resetsAt }],
+  }
+}
+
 // ---------- FR-15 / MiniMax Token Plan 解析（半官方 B 级端点） ----------
 // 数据源：GET /v1/token_plan/remains（官方 CLI MiniMax-AI/cli 已切换到此端点；旧端点
 // /v1/api/openplatform/coding_plan/remains 已被官方弃用）。Global api.minimax.io 与国内
@@ -3635,6 +3764,54 @@ export default {
       }
     }
 
+    // 腾讯云 Token Plan 凭据：插件设置页「额度凭据」/ DSH 凭据
+    // TENCENTCLOUD_SECRET_ID + TENCENTCLOUD_SECRET_KEY，环境变量同名兜底。
+    // 只发往腾讯云官方控制面接口，不存储、不进错误信息。
+    async function resolveTencentTokenPlanKeys() {
+      let id = await resolveWithFallback(['TENCENTCLOUD_SECRET_ID'])
+      let key = await resolveWithFallback(['TENCENTCLOUD_SECRET_KEY'])
+      if (!id) id = processEnvValue('TENCENTCLOUD_SECRET_ID')
+      if (!key) key = processEnvValue('TENCENTCLOUD_SECRET_KEY')
+      return id && key ? { id: id, key: key } : null
+    }
+
+    async function fetchTencentTokenPlanUsage() {
+      const keys = await resolveTencentTokenPlanKeys()
+      if (!keys) return { error: { kind: 'no-key', code: 'subscription.tencent-not-configured', message: t('error.subscription.tencent-not-configured') } }
+      try {
+        const results = await Promise.all(TENCENT_TOKEN_PLAN_PRODUCT_TYPES.map(async function (productType) {
+          const signed = tencentTokenPlanSignedRequest(keys.id, keys.key, productType, new Date())
+          const res = await fetch(signed.url, {
+            method: 'POST',
+            headers: signed.headers,
+            body: signed.body,
+            signal: timeoutSignal(HTTP_TIMEOUT_MS),
+          })
+          let body = null
+          try { body = await res.json() } catch (err) { body = null }
+          return { status: res.status, ok: res.ok, body: body, error: tencentTokenPlanResponseError(body) }
+        }))
+        const authFailure = results.find(function (r) { return r.error && tencentTokenPlanIsAuthError(r.error.code, r.status) })
+        if (authFailure) {
+          return { error: { kind: 'auth', code: 'subscription.tencent-auth-failed', message: t('error.subscription.tencent-auth-failed') } }
+        }
+        const httpFailure = results.find(function (r) { return !r.ok && !r.error })
+        if (httpFailure && results.every(function (r) { return !r.ok })) {
+          return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: httpFailure.status }) } }
+        }
+        const parsed = parseTencentTokenPlanUsage(
+          results.filter(function (r) { return !r.error }).map(function (r) { return r.body }),
+          windowLabels)
+        if (!parsed) return { error: { kind: 'parse', code: 'subscription.tencent-unrecognized', message: t('error.subscription.tencent-unrecognized') } }
+        if (parsed.windows.length === 0) {
+          return { error: { kind: 'no-plan', code: 'subscription.tencent-no-plan', message: t('error.subscription.tencent-no-plan') } }
+        }
+        return { data: { provider: 'tencent-token-plan', plan: parsed.plan, windows: parsed.windows } }
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } }
+      }
+    }
+
     // ---------- FR-15 / MiniMax Token Plan 订阅额度查询 ----------
     // 端点：GET /v1/token_plan/remains（Bearer Subscription Key + Accept: application/json）。
     // 按 provider 路由 baseUrl：minimax → api.minimax.io；minimax-cn → api.minimaxi.com。
@@ -4487,6 +4664,7 @@ export default {
       'volcengine-agent': 'ark-agent-plan',
       'volcengine-coding': 'ark-coding-plan',
       clinepass: 'clinebot',
+      'tencent-token-plan': 'tokenhub-plan',
     }
     const SUBSCRIPTION_SOURCES = {
       codex: { fetch: function () { return fetchCodexUsage().then(function (r) { return annotateSubscriptionNoKey('codex', r); }); } },
@@ -4511,6 +4689,7 @@ export default {
       'volcengine-agent': { fetch: function () { return fetchVolcenginePlanUsage('agent').then(function (r) { return annotateSubscriptionNoKey('ark-agent-plan', r); }); } },
       'volcengine-coding': { fetch: function () { return fetchVolcenginePlanUsage('coding').then(function (r) { return annotateSubscriptionNoKey('ark-coding-plan', r); }); } },
       clinepass: { fetch: function () { return fetchClinePassUsage().then(function (r) { return annotateSubscriptionNoKey('clinebot', r); }); } },
+      'tencent-token-plan': { fetch: function () { return fetchTencentTokenPlanUsage().then(function (r) { return annotateSubscriptionNoKey('tokenhub-plan', r); }); } },
     };
 
 
@@ -4733,6 +4912,9 @@ export default {
       clinebot: 'ClinePass',
       clinepass: 'ClinePass',
       'cline-pass': 'ClinePass',
+      'tokenhub-plan': 'Tencent Token Plan',
+      'tencent-tokenplan': 'Tencent Token Plan',
+      'tencent-token-plan': 'Tencent Token Plan',
     };
 
     // ---------- DSH 模型/服务商目录名与能力缓存（M5：与模型切换器完全一致） ----------

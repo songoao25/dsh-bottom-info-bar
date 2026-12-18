@@ -3,7 +3,7 @@
 // v1.7：新增小米 MiMo Token Plan 三集群（月度 Credits 额度窗）
 // v1.16.0：新增 MiniMax（海螺）Token Plan 双站点（Global minimax / CN minimax-cn，5 小时 + 周窗口）
 // v1.22.0：新增阿里 Token Plan 中国站/国际站（百炼 Credits 订阅，月度窗口）与 Kimi For Coding（5 小时 + 周窗口）
-export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass']
+export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass', 'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan']
 // 云账单 provider 集合：这些 provider 走"账单型"显示（本月真实花费 / 预算%），与余额型/额度型互斥（FR-14）
 export const BILLING_PROVIDERS = ['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface']
 
@@ -165,6 +165,21 @@ export const CREDENTIAL_CATALOG = [
     detectRefs: ['CLINE_API_KEY', 'CLINEBOT_API_KEY'],
   },
   {
+    id: 'tencent-token-plan',
+    label: 'Tencent Token Plan',
+    mode: 'subscription',
+    providers: ['tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan'],
+    official: true,
+    verification: 'third-party',
+    // 用量在腾讯云控制面 API（DescribeTokenPlanPersonalPackage），套餐推理 Key（sk-tp-…）
+    // 调不动，必须另配腾讯云 SecretId/SecretKey 做 TC3 签名——与阿里/火山同例，inline 填。
+    credentials: [
+      { ref: 'TENCENTCLOUD_SECRET_ID', labelKey: 'ui.credentialTencentIdLabel', hintKey: 'ui.credentialTencentIdHint', inline: true },
+      { ref: 'TENCENTCLOUD_SECRET_KEY', labelKey: 'ui.credentialTencentSecretLabel', hintKey: 'ui.credentialTencentHint', inline: true },
+    ],
+    detectRefs: ['TOKENPLAN_API_KEY', 'TOKENHUB_API_KEY'],
+  },
+  {
     id: 'codex',
     label: 'ChatGPT / Codex',
     mode: 'subscription',
@@ -293,6 +308,7 @@ export const PROVIDER_DEFAULT_CURRENCY = {
   'deepseek': 'CNY', 'deepseek-official': 'CNY', 'moonshotai-cn': 'CNY', 'stepfun': 'CNY',
   'xiaomi': 'CNY', 'xiaomi-token-plan-cn': 'CNY', 'qwen-token-plan-cn': 'CNY', 'qwen-token-plan-individual-cn': 'CNY', 'minimax-cn': 'CNY',
   'volcengine-ark': 'CNY', 'ark-agent-plan': 'CNY', 'ark-coding-plan': 'CNY',
+  'tokenhub-plan': 'CNY', 'tencent-tokenplan': 'CNY', 'tencent-token-plan': 'CNY',
   'ant-ling': 'USD', 'anthropic': 'USD', 'amazon-bedrock': 'USD', 'azure-openai-responses': 'USD',
   'baseten': 'USD', 'cerebras': 'USD', 'cloudflare-ai-gateway': 'USD', 'cloudflare-workers-ai': 'USD',
   'fireworks': 'USD', 'github-copilot': 'USD', 'google': 'USD', 'google-vertex': 'USD', 'groq': 'USD',
@@ -401,6 +417,12 @@ export const PROVIDER_IDENTITY = {
   'clinebot': { account: 'clinepass', subscription: 'clinepass', billing: null },
   'clinepass': { account: 'clinepass', subscription: 'clinepass', billing: null },
   'cline-pass': { account: 'clinepass', subscription: 'clinepass', billing: null },
+  // 腾讯云 Token Plan 个人版（tokenhub-plan 是 DSH 导入向导登记名，tencent-tokenplan 是
+  // OpenClaw 官方插件名；通用 tokenhub 是按量计费，不进订阅集合）。通用版与 Hy 版可同时
+  // 持有，额度源合并两池按积分加权显示一个月窗口。
+  'tokenhub-plan': { account: 'tencent-token-plan', subscription: 'tencent-token-plan', billing: null },
+  'tencent-tokenplan': { account: 'tencent-token-plan', subscription: 'tencent-token-plan', billing: null },
+  'tencent-token-plan': { account: 'tencent-token-plan', subscription: 'tencent-token-plan', billing: null },
   'vercel-ai-gateway': { account: 'vercel-ai-gateway', subscription: null, billing: null },
   'xai': { account: 'xai', subscription: null, billing: null },
 }
