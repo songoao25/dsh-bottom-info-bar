@@ -29,12 +29,12 @@ await check('opencode-go 凭据目录覆盖 dsh-opencode-go', () => {
   const entry = CREDENTIAL_CATALOG.find((item) => item.id === 'opencode-go')
   assert.ok(entry && entry.providers.includes('dsh-opencode-go'))
 })
-await check('dsh-opencode-go 并入 opencode-go 账户与订阅源', () => {
-  assert.deepEqual(providerIdentityFor('dsh-opencode-go'), { account: 'opencode-go', subscription: 'opencode-go', billing: null })
+await check('dsh-opencode-go 花费并入 opencode-go 账户、订阅独立成源（防与内置账号串额度）', () => {
+  assert.deepEqual(providerIdentityFor('dsh-opencode-go'), { account: 'opencode-go', subscription: 'dsh-opencode-go', billing: null })
   assert.equal(accountForProvider('dsh-opencode-go'), 'opencode-go')
 })
 await check('派生协议后缀沿用 dsh-opencode-go 身份', () => {
-  assert.equal(providerIdentityFor('dsh-opencode-go-responses')?.subscription, 'opencode-go')
+  assert.equal(providerIdentityFor('dsh-opencode-go-responses')?.subscription, 'dsh-opencode-go')
   assert.equal(accountForProvider('dsh-opencode-go-responses'), 'opencode-go')
 })
 await check('客户端把 dsh-opencode-go 显示为 OpenCode Go', () => {
@@ -71,6 +71,9 @@ function makeHarness(options = {}) {
         }
         if (options.service === 'empty') {
           return { read: async () => { captured.readCalls++; return {} } }
+        }
+        if (options.service === 'hang') {
+          return { read: () => { captured.readCalls++; return new Promise(() => {}) } }
         }
         return { read: async () => { captured.readCalls++; return options.usage } }
       }
@@ -157,7 +160,7 @@ try {
       assert.equal(r.status, 200)
       assert.equal(r.payload.mode, 'subscription')
       assert.equal(r.payload.provider, 'dsh-opencode-go')
-      assert.equal(r.payload.source, 'opencode-go')
+      assert.equal(r.payload.source, 'dsh-opencode-go')
       assert.equal(r.payload.plan, 'OpenCode Go')
       assert.equal(r.payload.error, null)
       assert.deepEqual(r.payload.windows, expectedWindows)
@@ -180,7 +183,7 @@ try {
         const r = await invoke(captured.route, 'getSubscriptionSnapshot', selection)
         assert.equal(r.status, 200)
         assert.equal(r.payload.error, null)
-        assert.equal(r.payload.source, 'opencode-go')
+        assert.equal(r.payload.source, 'dsh-opencode-go')
         assert.equal(r.payload.plan, 'OpenCode Go')
         assert.equal(r.payload.windows[0].key, 'five_hour')
         assert.equal(r.payload.windows[0].usedPercent, 50)
@@ -191,6 +194,49 @@ try {
       } finally { dispose() }
     })
   }
+
+  await check('opencodeGoUsage 返回 { usage: {...} } 包裹形态也能解析', async () => {
+    const { captured, dispose } = makeHarness({ usage: { usage: serviceUsage } })
+    try {
+      const r = await invoke(captured.route, 'getSubscriptionSnapshot', selection)
+      assert.equal(r.payload.error, null)
+      assert.deepEqual(r.payload.windows, expectedWindows)
+    } finally { dispose() }
+  })
+
+  await check('opencodeGoUsage.read() 挂死 → 超时后回退凭据 + HTTP（不挂死快照引擎）', async () => {
+    process.env.DSH_BOTTOM_INFO_BAR_OPENCODE_SERVICE_TIMEOUT_MS = '50'
+    const { captured, dispose } = makeHarness({
+      service: 'hang',
+      credentials: { OPENCODE_API_KEY: 'sk-default' },
+      fetchResponse: { ok: true, status: 200, json: async () => fallbackUsage },
+    })
+    try {
+      const r = await invoke(captured.route, 'getSubscriptionSnapshot', selection)
+      assert.equal(r.payload.error, null)
+      assert.equal(r.payload.windows[0].usedPercent, 50)
+    } finally {
+      delete process.env.DSH_BOTTOM_INFO_BAR_OPENCODE_SERVICE_TIMEOUT_MS
+      dispose()
+    }
+  })
+
+  await check('内置 opencode-go 会话不读插件服务、也不借 OPENCODE_API_KEY', async () => {
+    const { captured, dispose } = makeHarness({
+      usage: serviceUsage,
+      credentials: { OPENCODE_API_KEY: 'sk-zen-not-go' },
+      fetchResponse: { ok: true, status: 200, json: async () => fallbackUsage },
+    })
+    try {
+      const builtin = { selection: { provider: 'opencode-go', model: 'deepseek-v4.1-flash' } }
+      const r = await invoke(captured.route, 'getSubscriptionSnapshot', builtin)
+      assert.equal(r.payload.source, 'opencode-go')
+      assert.equal(captured.readCalls, 0, '内置源不应调用 opencodeGoUsage.read()')
+      assert.deepEqual(captured.credentialRefs, ['OPENCODE_GO_API_KEY'])
+      assert.equal(r.payload.error && r.payload.error.kind, 'no-key')
+      assert.deepEqual(captured.fetchCalls.filter((entry) => entry.url === OPENCODE_USAGE_URL), [])
+    } finally { dispose() }
+  })
 } finally {
   globalThis.fetch = realFetch
   rmSync(tmpData, { recursive: true, force: true })

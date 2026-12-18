@@ -3511,10 +3511,12 @@ export default {
       return fromFile;
     }
 
-    // OpenCode Go key 解析：DSH credentials（OPENCODE_GO_API_KEY → OPENCODE_API_KEY）→ opencode auth.json（opencode-go → opencode）
-    async function resolveOpenCodeGoKey() {
-      // dsh-opencode-go 的默认账号引用是 OPENCODE_API_KEY；标准名取不到时再试它。
-      for (const ref of ['OPENCODE_GO_API_KEY', 'OPENCODE_API_KEY']) {
+    // OpenCode Go key 解析：DSH credentials（OPENCODE_GO_API_KEY）→ opencode auth.json（opencode-go → opencode）。
+    // 只有 dsh-opencode-go 源才追加试它的默认账号引用 OPENCODE_API_KEY：这个名字也可能是
+    // 内置 opencode（Zen）的 key，内置源借用会拿错账号的 key 去查 Go 额度。
+    async function resolveOpenCodeGoKey(includePluginRef) {
+      const refs = includePluginRef ? ['OPENCODE_GO_API_KEY', 'OPENCODE_API_KEY'] : ['OPENCODE_GO_API_KEY'];
+      for (const ref of refs) {
         try {
           const cred = await ctx.credentials.resolve(ref);
           if (cred && typeof cred.value === 'string' && cred.value.length > 0) return cred.value;
@@ -3535,21 +3537,38 @@ export default {
       return null;
     }
 
-    async function fetchOpenCodeGoUsage() {
-      // dsh-opencode-go 使用自己的账号引用（多账号是 DSH_OPENCODE_GO_ACCOUNT_*），
-      // 并负责 baseURL/代理。优先问它注册的用量服务，这样切换账号后额度自动跟着变；
-      // 服务不存在、读取失败或没有可解析窗口时，继续走下面的凭据 / auth.json 回退。
-      try {
-        const service = ctx.get('opencodeGoUsage');
-        if (service && typeof service.read === 'function') {
-          const usage = await service.read();
-          const parsed = usage ? parseOpenCodeGoUsage({ usage }, windowLabels) : null;
-          if (parsed && parsed.windows.length > 0) {
-            return { data: { provider: 'opencode-go', plan: parsed.plan, windows: parsed.windows } };
+    // viaPluginService 只对 dsh-opencode-go 源为 true（见 constants 身份表分源说明）：
+    // 内置 opencode-go / opencode 会话绝不读该插件的账号额度，也不借它的默认凭据引用。
+    async function fetchOpenCodeGoUsage(viaPluginService) {
+      if (viaPluginService) {
+        // dsh-opencode-go 使用自己的账号引用（多账号是 DSH_OPENCODE_GO_ACCOUNT_*），
+        // 并负责 baseURL/代理。优先问它注册的用量服务，这样切换账号后额度自动跟着变；
+        // 服务不存在、读取失败/超时或没有可解析窗口时，继续走下面的凭据 / auth.json 回退。
+        try {
+          const service = ctx.get && typeof ctx.get === 'function' ? ctx.get('opencodeGoUsage') : null;
+          if (service && typeof service.read === 'function') {
+            // read() 没有自己的超时保证：挂死会让快照引擎的 inFlight 永不释放、
+            // 之后所有刷新都被去重挡住。与 HTTP 路径同口径封顶（env 仅供测试缩短）。
+            const envTimeout = Number(process.env.DSH_BOTTOM_INFO_BAR_OPENCODE_SERVICE_TIMEOUT_MS);
+            const timeoutMs = Number.isFinite(envTimeout) && envTimeout > 0 ? envTimeout : HTTP_TIMEOUT_MS;
+            let timer = null;
+            const usage = await Promise.race([
+              Promise.resolve().then(function () { return service.read(); }),
+              new Promise(function (resolve, reject) {
+                timer = setTimeout(function () { reject(new Error('opencodeGoUsage.read timeout')); }, timeoutMs);
+              }),
+            ]).finally(function () { if (timer) clearTimeout(timer); });
+            // 服务实测返回 { rolling, weekly, monthly }；也兼容 HTTP 同款 { usage: {...} } 包裹。
+            const wrapped = usage && typeof usage === 'object' && usage.usage && typeof usage.usage === 'object'
+              ? usage : { usage: usage };
+            const parsed = usage ? parseOpenCodeGoUsage(wrapped, windowLabels) : null;
+            if (parsed && parsed.windows.length > 0) {
+              return { data: { provider: 'opencode-go', plan: parsed.plan, windows: parsed.windows } };
+            }
           }
-        }
-      } catch (err) { /* 服务不可用/读取失败/无账号 → 回退到原有凭据 + HTTP */ }
-      const key = await resolveOpenCodeGoKey();
+        } catch (err) { /* 服务不可用/读取失败/超时/无账号 → 回退到原有凭据 + HTTP */ }
+      }
+      const key = await resolveOpenCodeGoKey(viaPluginService);
       if (!key) {
         return { error: { kind: 'no-key', code: 'subscription.opencode-not-configured', message: t('error.subscription.opencode-not-configured') } };
       }
@@ -4665,6 +4684,7 @@ export default {
     const SUBSCRIPTION_SOURCE_PROVIDERS = {
       codex: 'codex',
       'opencode-go': 'opencode-go',
+      'dsh-opencode-go': 'dsh-opencode-go',
       'command-code': 'command-code',
       zai: 'zai',
       'xiaomi-cn': 'xiaomi-token-plan-cn',
@@ -4684,7 +4704,9 @@ export default {
     }
     const SUBSCRIPTION_SOURCES = {
       codex: { fetch: function () { return fetchCodexUsage().then(function (r) { return annotateSubscriptionNoKey('codex', r); }); } },
-      'opencode-go': { fetch: function () { return fetchOpenCodeGoUsage().then(function (r) { return annotateSubscriptionNoKey('opencode-go', r); }); } },
+      'opencode-go': { fetch: function () { return fetchOpenCodeGoUsage(false).then(function (r) { return annotateSubscriptionNoKey('opencode-go', r); }); } },
+      // dsh-opencode-go 独立源：优先读该插件 opencodeGoUsage 服务（多账号/代理随它），快照与内置源互不串。
+      'dsh-opencode-go': { fetch: function () { return fetchOpenCodeGoUsage(true).then(function (r) { return annotateSubscriptionNoKey('dsh-opencode-go', r); }); } },
       'command-code': { fetch: function () { return fetchCommandCodeUsage().then(function (r) { return annotateSubscriptionNoKey('command-code', r); }); } },
       zai: { fetch: function () { return fetchZaiUsage().then(function (r) { return annotateSubscriptionNoKey('zai', r); }); } },
       // v1.7 FR-9：小米 Token Plan 三集群各为独立源（地区隔离，快照互不串扰）
