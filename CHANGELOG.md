@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.34.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.33.0...v1.34.0) (2026-12-18)
+
+
+### Features
+
+* 支持腾讯云 Token Plan 个人版订阅额度 ([#369](https://github.com/songoao25/dsh-bottom-info-bar/issues/369)) ([81a6fc8](https://github.com/songoao25/dsh-bottom-info-bar/commit/81a6fc827f91152dd3d96fb95a28e4dff7cfabab))
+
 ## [1.33.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.32.0...v1.33.0) (2026-12-17)
 
 
