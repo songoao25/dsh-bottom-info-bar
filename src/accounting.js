@@ -16,6 +16,11 @@ const BEIJING_OFFSET_MS = 8 * 3600 * 1000
 // 只剥这四个协议 slug 且基底必须精确命中表行时才沿用基底身份，避免任意未知
 // 服务商被误认；基底表行不存在则仍返回 null（保持未知语义）。
 const DERIVED_PROTOCOL_SUFFIXES = ['-openai', '-anthropic', '-responses', '-google']
+// 积分制第三方服务商：模型 id 可能与官方同名，但不适用于官方按 token 的人民币价目。
+// WorkBuddy 按积分结算（workbuddy = 国内区，workbuddy-global = 国际区），它的
+// deepseek-v4-pro 不能被裸键 'deepseek-v4-pro' 的官方价误算；没有服务商自报金额时记为未计价。
+// 注意：其它第三方转发（如 zhipu 的 glm-*）仍依赖裸模型键，不能一刀切禁掉回落。
+const NO_BARE_PRICING_PROVIDERS = new Set(['workbuddy', 'workbuddy-global'])
 export function providerIdentityFor(pid) {
   if (!pid || typeof pid !== 'string') return null
   if (Object.hasOwn(PROVIDER_IDENTITY, pid)) return PROVIDER_IDENTITY[pid]
@@ -262,7 +267,11 @@ export function createAccounting() {
   function pricingEntryFor(provider, model, billingCurrency, asOfMs) {
     const scopedKey = pricingProviderFor(provider, billingCurrency) + ':' + model;
     let entry = Object.hasOwn(PRICING, scopedKey) ? PRICING[scopedKey] : null;
-    if (!entry) entry = Object.hasOwn(PRICING, model) ? PRICING[model] : null;
+    // 积分制服务商只能使用带 provider 作用域的价目（或 usage 自报金额），不得回落到裸模型键。
+    const mayUseBarePrice = !NO_BARE_PRICING_PROVIDERS.has(provider);
+    if (!entry && mayUseBarePrice) {
+      entry = Object.hasOwn(PRICING, model) ? PRICING[model] : null;
+    }
     if (!entry || typeof entry !== 'object') return null;
     // 退役承接（pricing-watch §7.3-9 / §10-4）：asOfMs 在退役日之后的新记录按承接模型计价，
     // 退役日之前的旧记录保留本条目原价回填；不传 asOfMs 时按现在计（当前模型展示与新记录）。
@@ -272,7 +281,7 @@ export function createAccounting() {
     if (retiredMs !== null && asOf >= retiredMs && typeof entry.successor === 'string' && entry.successor.length > 0) {
       const succScopedKey = pricingProviderFor(provider, billingCurrency) + ':' + entry.successor;
       let succ = Object.hasOwn(PRICING, succScopedKey) ? PRICING[succScopedKey] : null;
-      if (!succ) succ = Object.hasOwn(PRICING, entry.successor) ? PRICING[entry.successor] : null;
+      if (!succ && mayUseBarePrice) succ = Object.hasOwn(PRICING, entry.successor) ? PRICING[entry.successor] : null;
       if (succ && typeof succ === 'object' && retiredAtMs(succ) === null) return succ;
     }
     return entry;
