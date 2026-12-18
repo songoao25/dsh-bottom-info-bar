@@ -43,6 +43,7 @@ const cases = [
   ['test-spend-accounting（host.js）', ['tests/test-spend-accounting.cjs'], join(root), process.execPath],
   ['test-weekend-pricing（host.js 周末峰谷规则）', ['tests/test-weekend-pricing.mjs'], join(root), process.execPath],
   ['test-dual-mode（host.js 双模式逻辑 + client 订阅渲染）', ['tests/test-dual-mode.cjs'], join(root), process.execPath],
+  ['test-dsh-opencode-go（Issue #371 dsh-opencode-go 订阅识别 + opencodeGoUsage 优先）', ['tests/test-dsh-opencode-go.mjs'], join(root), process.execPath],
   ['test-zai-quota（Issue #85 智谱 CREDIT_LIMIT 积分制 + 窗口时长闸门/百分比推算/降级）', ['tests/test-zai-quota.cjs'], join(root), process.execPath],
   ['test-codex-appauth（Issue #274 DSH Go appAuth 通道：窗口映射/未登录引导/桌面回归/异常降级）', ['tests/test-codex-appauth.mjs'], join(root), process.execPath],
   ['test-codex-wham（Codex 后端 /wham/usage 窗口映射与接入）', ['tests/test-codex-wham.mjs'], join(root), process.execPath],

@@ -3511,12 +3511,15 @@ export default {
       return fromFile;
     }
 
-    // OpenCode Go key 解析：DSH credentials（OPENCODE_GO_API_KEY）→ opencode auth.json（opencode-go → opencode）
+    // OpenCode Go key 解析：DSH credentials（OPENCODE_GO_API_KEY → OPENCODE_API_KEY）→ opencode auth.json（opencode-go → opencode）
     async function resolveOpenCodeGoKey() {
-      try {
-        const cred = await ctx.credentials.resolve('OPENCODE_GO_API_KEY');
-        if (cred && typeof cred.value === 'string' && cred.value.length > 0) return cred.value;
-      } catch (err) { /* 回退到 auth.json */ }
+      // dsh-opencode-go 的默认账号引用是 OPENCODE_API_KEY；标准名取不到时再试它。
+      for (const ref of ['OPENCODE_GO_API_KEY', 'OPENCODE_API_KEY']) {
+        try {
+          const cred = await ctx.credentials.resolve(ref);
+          if (cred && typeof cred.value === 'string' && cred.value.length > 0) return cred.value;
+        } catch (err) { /* 该 ref 不存在 → 试下一个 */ }
+      }
       for (const file of opencodeAuthFiles()) {
         try {
           const auth = JSON.parse(readFileSync(file, 'utf8'));
@@ -3533,6 +3536,19 @@ export default {
     }
 
     async function fetchOpenCodeGoUsage() {
+      // dsh-opencode-go 使用自己的账号引用（多账号是 DSH_OPENCODE_GO_ACCOUNT_*），
+      // 并负责 baseURL/代理。优先问它注册的用量服务，这样切换账号后额度自动跟着变；
+      // 服务不存在、读取失败或没有可解析窗口时，继续走下面的凭据 / auth.json 回退。
+      try {
+        const service = ctx.get('opencodeGoUsage');
+        if (service && typeof service.read === 'function') {
+          const usage = await service.read();
+          const parsed = usage ? parseOpenCodeGoUsage({ usage }, windowLabels) : null;
+          if (parsed && parsed.windows.length > 0) {
+            return { data: { provider: 'opencode-go', plan: parsed.plan, windows: parsed.windows } };
+          }
+        }
+      } catch (err) { /* 服务不可用/读取失败/无账号 → 回退到原有凭据 + HTTP */ }
       const key = await resolveOpenCodeGoKey();
       if (!key) {
         return { error: { kind: 'no-key', code: 'subscription.opencode-not-configured', message: t('error.subscription.opencode-not-configured') } };
