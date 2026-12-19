@@ -1,0 +1,228 @@
+// 2026-12-19 全量清仓新增订阅源解析测试：ZenMux / NanoGPT / Synthetic /
+// Ollama Cloud / 通用网关（New API·One API·Sub2API）+ MiniMax M Plan 新形态
+// + Kimi 月窗口 + B 档识别登记。字段口径对齐各家官方文档原文。
+// 用法：node tests/test-provider-full-sweep.cjs
+const fs = require('fs')
+
+const hostSrc = fs.readFileSync(__dirname + '/../src/host.js', 'utf8')
+const constantsSrc = fs.readFileSync(__dirname + '/../src/constants.js', 'utf8')
+
+function extractFn(name) {
+  const start = hostSrc.indexOf('function ' + name)
+  if (start < 0) throw new Error('未找到 function ' + name)
+  let depth = 0
+  let i = start
+  let inStr = null
+  while (i < hostSrc.length) {
+    const c = hostSrc[i]
+    if (inStr) {
+      if (c === '\\') { i += 2; continue }
+      if (c === inStr) inStr = null
+    } else if (c === '"' || c === "'" || c === '`') {
+      inStr = c
+    } else if (c === '{') {
+      depth++
+    } else if (c === '}') {
+      depth--
+      if (depth === 0) break
+    }
+    i++
+  }
+  return eval('(' + hostSrc.slice(start, i + 1) + ')')
+}
+
+const WINDOW_LABELS = { five_hour: '5 小时', seven_day: '周', monthly: '月' }
+const parseFiniteNonNegativeAmount = extractFn('parseFiniteNonNegativeAmount')
+const parsePercent = extractFn('parsePercent')
+const normalizeResetAt = extractFn('normalizeResetAt')
+const fractionToUsedPercent = extractFn('fractionToUsedPercent')
+const usedRatioPercent = extractFn('usedRatioPercent')
+const parseZenMuxUsage = extractFn('parseZenMuxUsage')
+const parseNanoGptUsage = extractFn('parseNanoGptUsage')
+const parseSyntheticUsage = extractFn('parseSyntheticUsage')
+const parseOllamaCloudUsage = extractFn('parseOllamaCloudUsage')
+const parseSub2ApiUsage = extractFn('parseSub2ApiUsage')
+const parseNewApiTokenUsage = extractFn('parseNewApiTokenUsage')
+const parseNewApiBillingUsage = extractFn('parseNewApiBillingUsage')
+const normalizeGatewayBaseUrl = extractFn('normalizeGatewayBaseUrl')
+const minimaxNumericField = extractFn('minimaxNumericField')
+const minimaxRemainingPercent = extractFn('minimaxRemainingPercent')
+const minimaxRemainingFromEntry = extractFn('minimaxRemainingFromEntry')
+const minimaxAggregateRemainingPercents = extractFn('minimaxAggregateRemainingPercents')
+const zaiLimitNumber = extractFn('zaiLimitNumber')
+const kimiWindowKeyFromMinutes = extractFn('kimiWindowKeyFromMinutes')
+const kimiWindowFromDetail = extractFn('kimiWindowFromDetail')
+const kimiUsageWindowKey = extractFn('kimiUsageWindowKey')
+const parseKimiCodingUsages = extractFn('parseKimiCodingUsages')
+
+let pass = 0
+let fail = 0
+function check(label, actual, expected) {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected)
+  if (ok) { pass++; console.log('PASS  ' + label + ' → ' + JSON.stringify(actual)) }
+  else { fail++; console.log('FAIL  ' + label + ' → 期望 ' + JSON.stringify(expected) + '，实际 ' + JSON.stringify(actual)) }
+}
+function windowsOf(parsed) {
+  return parsed ? parsed.windows.map((w) => [w.key, w.usedPercent]) : null
+}
+
+// ---------- ZenMux 官方文档示例形态 ----------
+const zenmux = parseZenMuxUsage({
+  success: true,
+  data: {
+    plan: { tier: 'ultra', amount_usd: 200, interval: 'month', expires_at: '2026-04-12T08:26:56.000Z' },
+    currency: 'usd',
+    quota_5_hour: { usage_percentage: 0.0715, resets_at: '2026-03-24T08:35:09.000Z', remaining_resets: 1, max_flows: 800, used_flows: 57.2 },
+    quota_7_day: { usage_percentage: 0.0673, resets_at: '2026-03-26T02:15:05.000Z', max_flows: 6182, used_flows: 416.11 },
+    quota_monthly: { max_flows: 34560, max_value_usd: 1134.33 },
+  },
+}, WINDOW_LABELS)
+check('ZenMux 双窗口分数转百分比', windowsOf(zenmux), [['five_hour', 7], ['seven_day', 7]])
+check('ZenMux 套餐名带 tier', zenmux.plan, 'ZenMux ultra')
+check('ZenMux 月窗只有上限不编已用', zenmux.windows.some((w) => w.key === 'monthly'), false)
+const zenmuxFree = parseZenMuxUsage({
+  data: {
+    plan: { tier: 'free', expires_at: null },
+    quota_5_hour: { usage_percentage: 0, resets_at: null, max_flows: 0 },
+    quota_7_day: { usage_percentage: 0, resets_at: null, max_flows: 0 },
+  },
+}, WINDOW_LABELS)
+check('ZenMux free 无窗口走 noPlan', [zenmuxFree.windows.length, zenmuxFree.noPlan], [0, true])
+check('ZenMux 垃圾响应 null', parseZenMuxUsage({ hello: 1 }, WINDOW_LABELS), null)
+
+// ---------- NanoGPT ----------
+const nanogpt = parseNanoGptUsage({
+  active: true, state: 'active',
+  weeklyInputTokens: { percentUsed: 0.42, resetAt: 1798000000000 },
+  dailyInputTokens: { percentUsed: 0.9, resetAt: 1797900000000 },
+  period: { currentPeriodEnd: '2027-01-01T00:00:00Z' },
+}, WINDOW_LABELS)
+check('NanoGPT 周窗口（日窗口不硬塞）', windowsOf(nanogpt), [['seven_day', 42]])
+check('NanoGPT degraded 返回 null 保留旧快照', parseNanoGptUsage({ active: true, degraded: true, weeklyInputTokens: null }, WINDOW_LABELS), null)
+const nanogptInactive = parseNanoGptUsage({ active: false, state: 'inactive', weeklyInputTokens: null }, WINDOW_LABELS)
+check('NanoGPT inactive 走 noPlan', [nanogptInactive.windows.length, nanogptInactive.noPlan], [0, true])
+check('NanoGPT percentUsed 超 1 截断 100', windowsOf(parseNanoGptUsage({
+  active: true, state: 'active', weeklyInputTokens: { percentUsed: 1.35, resetAt: 1798000000000 },
+}, WINDOW_LABELS)), [['seven_day', 100]])
+
+// ---------- Synthetic 官方示例形态 ----------
+check('Synthetic 官方示例', windowsOf(parseSyntheticUsage({
+  subscription: { limit: 135, requests: 27, renewsAt: '2026-12-26T14:36:14.288Z' },
+}, WINDOW_LABELS)), [['seven_day', 20]])
+check('Synthetic 无订阅字段 null', parseSyntheticUsage({}, WINDOW_LABELS), null)
+check('Synthetic limit=0 不伪造', parseSyntheticUsage({ subscription: { limit: 0, requests: 0 } }, WINDOW_LABELS), null)
+
+// ---------- Ollama Cloud ----------
+check('Ollama 旧套餐 session/weekly 剩余转已用', windowsOf(parseOllamaCloudUsage({
+  included: {
+    session: { remaining_percent: 75, resets_at: '2026-12-19T18:00:00Z' },
+    weekly: { remaining_percent: 40, resets_at: '2026-12-25T00:00:00Z' },
+  },
+  purchased: {},
+}, WINDOW_LABELS)), [['five_hour', 25], ['seven_day', 60]])
+check('Ollama 新套餐月度 credits', windowsOf(parseOllamaCloudUsage({
+  included: { balance_usd: 45, allowance_usd: 60, period: { from: '2026-12-01T00:00:00Z', until: '2027-01-01T00:00:00Z' } },
+  purchased: { balance_usd: 10 },
+}, WINDOW_LABELS)), [['monthly', 25]])
+check('Ollama 空 included null', parseOllamaCloudUsage({ included: {}, purchased: {} }, WINDOW_LABELS), null)
+
+// ---------- 通用网关 Sub2API ----------
+const sub2 = parseSub2ApiUsage({
+  isValid: true, planName: 'Pro', mode: 'quota_limited',
+  rate_limits: [
+    { window: '5h', limit: 100, used: 30, remaining: 70, reset_at: '2026-12-19T18:00:00Z' },
+    { window: '1d', limit: 300, used: 90, remaining: 210, reset_at: '2026-12-20T00:00:00Z' },
+    { window: '7d', limit: 1000, used: 250, remaining: 750, reset_at: '2026-12-25T00:00:00Z' },
+  ],
+}, WINDOW_LABELS)
+check('Sub2API rate_limits 5h/7d（1d 跳过）', windowsOf(sub2), [['five_hour', 30], ['seven_day', 25]])
+check('Sub2API 套餐名', sub2.plan, 'Pro')
+const sub2Sub = parseSub2ApiUsage({
+  isValid: true, planName: 'Team',
+  subscription: {
+    daily_usage_usd: 5, daily_limit_usd: 50,
+    weekly_usage_usd: 120, weekly_limit_usd: 200, weekly_window_start: '2026-12-15T00:00:00Z',
+    monthly_usage_usd: 300, monthly_limit_usd: 600, monthly_window_start: '2026-12-01T00:00:00Z',
+  },
+}, WINDOW_LABELS)
+check('Sub2API 订阅周/月窗口', windowsOf(sub2Sub), [['seven_day', 60], ['monthly', 50]])
+check('Sub2API 周重置 = window_start + 7d', sub2Sub.windows[0].resetsAt, Date.parse('2026-12-22T00:00:00Z'))
+check('Sub2API quota 额度池', windowsOf(parseSub2ApiUsage({
+  isValid: true, quota: { limit: 500, used: 125 },
+}, WINDOW_LABELS)), [['monthly', 25]])
+check('Sub2API 垃圾响应 null', parseSub2ApiUsage({ foo: 'bar' }, WINDOW_LABELS), null)
+
+// ---------- 通用网关 New API ----------
+check('New API token 额度池', windowsOf(parseNewApiTokenUsage({
+  code: true,
+  data: { object: 'token_usage', name: 'packy', total_granted: 500000, total_used: 125000, total_available: 375000, unlimited_quota: false, expires_at: 1799000000 },
+}, WINDOW_LABELS)), [['monthly', 25]])
+const unlimited = parseNewApiTokenUsage({ data: { unlimited_quota: true, total_granted: 0, total_used: 10 } }, WINDOW_LABELS)
+check('New API 无限额度不编百分比', [unlimited.windows.length, unlimited.unlimited], [0, true])
+check('New API 计费兼容 cents 换算', windowsOf(parseNewApiBillingUsage(
+  { hard_limit_usd: 100 }, { total_usage: 2500 }, WINDOW_LABELS)), [['monthly', 25]])
+check('网关地址归一化剥 /v1 与尾斜杠', normalizeGatewayBaseUrl('https://www.packyapi.com/v1/'), 'https://www.packyapi.com')
+check('网关地址保留子路径', normalizeGatewayBaseUrl('https://example.com/gateway/v1'), 'https://example.com/gateway')
+check('网关地址拒绝内嵌凭据', normalizeGatewayBaseUrl('https://user:pass@example.com'), null)
+check('网关地址拒绝非 http', normalizeGatewayBaseUrl('ftp://example.com'), null)
+check('网关地址拒绝垃圾', normalizeGatewayBaseUrl('not a url'), null)
+
+// ---------- MiniMax M Plan 新形态 ----------
+const minimaxNew = minimaxAggregateRemainingPercents([{
+  model_name: 'general',
+  current_interval_used_percent: '8%', current_interval_total_percent: '100%', current_interval_status: 1,
+  end_time: 1797900000000,
+  current_weekly_used_percent: '30%', current_weekly_status: 1, weekly_end_time: 1798400000000,
+}])
+check('MiniMax 新形态已用百分比字符串反推剩余', [minimaxNew.fiveHourRemaining, minimaxNew.weeklyRemaining], [92, 70])
+const minimaxExhausted = minimaxAggregateRemainingPercents([{
+  current_interval_used_percent: '99%', current_interval_status: 2, end_time: 1797900000000,
+  current_weekly_used_percent: '10%', current_weekly_status: 3, weekly_end_time: 1798400000000,
+}])
+check('MiniMax status=2 用尽 / status=3 无限制跳过', [minimaxExhausted.fiveHourRemaining, minimaxExhausted.weeklyRemaining], [0, null])
+const minimaxOld = minimaxAggregateRemainingPercents([{
+  current_interval_remaining_percent: 80, end_time: 1797900000000,
+  current_weekly_remaining_percent: 55, weekly_end_time: 1798400000000,
+}])
+check('MiniMax 旧形态剩余百分比不变', [minimaxOld.fiveHourRemaining, minimaxOld.weeklyRemaining], [80, 55])
+
+// ---------- Kimi 月窗口 ----------
+check('Kimi 月时长归月窗口', kimiWindowKeyFromMinutes(43200), 'monthly')
+const kimiMonthly = parseKimiCodingUsages({
+  limits: [{ window: { duration: 300 }, detail: { limit: '100', remaining: '60', resetTime: new Date(Date.now() + 3600000).toISOString() } }],
+  usage: { limit: '1000', remaining: '250', resetTime: new Date(Date.now() + 20 * 24 * 3600000).toISOString() },
+}, WINDOW_LABELS)
+check('Kimi 新会员 5h + 月总额', windowsOf(kimiMonthly), [['five_hour', 40], ['monthly', 75]])
+const kimiWeekly = parseKimiCodingUsages({
+  usage: { limit: '1000', remaining: '250', resetTime: new Date(Date.now() + 3 * 24 * 3600000).toISOString() },
+}, WINDOW_LABELS)
+check('Kimi 老会员顶层 usage 仍是周窗口', windowsOf(kimiWeekly), [['seven_day', 75]])
+
+// ---------- 登记一致性（constants 静态核对） ----------
+for (const id of ['zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'new-api', 'sub2api', 'packycode', 'qwen-token-plan-team']) {
+  check('订阅集合含 ' + id, constantsSrc.includes("'" + id + "'"), true)
+}
+for (const id of ['qianfan', 'xfyun-coding', 'sensenova-token-plan', 'jdcloud-token-plan', 'huaweicloud-maas', 'ctyun', 'youdao-zhiyun-token-plan', 'codebuddy', 'qoder-cn', 'cubence', 'rightcode', 'cursor', 'antigravity', 'devin', 'augment', 'jetbrains-ai', 'perplexity', 'kilo', 'venice', 'radius', 'meta']) {
+  check('B 档身份登记含 ' + id, constantsSrc.includes("'" + id + "': { account:"), true)
+}
+for (const ref of ['ZENMUX_MANAGEMENT_API_KEY', 'NANOGPT_API_KEY', 'SYNTHETIC_API_KEY', 'OLLAMA_API_KEY', 'CUSTOM_GATEWAY_BASE_URL', 'CUSTOM_GATEWAY_API_KEY', 'AI_GATEWAY_API_KEY']) {
+  check('凭据目录含 ' + ref, constantsSrc.includes(ref), true)
+}
+
+// ---------- 属性检查：百分比恒在 [0,100] 且随已用单调不减 ----------
+let propertyOk = true
+for (let used = 0; used <= 200; used += 7) {
+  const pct = usedRatioPercent(used, 100)
+  if (pct == null || pct < 0 || pct > 100) propertyOk = false
+  if (used > 0 && pct < usedRatioPercent(used - 7, 100)) propertyOk = false
+}
+for (let f = 0; f <= 2.01; f += 0.07) {
+  const pct = fractionToUsedPercent(f)
+  if (pct == null || pct < 0 || pct > 100) propertyOk = false
+}
+check('属性：百分比恒在 [0,100] 且单调', propertyOk, true)
+check('属性：总量为 0 不产生百分比', usedRatioPercent(5, 0), null)
+check('属性：负数不产生百分比', fractionToUsedPercent(-0.5), null)
+
+console.log('\n' + pass + ' passed, ' + fail + ' failed')
+process.exit(fail === 0 ? 0 : 1)

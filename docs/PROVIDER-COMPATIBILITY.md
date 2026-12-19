@@ -13,11 +13,15 @@
 | `deepseek` | 是 | 真实余额 | API Key 或桌面内置账号通道 |
 | `moonshotai` | 是 | 真实余额 | 国际站，美元账户桶 |
 | `moonshotai-cn` | 是 | 真实余额 | 中国站，人民币账户桶；不与国际站串账 |
-| `openrouter`、`stepfun`、`xiaomi` | 是 | 真实余额 | 已核验的服务商账户端点 |
+| `openrouter`、`stepfun`、`xiaomi`、`vercel-ai-gateway` | 是 | 真实余额 | 已核验的服务商账户端点；Vercel 只显示预付 credits 余额，不含 Token Pass 剩余额度 |
 | `openai` | 是 | 估算余额 | OpenAI 没有通用公开余额端点；估算值会明确标注 |
-| `openai-codex`、`opencode`、`opencode-go`、`dsh-opencode-go`、`zai`、`zai-coding-cn`、`xiaomi-token-plan-*`、`minimax`、`minimax-cn`、`qwen-token-plan`、`qwen-token-plan-cn`、`qwen-token-plan-individual`、`qwen-token-plan-individual-cn`、`kimi-coding` | 是 | 真实订阅/套餐数据 | 走各自已适配的额度来源；`dsh-opencode-go` 复用 `opencode-go` 订阅源并优先读取该插件的 `opencodeGoUsage` 服务；阿里 Token Plan 与 Kimi For Coding 的验证边界见文末小节 |
-| `together`、`fireworks`、`amazon-bedrock`、`cloudflare-ai-gateway`、`cloudflare-workers-ai` | 是 | 真实本月账单 | 走服务商/云账户账单接口 |
-| `ant-ling`、`anthropic`、`azure-openai-responses`、`baseten`、`cerebras`、`github-copilot`、`google`、`google-vertex`、`groq`、`huggingface`、`mistral`、`nvidia`、`vercel-ai-gateway`、`xai` | 是 | 明确降级 | 当前没有可由 DSH 常规推理凭据安全、稳定读取的统一余额/配额接口；仍显示模型并保持本地账本 |
+| `openai-codex`、`opencode`、`opencode-go`、`dsh-opencode-go`、`zai`、`zai-coding-cn`、`xiaomi-token-plan-*`、`minimax`、`minimax-cn`、`qwen-token-plan`、`qwen-token-plan-cn`、`qwen-token-plan-individual`、`qwen-token-plan-individual-cn`、`qwen-token-plan-team`、`qwen-token-plan-team-cn`、`kimi-coding` | 是 | 真实订阅/套餐数据 | 走各自已适配的额度来源；`dsh-opencode-go` 复用 `opencode-go` 订阅源并优先读取该插件的 `opencodeGoUsage` 服务；阿里 Token Plan 与 Kimi For Coding 的验证边界见文末小节 |
+| `together`、`fireworks`、`amazon-bedrock`、`cloudflare-ai-gateway`、`cloudflare-workers-ai`、`huggingface` | 是 | 真实本月账单 | 走服务商/云账户账单接口 |
+| `ant-ling`、`anthropic`、`azure-openai-responses`、`baseten`、`cerebras`、`github-copilot`、`google`、`google-vertex`、`groq`、`mistral`、`nvidia`、`xai` | 是 | 明确降级 | 当前没有可由 DSH 常规推理凭据安全、稳定读取的统一余额/配额接口；仍显示模型并保持本地账本 |
+
+非 DSH 预置、但已适配订阅额度的自定义 provider：`openkodo`、`volcengine-ark` / `ark-agent-plan` / `ark-coding-plan`、`clinebot` / `clinepass` / `cline-pass`、`tokenhub-plan` / `tencent-tokenplan` / `tencent-token-plan`、`stepfun-plan` / `step-plan` / `stepfun-plan-intl`、`zenmux`、`nanogpt`、`synthetic`、`ollama-cloud` / `ollama`，以及通用网关 `new-api` / `one-api` / `sub2api` / `packycode` / `packyapi` / `anyrouter` / `agentrouter`（站点地址与 Key 在插件设置页「额度凭据」填）。
+
+已登记身份、明确降级（官方暂无可核对的公开用量接口，不猜接口、不编数）的订阅/额度类 provider 还包括：百度千帆、科大讯飞 Astron、商汤 SenseNova、京东云 / 华为云 / 天翼云 Token Plan、七牛云、网易有道智云、优刻得、豆包/Trae、CodeBuddy/WorkBuddy、Qoder/Qoder CN、百度 Comate、Cubence（月订阅已停售，只剩存量）、RightCode、YesCode、AICodeMirror、Cursor、Antigravity、Devin/Windsurf、Augment、JetBrains AI、Zed、Replit、Lovable、v0、Perplexity、Amp、Kilo、Venice、硅基流动、PPIO、302.AI、Radius、TypeSafe、Meta 等；完整登记见 `src/constants.js` 的 `PROVIDER_IDENTITY`。
 
 ## 为什么不直接把所有管理接口都接上
 
@@ -60,3 +64,20 @@ Provider id `tokenhub-plan`（DSH 模型导入向导登记名）/ `tencent-token
 ### 阶跃星辰 Step Plan
 
 Provider id `stepfun-plan` / `step-plan`（国内站 `api.stepfun.com`）、`stepfun-plan-intl`（国际站 `api.stepfun.ai`），两站各成独立源、账号与套餐互不相通；按量计费的 `stepfun` 保持余额制。凭据是套餐 Key 本身（`STEP_PLAN_API_KEY`，回退 `STEPFUN_PLAN_API_KEY`，DSH 凭据或同名环境变量；按量 Key 在套餐端点会被拒，不登记冒充），以 Bearer 调官方 `GET /step_plan/v1/usage`。字段口径以官方文档（platform.stepfun.com/docs/zh/step-plan/usage）为准：`plan.name`/`plan.subscription.expires_at_ms` 与 `quota.credit_buckets[]`（`type`/`total`/`remaining` 整数字符串/`used_percent`/`resets_at_ms`）；订阅桶与加油包桶按 Credit 总量加权合并为一个月窗口，重置取订阅桶 `resets_at_ms`、缺失回退订阅到期。旧 Coding Plan 的 5 小时/周窗口在 `quota.windows[]`（官方未给窗口字段形态，按 `used_percent`/`resets_at_ms` 与 type/name 识别，社区实现 yetone/magpie 同口径），识别不了的窗口跳过。无生效套餐（`plan.family=none` 或 `quota.reason=no_active_subscription`）、401/403、无法识别都给明确提示并保留上一份快照，不显示 0%。Credits 只显示百分比不换算金额。验证程度：官方文档字段 + 解析单测与属性检查，未用真实 Key 端到端实测。
+
+### ZenMux / NanoGPT / Synthetic / Ollama Cloud（2026-12-19 全量清仓）
+
+- **ZenMux**（`zenmux`）：官方管理接口 `GET https://zenmux.ai/api/v1/management/subscription/detail` 只接受 Management API Key（`ZENMUX_MANAGEMENT_API_KEY`，插件设置页「额度凭据」可填），普通推理 Key 读不了。按官方字段显示 5 小时与周窗口（`data.quota_5_hour` / `data.quota_7_day` 的 `usage_percentage` 为 0–1 分数、`resets_at`）；`data.quota_monthly` 只有上限没有实时已用，不编造月窗口。免费档/无套餐、401/403、无法识别都明确提示并保留上一份快照。
+- **NanoGPT**（`nanogpt`）：推理 Key `NANOGPT_API_KEY` 调官方 `GET https://nano-gpt.com/api/subscription/v1/usage`，显示周窗口（`weeklyInputTokens.percentUsed` / `resetAt`）；日窗口信息栏无对应位置，不硬塞；试用额度存在时按月窗口显示；`degraded: true` 时计数不可用，保留上一份快照而不是显示假 0%。
+- **Synthetic**（`synthetic`）：`SYNTHETIC_API_KEY` 调官方 `GET https://api.synthetic.new/v2/quotas`，只按已核官方示例字段 `subscription.limit` / `requests` / `renewsAt` 解析为周窗口；形态无法识别时保留上一份快照。
+- **Ollama Cloud**（`ollama-cloud` / `ollama`）：`OLLAMA_API_KEY` 调官方 `GET https://ollama.com/api/balance`。旧套餐 `included.session` / `included.weekly` 的 `remaining_percent` 反推已用（session 按 5 小时位）；新套餐按月度 credits 余额/额度显示月窗口。官方限流 10 req/min，插件常规刷新节奏远低于此。
+
+### 通用网关 New API / One API / Sub2API
+
+Provider id `new-api` / `one-api` / `sub2api` / `packycode` / `packyapi` / `anyrouter` / `agentrouter` 共用一个通用网关源。DSH 宿主不向插件暴露自定义 provider 的 baseURL，所以站点地址与 Key 在插件设置页「额度凭据」填（`CUSTOM_GATEWAY_BASE_URL` / `CUSTOM_GATEWAY_API_KEY`，或同名环境变量）；Key 只发往用户填写的站点，不存储到插件配置、不进错误信息。地址只接受 http/https、拒绝内嵌凭据，并剥掉尾部 `/v1`。依次探测三种已核形态：Sub2API `GET {base}/v1/usage`（`rate_limits[]` 5h/7d、`subscription.*_usage_usd` / `*_limit_usd`、`quota.limit` / `used`）、New API `GET {base}/api/usage/token`（官方字段 `data.total_granted` / `total_used` / `total_available` / `unlimited_quota` / `expires_at`）、New API 计费兼容 `GET {base}/v1/dashboard/billing/subscription` + `/usage`（`hard_limit_usd`、`total_usage` 为 cents）。401/403 立即停止下探并提示凭据问题；单额度池记月窗口位；无限额度不编造百分比。
+
+### Vercel AI Gateway 余额与已适配变更同步
+
+`vercel-ai-gateway` 用 `AI_GATEWAY_API_KEY` 调官方 `GET https://ai-gateway.vercel.sh/v1/credits` 显示预付 credits 余额（`balance` / `total_used`，容忍 decimal string）；Token Pass 本身仍无公开用量接口，余额不含其剩余额度。OpenRouter 余额按官方 `GET /api/v1/credits` 的 `data.total_credits - data.total_usage` 计算（保留旧形态兜底）。MiniMax M Plan 新形态（`current_interval_used_percent` 字符串百分比、`current_interval_status` 1 正常 / 2 用尽 / 3 无限制，周窗口同理）与 Kimi 新会员月总额窗口已同步解析。阿里 Qwen Token Plan Team 变体（`qwen-token-plan-team` / `qwen-token-plan-team-cn`）并入既有阿里订阅源。
+
+以上新增源的验证程度一致：官方文档字段逐项核对 + 解析单测与属性检查（百分比恒在 [0,100]、单调），未用真实 Key 端到端实测；无 Key、凭据失效、无套餐、响应无法识别都给明确提示并保留上一份快照，不显示假 0%。

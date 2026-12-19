@@ -5130,6 +5130,12 @@ module.exports = {
         if (provider === 'clinebot' || provider === 'clinepass' || provider === 'cline-pass') return 'ClinePass';
         if (provider === 'tokenhub-plan' || provider === 'tencent-tokenplan' || provider === 'tencent-token-plan') return 'Tencent Token Plan';
         if (provider === 'stepfun-plan' || provider === 'step-plan' || provider === 'stepfun-plan-intl') return 'StepFun Step Plan';
+        if (provider === 'qwen-token-plan-team' || provider === 'qwen-token-plan-team-cn') return t('ui.qwenTokenPlan');
+        if (provider === 'zenmux') return 'ZenMux';
+        if (provider === 'nanogpt') return 'NanoGPT';
+        if (provider === 'synthetic') return 'Synthetic';
+        if (provider === 'ollama-cloud' || provider === 'ollama') return 'Ollama Cloud';
+        if (provider === 'new-api' || provider === 'one-api' || provider === 'sub2api' || provider === 'packycode' || provider === 'packyapi' || provider === 'anyrouter' || provider === 'agentrouter' || provider === 'custom-gateway') return 'New API / Sub2API';
         return t('ui.subscription');
       }
 

@@ -323,8 +323,8 @@ async function main() {
   }))
   check('A23 kimi-coding 的 oauthRecord 与 host 只读凭据记录键一致', [kimiEntry.oauthRecord, KIMI_CODING_RECORD_KEY],
     ['llm-pi-ai/kimi-coding', 'llm-pi-ai/kimi-coding'])
-  ok('A24 只有阿里、火山与腾讯云 AccessKey 六项是 inline（其余一律复用推理 Key / 登录态）',
-    JSON.stringify(inlineRefs) === JSON.stringify(['ALIBABA_CLOUD_ACCESS_KEY_ID', 'ALIBABA_CLOUD_ACCESS_KEY_SECRET', 'VOLC_ACCESS_KEY', 'VOLC_SECRET_KEY', 'TENCENTCLOUD_SECRET_ID', 'TENCENTCLOUD_SECRET_KEY']), JSON.stringify(inlineRefs))
+  ok('A24 inline 只有阿里、火山、腾讯云 AccessKey 六项 + ZenMux Management Key + 通用网关地址/Key（其余一律复用推理 Key / 登录态）',
+    JSON.stringify(inlineRefs) === JSON.stringify(['ALIBABA_CLOUD_ACCESS_KEY_ID', 'ALIBABA_CLOUD_ACCESS_KEY_SECRET', 'VOLC_ACCESS_KEY', 'VOLC_SECRET_KEY', 'TENCENTCLOUD_SECRET_ID', 'TENCENTCLOUD_SECRET_KEY', 'ZENMUX_MANAGEMENT_API_KEY', 'CUSTOM_GATEWAY_BASE_URL', 'CUSTOM_GATEWAY_API_KEY']), JSON.stringify(inlineRefs))
   check('A25 host 的 CREDENTIAL_CONFIG_REFS 与目录 inline ref 去重结果逐项一致（白名单只收 inline，2026-11-12 收紧）', C.CREDENTIAL_CONFIG_REFS, inlineRefs)
   ok('A26 host 白名单确实由 CREDENTIAL_CATALOG.reduce 派生（源码守卫）',
     hostSrc.indexOf('const CREDENTIAL_CONFIG_REFS = CREDENTIAL_CATALOG.reduce(') >= 0
@@ -423,10 +423,10 @@ async function main() {
     { ref: 'ALIBABA_CLOUD_ACCESS_KEY_ID', configured: true, source: 'file', writable: true })
   // D5（2026-11-12 二次收紧）：只有阿里百炼需要单独填写额度凭据 → groups 只含 alibaba 一组；
   // bound 仍按四判据，排序规则保留（当前只有一组时退化为目录顺序）。
-  check('D5 groups 只含 inline 组（alibaba + volcengine-ark + tencent-token-plan）且保持目录顺序', described.groups.map(function (g) { return g.id }), ['alibaba', 'volcengine-ark', 'tencent-token-plan'])
+  check('D5 groups 只含 inline 组（阿里/火山/腾讯云/ZenMux/通用网关）且保持目录顺序', described.groups.map(function (g) { return g.id }), ['alibaba', 'volcengine-ark', 'tencent-token-plan', 'zenmux', 'custom-gateway'])
   check('D5b bound/total 与逐组 bound 值',
     [described.bound, described.total, described.groups.map(function (g) { return g.bound })],
-    [1, 3, [true, false, false]])
+    [1, 5, [true, false, false, false, false]])
   check('D6 groups 每项字段固定为 bound/id/labelKey/label/mode/credentials',
     described.groups.map(function (g) { return Object.keys(g).sort().join(',') }).filter(function (keys) { return keys !== 'bound,credentials,id,label,labelKey,mode' }), [])
   // D6b（2026-11-12）：detectRefs 命中即 bound —— 用户没填阿里 AccessKey，但 DSH 设置 → 模型
@@ -851,8 +851,8 @@ async function main() {
   function docSentences(text) {
     return String(text).split(/[。！？；\n]+|\.\s+(?=[A-Z—])/).map(function (s) { return s.trim() }).filter(Boolean)
   }
-  ok('H8 目录 inline 服务商只有阿里、火山与腾讯云（插件页只收这三家凭据）',
-    JSON.stringify(inlineEntries.map(function (entry) { return entry.id })) === JSON.stringify(['alibaba', 'volcengine-ark', 'tencent-token-plan']),
+  ok('H8 目录 inline 服务商只有阿里、火山、腾讯云、ZenMux 与通用网关（插件页只收这五家凭据）',
+    JSON.stringify(inlineEntries.map(function (entry) { return entry.id })) === JSON.stringify(['alibaba', 'volcengine-ark', 'tencent-token-plan', 'zenmux', 'custom-gateway']),
     JSON.stringify(inlineEntries.map(function (entry) { return entry.id })))
   const docProblems = []
   for (const rel of DOC_FILES) {
@@ -863,8 +863,8 @@ async function main() {
       if (hit.length) docProblems.push(rel + '：「' + sentence.slice(0, 70) + '…」命中 ' + hit.join('/'))
     }
     if (/^docs\/DETAIL\./.test(rel) && !docSentences(text).some(function (s) {
-      return QUOTA_CRED_PHRASE.test(s) && /Only Alibaba, Volcengine Ark and Tencent|只有阿里、火山方舟与腾讯云|只有阿里、火山方舟與騰訊雲/.test(s)
-    })) docProblems.push(rel + '：缺少「只有阿里、火山方舟与腾讯云 + 额度凭据」同句锚点（公告未同步新口径）')
+      return QUOTA_CRED_PHRASE.test(s) && /Only Alibaba, Volcengine Ark, Tencent, ZenMux|只有阿里、火山方舟、腾讯云、ZenMux|只有阿里、火山方舟、騰訊雲、ZenMux/.test(s)
+    })) docProblems.push(rel + '：缺少「只有阿里、火山方舟、腾讯云、ZenMux 与通用网关 + 额度凭据」同句锚点（公告未同步新口径）')
   }
   ok('H9 公告/README/INSTALL 的「额度凭据」语境不得再列非 inline 服务商', docProblems.length === 0,
     docProblems.slice(0, 3).join(' | '))

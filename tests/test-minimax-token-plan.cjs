@@ -96,6 +96,7 @@ const parseApi = eval(
   + extractFn('parseFiniteNonNegativeAmount')
   + extractFn('minimaxNumericField')
   + extractFn('minimaxRemainingPercent')
+  + extractFn('minimaxRemainingFromEntry')
   + extractFn('minimaxAggregateRemainingPercents')
   + extractFn('parseMinimaxTokenPlanRemains')
   + 'return { minimaxBaseUrl: minimaxBaseUrl, minimaxNumericField: minimaxNumericField, minimaxRemainingPercent: minimaxRemainingPercent, minimaxAggregateRemainingPercents: minimaxAggregateRemainingPercents, parse: parseMinimaxTokenPlanRemains } })'
