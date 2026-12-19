@@ -144,7 +144,7 @@ check('订阅 provider 集合配置正确', JSON.stringify(SUBSCRIPTION_PROVIDER
   // v1.22.0：阿里 Token Plan（中国站/国际站）与 Kimi For Coding
   'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'kimi-coding', 'openkodo',
   'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass',
-  'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan']));
+  'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl']));
 check('账单 provider 集合配置正确', JSON.stringify(BILLING_PROVIDERS), JSON.stringify(['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface']));
 check('provider=huggingface → billing', detectBillingMode('huggingface', 'auto').mode, 'billing');
 
