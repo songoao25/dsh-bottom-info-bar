@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.36.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.35.0...v1.36.0) (2026-12-19)
+
+
+### Features
+
+* add ZenMux, NanoGPT, Synthetic, Ollama Cloud and generic gateway quota support ([#381](https://github.com/songoao25/dsh-bottom-info-bar/issues/381)) ([1114ad8](https://github.com/songoao25/dsh-bottom-info-bar/commit/1114ad8e0cfd585a42bac9c61960398745ec1b8b))
+
 ## [1.35.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.34.2...v1.35.0) (2026-12-19)
 
 
