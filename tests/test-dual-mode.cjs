@@ -142,9 +142,14 @@ check('自动识别理由只含 provider', detectBillingMode('codex', 'balance')
 check('auto 理由含 provider 标识', detectBillingMode('codex', 'auto').reason, 'provider:codex');
 check('订阅 provider 集合配置正确', JSON.stringify(SUBSCRIPTION_PROVIDERS), JSON.stringify(['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'dsh-opencode-go', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn',
   // v1.22.0：阿里 Token Plan（中国站/国际站）与 Kimi For Coding
-  'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'kimi-coding', 'openkodo',
+  'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn',
+  // 2026-12-19 全量清仓：Qwen Team 变体
+  'qwen-token-plan-team', 'qwen-token-plan-team-cn', 'kimi-coding', 'openkodo',
   'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass',
-  'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl']));
+  'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl',
+  // 2026-12-19 全量清仓：ZenMux/NanoGPT/Synthetic/Ollama Cloud/通用网关
+  'zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'ollama',
+  'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter']));
 check('账单 provider 集合配置正确', JSON.stringify(BILLING_PROVIDERS), JSON.stringify(['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface']));
 check('provider=huggingface → billing', detectBillingMode('huggingface', 'auto').mode, 'billing');
 

@@ -3,7 +3,7 @@
 // v1.7：新增小米 MiMo Token Plan 三集群（月度 Credits 额度窗）
 // v1.16.0：新增 MiniMax（海螺）Token Plan 双站点（Global minimax / CN minimax-cn，5 小时 + 周窗口）
 // v1.22.0：新增阿里 Token Plan 中国站/国际站（百炼 Credits 订阅，月度窗口）与 Kimi For Coding（5 小时 + 周窗口）
-export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'dsh-opencode-go', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass', 'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl']
+export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'dsh-opencode-go', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'qwen-token-plan-team', 'qwen-token-plan-team-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass', 'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl', 'zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'ollama', 'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter']
 // 云账单 provider 集合：这些 provider 走"账单型"显示（本月真实花费 / 预算%），与余额型/额度型互斥（FR-14）
 export const BILLING_PROVIDERS = ['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface']
 
@@ -35,10 +35,10 @@ export const CREDENTIAL_CATALOG = [
     id: 'alibaba',
     labelKey: 'ui.qwenTokenPlan',
     mode: 'subscription',
-    providers: ['qwen-token-plan', 'qwen-token-plan-cn', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn'],
+    providers: ['qwen-token-plan', 'qwen-token-plan-cn', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'qwen-token-plan-team', 'qwen-token-plan-team-cn'],
     official: true,
     verification: 'unverified',
-    detectRefs: ['QWEN_TOKEN_PLAN_API_KEY', 'QWEN_TOKEN_PLAN_CN_API_KEY'],
+    detectRefs: ['QWEN_TOKEN_PLAN_API_KEY', 'QWEN_TOKEN_PLAN_CN_API_KEY', 'QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY', 'QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY', 'QWEN_TOKEN_PLAN_TEAM_API_KEY', 'QWEN_TOKEN_PLAN_TEAM_CN_API_KEY'],
     credentials: [
       { ref: 'ALIBABA_CLOUD_ACCESS_KEY_ID', labelKey: 'ui.credentialAlibabaIdLabel', hintKey: 'ui.credentialAlibabaIdHint', inline: true },
       { ref: 'ALIBABA_CLOUD_ACCESS_KEY_SECRET', labelKey: 'ui.credentialAlibabaSecretLabel', hintKey: 'ui.credentialAlibabaHint', inline: true },
@@ -196,6 +196,85 @@ export const CREDENTIAL_CATALOG = [
     detectRefs: ['STEP_PLAN_API_KEY', 'STEPFUN_PLAN_API_KEY'],
   },
   {
+    id: 'zenmux',
+    label: 'ZenMux',
+    mode: 'subscription',
+    providers: ['zenmux'],
+    official: true,
+    verification: 'third-party',
+    // 官方订阅详情接口只接受 Management API Key，普通推理 Key 不支持，
+    // 必须在插件设置页「额度凭据」另填（与阿里/火山/腾讯同例）。
+    credentials: [
+      { ref: 'ZENMUX_MANAGEMENT_API_KEY', labelKey: 'ui.credentialZenmuxLabel', hintKey: 'ui.credentialZenmuxHint', inline: true },
+    ],
+    detectRefs: ['ZENMUX_API_KEY'],
+  },
+  {
+    id: 'nanogpt',
+    label: 'NanoGPT',
+    mode: 'subscription',
+    providers: ['nanogpt'],
+    official: true,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'NANOGPT_API_KEY', inline: false },
+    ],
+    detectRefs: ['NANOGPT_API_KEY'],
+  },
+  {
+    id: 'synthetic',
+    label: 'Synthetic',
+    mode: 'subscription',
+    providers: ['synthetic'],
+    official: true,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'SYNTHETIC_API_KEY', inline: false },
+    ],
+    detectRefs: ['SYNTHETIC_API_KEY'],
+  },
+  {
+    id: 'ollama-cloud',
+    label: 'Ollama Cloud',
+    mode: 'subscription',
+    providers: ['ollama-cloud', 'ollama'],
+    official: true,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'OLLAMA_API_KEY', inline: false },
+    ],
+    detectRefs: ['OLLAMA_API_KEY'],
+  },
+  {
+    id: 'custom-gateway',
+    label: 'New API / Sub2API',
+    mode: 'subscription',
+    providers: ['new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter'],
+    official: false,
+    verification: 'third-party',
+    // 通用网关（New API / One API / Sub2API 家族，PackyCode 等站点同底座）：
+    // 站点地址因人而异，插件拿不到 DSH 里自定义 provider 的 baseURL，
+    // 需在插件设置页「额度凭据」填站点地址 + 该站点的 API Key，只发往该站点。
+    credentials: [
+      { ref: 'CUSTOM_GATEWAY_BASE_URL', labelKey: 'ui.credentialGatewayUrlLabel', hintKey: 'ui.credentialGatewayUrlHint', inline: true },
+      { ref: 'CUSTOM_GATEWAY_API_KEY', labelKey: 'ui.credentialGatewayKeyLabel', hintKey: 'ui.credentialGatewayHint', inline: true },
+    ],
+  },
+  {
+    id: 'vercel-ai-gateway',
+    label: 'Vercel AI Gateway',
+    mode: 'balance',
+    providers: ['vercel-ai-gateway'],
+    official: true,
+    verification: 'third-party',
+    // 官方 credits 余额接口（GET ai-gateway.vercel.sh/v1/credits）。
+    // 注意：Token Pass 订阅剩余额度不在此余额内，官方暂无专用用量接口。
+    credentials: [
+      { ref: 'AI_GATEWAY_API_KEY', inline: false },
+    ],
+    detectRefs: ['AI_GATEWAY_API_KEY'],
+  },
+  {
     id: 'codex',
     label: 'ChatGPT / Codex',
     mode: 'subscription',
@@ -334,6 +413,21 @@ export const PROVIDER_DEFAULT_CURRENCY = {
   'qwen-token-plan': 'USD', 'qwen-token-plan-individual': 'USD', 'together': 'USD', 'openkodo': 'USD',
   'clinebot': 'USD', 'clinepass': 'USD', 'cline-pass': 'USD', 'stepfun-plan-intl': 'USD',
   'vercel-ai-gateway': 'USD', 'xai': 'USD',
+  'zenmux': 'USD', 'nanogpt': 'USD', 'synthetic': 'USD', 'ollama-cloud': 'USD', 'ollama': 'USD',
+  'new-api': 'USD', 'one-api': 'USD', 'sub2api': 'USD', 'packycode': 'CNY', 'packyapi': 'CNY',
+  'anyrouter': 'USD', 'agentrouter': 'USD',
+  'qianfan': 'CNY', 'baidu-qianfan': 'CNY', 'xfyun-coding': 'CNY', 'xfyun-token': 'CNY',
+  'sensenova-token-plan': 'CNY', 'jdcloud-token-plan': 'CNY', 'huaweicloud-maas': 'CNY',
+  'ctyun': 'CNY', 'qiniu': 'CNY', 'youdao-zhiyun-token-plan': 'CNY', 'ucloud': 'CNY',
+  'compshare': 'CNY', 'doubao': 'CNY', 'trae': 'CNY', 'codebuddy': 'CNY', 'workbuddy': 'CNY',
+  'workbuddy-global': 'USD', 'qoder': 'USD', 'qoder-cn': 'CNY', 'comate': 'CNY',
+  'cubence': 'CNY', 'rightcode': 'CNY', 'yescode': 'USD', 'aicodemirror': 'CNY',
+  'cursor': 'USD', 'antigravity': 'USD', 'devin': 'USD', 'windsurf': 'USD', 'augment': 'USD',
+  'jetbrains-ai': 'USD', 'zed': 'USD', 'replit': 'USD', 'lovable': 'USD', 'v0': 'USD',
+  'perplexity': 'USD', 'amp': 'USD', 'kilo': 'USD', 'venice': 'USD',
+  'siliconflow': 'USD', 'siliconflow-cn': 'CNY', 'ppio': 'CNY', '302ai': 'USD',
+  'radius': 'USD', 'typesafe': 'USD', 'meta': 'USD',
+  'qwen-token-plan-team': 'USD', 'qwen-token-plan-team-cn': 'CNY',
 }
 
 // ---------- 显示货币（issue #317）：设置页「显示货币」的可选值与换算表 ----------
@@ -449,6 +543,73 @@ export const PROVIDER_IDENTITY = {
   'stepfun-plan': { account: 'stepfun-plan', subscription: 'stepfun-plan', billing: null },
   'step-plan': { account: 'stepfun-plan', subscription: 'stepfun-plan', billing: null },
   'stepfun-plan-intl': { account: 'stepfun-plan-intl', subscription: 'stepfun-plan-intl', billing: null },
+  'qwen-token-plan-team': { account: 'qwen-token-plan-team', subscription: 'alibaba-intl', billing: null },
+  'qwen-token-plan-team-cn': { account: 'qwen-token-plan-team-cn', subscription: 'alibaba-cn', billing: null },
+  // 2026-12-19 全量清仓新增订阅源：ZenMux（Management Key 查官方订阅详情）、
+  // NanoGPT / Synthetic / Ollama Cloud（推理 Key 查官方用量/余额接口）、
+  // 通用网关 New API / One API / Sub2API 家族（PackyCode 等同底座站点共用一源，
+  // 站点地址与 Key 在插件设置页「额度凭据」填）。
+  'zenmux': { account: 'zenmux', subscription: 'zenmux', billing: null },
+  'nanogpt': { account: 'nanogpt', subscription: 'nanogpt', billing: null },
+  'synthetic': { account: 'synthetic', subscription: 'synthetic', billing: null },
+  'ollama-cloud': { account: 'ollama-cloud', subscription: 'ollama-cloud', billing: null },
+  'ollama': { account: 'ollama-cloud', subscription: 'ollama-cloud', billing: null },
+  'new-api': { account: 'custom-gateway', subscription: 'custom-gateway', billing: null },
+  'one-api': { account: 'custom-gateway', subscription: 'custom-gateway', billing: null },
+  'sub2api': { account: 'custom-gateway', subscription: 'custom-gateway', billing: null },
+  'packycode': { account: 'custom-gateway', subscription: 'custom-gateway', billing: null },
+  'packyapi': { account: 'custom-gateway', subscription: 'custom-gateway', billing: null },
+  'anyrouter': { account: 'custom-gateway', subscription: 'custom-gateway', billing: null },
+  'agentrouter': { account: 'custom-gateway', subscription: 'custom-gateway', billing: null },
+  // 认得出但查不了（2026-12-19 全量清仓 B 档）：规模达标、用户真在用，但官方
+  // 没有可由常规凭据安全读取的用量/余额接口。登记身份后信息栏显示明确的
+  // 「无公开账户数据」降级与本地账本，而不是「未适配」；绝不猜接口、不编数。
+  // 官方放出用量接口后，把 subscription/billing 改成对应源即可升级。
+  'qianfan': { account: 'qianfan', subscription: null, billing: null },
+  'baidu-qianfan': { account: 'qianfan', subscription: null, billing: null },
+  'xfyun-coding': { account: 'xfyun', subscription: null, billing: null },
+  'xfyun-token': { account: 'xfyun', subscription: null, billing: null },
+  'sensenova-token-plan': { account: 'sensenova', subscription: null, billing: null },
+  'jdcloud-token-plan': { account: 'jdcloud', subscription: null, billing: null },
+  'huaweicloud-maas': { account: 'huaweicloud-maas', subscription: null, billing: null },
+  'ctyun': { account: 'ctyun', subscription: null, billing: null },
+  'qiniu': { account: 'qiniu', subscription: null, billing: null },
+  'youdao-zhiyun-token-plan': { account: 'youdao-zhiyun', subscription: null, billing: null },
+  'ucloud': { account: 'ucloud', subscription: null, billing: null },
+  'compshare': { account: 'ucloud', subscription: null, billing: null },
+  'doubao': { account: 'doubao', subscription: null, billing: null },
+  'trae': { account: 'trae', subscription: null, billing: null },
+  'codebuddy': { account: 'codebuddy', subscription: null, billing: null },
+  'workbuddy': { account: 'workbuddy', subscription: null, billing: null },
+  'workbuddy-global': { account: 'workbuddy-global', subscription: null, billing: null },
+  'qoder': { account: 'qoder', subscription: null, billing: null },
+  'qoder-cn': { account: 'qoder-cn', subscription: null, billing: null },
+  'comate': { account: 'comate', subscription: null, billing: null },
+  'cubence': { account: 'cubence', subscription: null, billing: null },
+  'rightcode': { account: 'rightcode', subscription: null, billing: null },
+  'yescode': { account: 'yescode', subscription: null, billing: null },
+  'aicodemirror': { account: 'aicodemirror', subscription: null, billing: null },
+  'cursor': { account: 'cursor', subscription: null, billing: null },
+  'antigravity': { account: 'antigravity', subscription: null, billing: null },
+  'devin': { account: 'devin', subscription: null, billing: null },
+  'windsurf': { account: 'devin', subscription: null, billing: null },
+  'augment': { account: 'augment', subscription: null, billing: null },
+  'jetbrains-ai': { account: 'jetbrains-ai', subscription: null, billing: null },
+  'zed': { account: 'zed', subscription: null, billing: null },
+  'replit': { account: 'replit', subscription: null, billing: null },
+  'lovable': { account: 'lovable', subscription: null, billing: null },
+  'v0': { account: 'v0', subscription: null, billing: null },
+  'perplexity': { account: 'perplexity', subscription: null, billing: null },
+  'amp': { account: 'amp', subscription: null, billing: null },
+  'kilo': { account: 'kilo', subscription: null, billing: null },
+  'venice': { account: 'venice', subscription: null, billing: null },
+  'siliconflow': { account: 'siliconflow', subscription: null, billing: null },
+  'siliconflow-cn': { account: 'siliconflow-cn', subscription: null, billing: null },
+  'ppio': { account: 'ppio', subscription: null, billing: null },
+  '302ai': { account: '302ai', subscription: null, billing: null },
+  'radius': { account: 'radius', subscription: null, billing: null },
+  'typesafe': { account: 'typesafe', subscription: null, billing: null },
+  'meta': { account: 'meta', subscription: null, billing: null },
   'vercel-ai-gateway': { account: 'vercel-ai-gateway', subscription: null, billing: null },
   'xai': { account: 'xai', subscription: null, billing: null },
 }

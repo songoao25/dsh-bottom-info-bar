@@ -929,6 +929,245 @@ function parseStepFunPlanUsage(body, windowLabels) {
   return { plan: rawName.length > 0 ? rawName : 'StepFun Step Plan', windows: windows, expiryAt: expiryAt, noPlan: noPlan }
 }
 
+// ---------- 2026-12-19 全量清仓新增订阅源解析 ----------
+// ZenMux / NanoGPT / Synthetic / Ollama Cloud / 通用网关（New API·One API·Sub2API）。
+// 字段口径全部来自各家官方文档原文（见 docs/PROVIDER-COMPATIBILITY.md 对应小节），
+// 不凭社区摘要编字段；识别不了的形态返回 null，调用方保留上一份快照并明确提示。
+
+// 官方明确写「分数（0–1，可超过 1）」的已用比例 → [0,100] 整数百分比。
+// 与 parsePercent（0–100 口径）严格分开：把 0.0715 当 0.0715% 或把 71.5 当分数都错。
+function fractionToUsedPercent(value) {
+  const parsed = typeof value === 'number'
+    ? value
+    : (typeof value === 'string' && value.trim().length > 0 ? Number(value.trim()) : NaN)
+  if (!Number.isFinite(parsed) || parsed < 0) return null
+  return Math.round(Math.max(0, Math.min(100, parsed * 100)))
+}
+
+// 已用/总量 → [0,100] 整数百分比；总量缺失或为 0 → null（窗口不存在，不伪造 0%）。
+function usedRatioPercent(used, total) {
+  const u = parseFiniteNonNegativeAmount(used)
+  const t = parseFiniteNonNegativeAmount(total)
+  if (u == null || t == null || t <= 0) return null
+  return Math.round(Math.max(0, Math.min(100, (u / t) * 100)))
+}
+
+// ZenMux：GET https://zenmux.ai/api/v1/management/subscription/detail
+// （只接受 Management API Key）。data.quota_5_hour / quota_7_day 的
+// usage_percentage 是 0–1 分数；quota_monthly 只有上限、无实时已用，不编月窗。
+// tier=free 或窗口全零上限 = 无生效订阅，带 noPlan 返回由调用方明确提示。
+const ZENMUX_USAGE_URL = 'https://zenmux.ai/api/v1/management/subscription/detail'
+function parseZenMuxUsage(body, windowLabels) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  const data = body.data && typeof body.data === 'object' ? body.data : null
+  if (!data) return null
+  const wl = windowLabels || WINDOW_LABELS
+  const windows = []
+  const fiveHour = data.quota_5_hour && typeof data.quota_5_hour === 'object' ? data.quota_5_hour : null
+  const sevenDay = data.quota_7_day && typeof data.quota_7_day === 'object' ? data.quota_7_day : null
+  const fivePct = fiveHour ? fractionToUsedPercent(fiveHour.usage_percentage) : null
+  if (fivePct != null && parseFiniteNonNegativeAmount(fiveHour.max_flows) > 0) {
+    windows.push({ key: 'five_hour', label: wl.five_hour, usedPercent: fivePct, resetsAt: normalizeResetAt(fiveHour.resets_at) })
+  }
+  const sevenPct = sevenDay ? fractionToUsedPercent(sevenDay.usage_percentage) : null
+  if (sevenPct != null && parseFiniteNonNegativeAmount(sevenDay.max_flows) > 0) {
+    windows.push({ key: 'seven_day', label: wl.seven_day, usedPercent: sevenPct, resetsAt: normalizeResetAt(sevenDay.resets_at) })
+  }
+  const plan = data.plan && typeof data.plan === 'object' ? data.plan : null
+  const tier = plan && typeof plan.tier === 'string' ? plan.tier.trim() : ''
+  if (windows.length === 0 && tier.length === 0) return null
+  const expiryAt = plan ? normalizeResetAt(plan.expires_at) : null
+  return {
+    plan: tier.length > 0 && tier.toLowerCase() !== 'free' ? 'ZenMux ' + tier : 'ZenMux',
+    windows: windows,
+    expiryAt: expiryAt,
+    noPlan: windows.length === 0,
+  }
+}
+
+// NanoGPT：GET https://nano-gpt.com/api/subscription/v1/usage（推理 Key）。
+// weeklyInputTokens 是主窗口（周额度）；dailyInputTokens/dailyImages 是日窗口，
+// 信息栏没有日窗口位，不硬塞进 5 小时位。percentUsed 是分数（可 >1），
+// resetAt 是 epoch 毫秒。degraded=true 时计数不可用 → null 保留旧快照，
+// 官方明说此时应显示 unknown、不许当满额。state=inactive = 无生效订阅。
+const NANOGPT_USAGE_URL = 'https://nano-gpt.com/api/subscription/v1/usage'
+function parseNanoGptUsage(body, windowLabels) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  if (body.degraded === true) return null
+  const wl = windowLabels || WINDOW_LABELS
+  const windows = []
+  const weekly = body.weeklyInputTokens && typeof body.weeklyInputTokens === 'object' ? body.weeklyInputTokens : null
+  const weeklyPct = weekly ? fractionToUsedPercent(weekly.percentUsed) : null
+  if (weeklyPct != null) {
+    windows.push({ key: 'seven_day', label: wl.seven_day, usedPercent: weeklyPct, resetsAt: normalizeResetAt(weekly.resetAt) })
+  }
+  const tokens = body.tokens && typeof body.tokens === 'object' ? body.tokens : null
+  const tokensPct = tokens ? fractionToUsedPercent(tokens.percentUsed) : null
+  if (tokensPct != null) {
+    const period = body.period && typeof body.period === 'object' ? body.period : null
+    windows.push({
+      key: 'monthly', label: wl.monthly, usedPercent: tokensPct,
+      resetsAt: normalizeResetAt(tokens.resetAt) || (period ? normalizeResetAt(period.currentPeriodEnd) : null),
+    })
+  }
+  const state = typeof body.state === 'string' ? body.state.trim().toLowerCase() : ''
+  const active = body.active === true || state === 'active' || state === 'grace'
+  if (windows.length === 0 && !active && state.length === 0 && body.active !== false) return null
+  return { plan: 'NanoGPT Pro', windows: windows, noPlan: windows.length === 0 && !active }
+}
+
+// Synthetic：GET https://api.synthetic.new/v2/quotas（推理 Key，官方文档示例形态
+// subscription.{limit,requests,renewsAt}）。现行套餐是周 credit quota，
+// 官方示例仍是请求计数形态——只按已核字段解析，窗口记周位；
+// 形态对不上返回 null，不猜新字段名。
+const SYNTHETIC_USAGE_URL = 'https://api.synthetic.new/v2/quotas'
+function parseSyntheticUsage(body, windowLabels) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  const sub = body.subscription && typeof body.subscription === 'object' ? body.subscription : null
+  if (!sub) return null
+  const pct = usedRatioPercent(sub.requests, sub.limit)
+  if (pct == null) return null
+  const wl = windowLabels || WINDOW_LABELS
+  return {
+    plan: 'Synthetic',
+    windows: [{ key: 'seven_day', label: wl.seven_day, usedPercent: pct, resetsAt: normalizeResetAt(sub.renewsAt) }],
+  }
+}
+
+// Ollama Cloud：GET https://ollama.com/api/balance（OLLAMA_API_KEY）。
+// 旧套餐 included.session / included.weekly 给 remaining_percent（0–100 剩余）
+// 与 resets_at；新套餐 included 给月度 credits 余额/额度与 period。
+// session 窗口按 5 小时位显示（信息栏无 session 位，文档注明）。
+const OLLAMA_BALANCE_URL = 'https://ollama.com/api/balance'
+function parseOllamaCloudUsage(body, windowLabels) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  const included = body.included && typeof body.included === 'object' ? body.included : null
+  if (!included) return null
+  const wl = windowLabels || WINDOW_LABELS
+  const windows = []
+  const session = included.session && typeof included.session === 'object' ? included.session : null
+  const sessionRemaining = session ? parsePercent(session.remaining_percent) : null
+  if (sessionRemaining != null) {
+    windows.push({ key: 'five_hour', label: wl.five_hour, usedPercent: Math.round(100 - sessionRemaining), resetsAt: normalizeResetAt(session.resets_at) })
+  }
+  const weekly = included.weekly && typeof included.weekly === 'object' ? included.weekly : null
+  const weeklyRemaining = weekly ? parsePercent(weekly.remaining_percent) : null
+  if (weeklyRemaining != null) {
+    windows.push({ key: 'seven_day', label: wl.seven_day, usedPercent: Math.round(100 - weeklyRemaining), resetsAt: normalizeResetAt(weekly.resets_at) })
+  }
+  const allowance = parseFiniteNonNegativeAmount(included.allowance_usd)
+  const balance = parseFiniteNonNegativeAmount(included.balance_usd)
+  if (allowance != null && allowance > 0 && balance != null) {
+    const period = included.period && typeof included.period === 'object' ? included.period : null
+    windows.push({
+      key: 'monthly', label: wl.monthly,
+      usedPercent: Math.round(Math.max(0, Math.min(100, ((allowance - Math.min(balance, allowance)) / allowance) * 100))),
+      resetsAt: period ? normalizeResetAt(period.until) : null,
+    })
+  }
+  if (windows.length === 0) return null
+  return { plan: 'Ollama Cloud', windows: windows }
+}
+
+// 通用网关（New API / One API / Sub2API 家族）：站点地址用户在插件设置页填，
+// Key 只发往该站点。三种已核形态，逐个尝试、识别不了不猜：
+//  ① Sub2API GET {base}/v1/usage（推理 Key）：rate_limits[] 的 5h/7d 窗口、
+//     subscription 的日/周/月用量与上限、quota 额度池、remaining/planName。
+//  ② New API GET {base}/api/usage/token（官方文档）：data.total_granted /
+//     total_used / total_available / unlimited_quota / expires_at（Key 级额度池）。
+//  ③ New API 计费兼容 GET {base}/v1/dashboard/billing/subscription +
+//     /usage：hard_limit_usd 总额、total_usage 已用（cents）。
+// 单额度池没有周期语义，记月窗口位（与其它套餐池同规），套餐名标明来源。
+function parseSub2ApiUsage(body, windowLabels) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  const wl = windowLabels || WINDOW_LABELS
+  const windows = []
+  const seen = Object.create(null)
+  function pushWindow(key, pct, resetsAt) {
+    if (pct == null || seen[key]) return
+    seen[key] = true
+    windows.push({ key: key, label: wl[key], usedPercent: pct, resetsAt: resetsAt == null ? null : resetsAt })
+  }
+  const rateLimits = Array.isArray(body.rate_limits) ? body.rate_limits : []
+  for (let i = 0; i < rateLimits.length; i++) {
+    const item = rateLimits[i]
+    if (!item || typeof item !== 'object') continue
+    const win = typeof item.window === 'string' ? item.window.trim().toLowerCase() : ''
+    const key = win === '5h' ? 'five_hour' : (win === '7d' ? 'seven_day' : null)
+    if (!key) continue
+    pushWindow(key, usedRatioPercent(item.used, item.limit), normalizeResetAt(item.reset_at))
+  }
+  const sub = body.subscription && typeof body.subscription === 'object' ? body.subscription : null
+  if (sub) {
+    const weeklyStart = normalizeResetAt(sub.weekly_window_start)
+    const monthlyStart = normalizeResetAt(sub.monthly_window_start)
+    pushWindow('seven_day', usedRatioPercent(sub.weekly_usage_usd, sub.weekly_limit_usd),
+      weeklyStart == null ? null : weeklyStart + 7 * 24 * 3600 * 1000)
+    pushWindow('monthly', usedRatioPercent(sub.monthly_usage_usd, sub.monthly_limit_usd),
+      monthlyStart == null ? null : monthlyStart + 30 * 24 * 3600 * 1000)
+  }
+  const quota = body.quota && typeof body.quota === 'object' ? body.quota : null
+  if (quota) pushWindow('monthly', usedRatioPercent(quota.used, quota.limit), null)
+  const planName = typeof body.planName === 'string' && body.planName.trim().length > 0 ? body.planName.trim() : null
+  if (windows.length === 0 && !planName && body.isValid !== true && body.isValid !== false) return null
+  const order = { five_hour: 0, seven_day: 1, monthly: 2 }
+  windows.sort(function (a, b) { return order[a.key] - order[b.key] })
+  return {
+    plan: planName || 'Sub2API',
+    windows: windows,
+    noPlan: windows.length === 0,
+  }
+}
+
+function parseNewApiTokenUsage(body, windowLabels) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  const data = body.data && typeof body.data === 'object' ? body.data : null
+  if (!data) return null
+  const wl = windowLabels || WINDOW_LABELS
+  const name = typeof data.name === 'string' && data.name.trim().length > 0 ? data.name.trim() : null
+  if (data.unlimited_quota === true) {
+    return { plan: name || 'New API', windows: [], noPlan: false, unlimited: true }
+  }
+  const pct = usedRatioPercent(data.total_used, data.total_granted)
+  if (pct == null) return null
+  return {
+    plan: name || 'New API',
+    windows: [{ key: 'monthly', label: wl.monthly, usedPercent: pct, resetsAt: normalizeResetAt(data.expires_at) }],
+    expiryAt: normalizeResetAt(data.expires_at),
+  }
+}
+
+function parseNewApiBillingUsage(subscriptionBody, usageBody, windowLabels) {
+  const sub = subscriptionBody && typeof subscriptionBody === 'object' ? subscriptionBody : null
+  const usage = usageBody && typeof usageBody === 'object' ? usageBody : null
+  if (!sub || !usage) return null
+  const total = parseFiniteNonNegativeAmount(sub.hard_limit_usd)
+  const usedCents = parseFiniteNonNegativeAmount(usage.total_usage)
+  if (total == null || total <= 0 || usedCents == null) return null
+  const wl = windowLabels || WINDOW_LABELS
+  return {
+    plan: 'New API',
+    windows: [{
+      key: 'monthly', label: wl.monthly,
+      usedPercent: Math.round(Math.max(0, Math.min(100, ((usedCents / 100) / total) * 100))),
+      resetsAt: null,
+    }],
+  }
+}
+
+// 网关站点地址归一化：只接受 http/https、无内嵌凭据、无 query/hash，
+// 剥掉路径尾巴（用户常把 /v1 也粘进来）。非法返回 null，绝不带着 Key 乱发。
+function normalizeGatewayBaseUrl(value) {
+  if (typeof value !== 'string' || value.trim().length === 0) return null
+  let url
+  try { url = new URL(value.trim()) } catch (err) { return null }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
+  if (url.username || url.password) return null
+  let path = url.pathname.replace(/\/+$/, '')
+  if (path.endsWith('/v1')) path = path.slice(0, -3)
+  return url.origin + path
+}
+
 // ---------- 腾讯云 Token Plan 个人版订阅额度解析（控制面 API） ----------
 // 数据源：POST https://tokenhub.tencentcloudapi.com/（Action=DescribeTokenPlanPersonalPackage，
 // Version=2026-03-22，Region=ap-guangzhou，TC3-HMAC-SHA256 签名，service=tokenhub）。
@@ -1095,6 +1334,21 @@ function minimaxRemainingPercent(value) {
 // 聚合 model_remains[]：同一窗口类型取最小剩余（最紧的桶，并列取先出现者）。
 // resetsAt 与显示的聚合值同源：取最紧桶自己的结束时刻（聚合值只有在该桶重置时才改善）；
 // 最紧桶缺结束时刻时回退到该窗口类型下所有桶里最早的有效结束时刻，仍无 → null（窗口保留）。
+// 2026-12 M Plan 新形态：current_interval_used_percent 是字符串（如 "8%"），
+// current_interval_status 1=正常 / 2=用尽 / 3=无限制。剩余百分比字段缺失时
+// 用已用百分比反推；status=2 恒为已用 100%，status=3 该窗口不设限直接跳过。
+function minimaxRemainingFromEntry(entry, remainingField, usedField, statusField) {
+  const status = minimaxNumericField(entry[statusField])
+  if (status === 3) return null
+  if (status === 2) return 0
+  const remaining = minimaxRemainingPercent(entry[remainingField])
+  if (remaining != null) return remaining
+  const rawUsed = entry[usedField]
+  const usedText = typeof rawUsed === 'string' ? rawUsed.trim().replace(/%$/, '') : rawUsed
+  const used = minimaxRemainingPercent(usedText)
+  return used == null ? null : 100 - used
+}
+
 function minimaxAggregateRemainingPercents(modelRemains) {
   if (!Array.isArray(modelRemains)) return null
   let fiveHourRemaining = null
@@ -1108,12 +1362,12 @@ function minimaxAggregateRemainingPercents(modelRemains) {
     if (!entry || typeof entry !== 'object') continue
     const end5 = minimaxNumericField(entry.end_time)
     const endW = minimaxNumericField(entry.weekly_end_time)
-    const rem5 = minimaxRemainingPercent(entry.current_interval_remaining_percent)
+    const rem5 = minimaxRemainingFromEntry(entry, 'current_interval_remaining_percent', 'current_interval_used_percent', 'current_interval_status')
     if (rem5 != null && (fiveHourRemaining == null || rem5 < fiveHourRemaining)) {
       fiveHourRemaining = rem5
       fiveHourTightestEnd = end5
     }
-    const remW = minimaxRemainingPercent(entry.current_weekly_remaining_percent)
+    const remW = minimaxRemainingFromEntry(entry, 'current_weekly_remaining_percent', 'current_weekly_used_percent', 'current_weekly_status')
     if (remW != null && (weeklyRemaining == null || remW < weeklyRemaining)) {
       weeklyRemaining = remW
       weeklyTightestEnd = endW
@@ -2230,10 +2484,12 @@ function parseAlibabaSubscriptionStats(body, windowLabels) {
 }
 
 // Kimi For Coding 的窗口时长是分钟（300 = 5 小时，10080 = 周）；缺时长的单条 limits 按 5 小时兜底。
+// 2026-12 新会员取消周窗口、改月总额度：28 天以上的时长归月窗口。
 function kimiWindowKeyFromMinutes(minutes) {
   if (minutes == null) return null
   if (minutes === 300) return 'five_hour'
   if (minutes === 10080) return 'seven_day'
+  if (minutes >= 28 * 24 * 60) return 'monthly'
   return null
 }
 
@@ -2286,7 +2542,13 @@ function parseKimiCodingUsages(body, windowLabels) {
   const limits = Array.isArray(body.limits) ? body.limits : []
   const singleLimit = limits.length === 1
   for (let i = 0; i < limits.length; i++) pushEntry(limits[i], singleLimit ? 'five_hour' : null)
-  if (body.usage && typeof body.usage === 'object') push(kimiWindowFromDetail(body.usage, 'seven_day', wl.seven_day))
+  if (body.usage && typeof body.usage === 'object') {
+    // 顶层 usage 老会员是周窗口；新会员改月总额后重置时刻在 8 天开外，按月归类，
+    // 避免把月额度标成「周」误导倒计时。
+    const usageReset = normalizeResetAt(body.usage.resetTime)
+    const usageKey = usageReset != null && usageReset - Date.now() > 8 * 24 * 3600 * 1000 ? 'monthly' : 'seven_day'
+    push(kimiWindowFromDetail(body.usage, usageKey, wl[usageKey]))
+  }
   if (Array.isArray(body.usages)) {
     for (let i = 0; i < body.usages.length; i++) pushEntry(body.usages[i], null)
   } else if (body.usages && typeof body.usages === 'object') {
@@ -3177,8 +3439,16 @@ export default {
         balanceAPI: 'https://openrouter.ai/api/v1/credits',
         estimate: false,
         parseBalance: function (body) {
+          // 官方 GET /api/v1/credits：data.total_credits / data.total_usage，
+          // 余额 = 两者之差（旧 data.credits 形态保留兜底）。
           const data = body && body.data;
-          const total = data ? parseFiniteNonNegativeAmount(data.credits) : null;
+          if (!data) return null;
+          const totalCredits = parseFiniteNonNegativeAmount(data.total_credits);
+          const totalUsage = parseFiniteNonNegativeAmount(data.total_usage);
+          if (totalCredits != null && totalUsage != null) {
+            return { currency: 'USD', total: Math.max(0, totalCredits - totalUsage) };
+          }
+          const total = parseFiniteNonNegativeAmount(data.credits);
           if (total == null) return null;
           return {
             currency: 'USD',
@@ -3208,6 +3478,19 @@ export default {
             totalCashBalance: totalCashBalance == null ? null : totalCashBalance,
             totalVoucherBalance: totalVoucherBalance == null ? null : totalVoucherBalance,
           };
+        },
+      },
+      // Vercel AI Gateway credits 余额：官方 GET /v1/credits，字段 balance / total_used
+      // （REST 层可能是 decimal string，统一容忍）。Token Pass 订阅剩余额度不在此内。
+      'vercel-ai-gateway': {
+        id: 'vercel-ai-gateway', displayName: 'Vercel AI Gateway', credential: 'AI_GATEWAY_API_KEY',
+        balanceAPI: 'https://ai-gateway.vercel.sh/v1/credits',
+        estimate: false,
+        parseBalance: function (body) {
+          if (!body || typeof body !== 'object') return null;
+          const balance = parseFiniteNonNegativeAmount(body.balance);
+          if (balance == null) return null;
+          return { currency: 'USD', total: balance };
         },
       },
       // Xiaomi MiMo 按量余额：官方账单查询 OpenAPI，使用普通 sk- API Key。
@@ -3934,6 +4217,153 @@ export default {
           return { error: { kind: 'no-plan', code: 'subscription.stepfun-plan-no-plan', message: t('error.subscription.stepfun-plan-no-plan') } }
         }
         return { data: { provider: site === 'intl' ? 'stepfun-plan-intl' : 'stepfun-plan', plan: parsed.plan, windows: parsed.windows, expiryAt: parsed.expiryAt } }
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } }
+      }
+    }
+
+    // ---------- 2026-12-19 全量清仓新增订阅源 fetch ----------
+    // 通用带参错误：新源共用四条文案（provider / credential 作参数），
+    // 不再每家复制四条 13 语文案。kind 语义与既有源一致。
+    function subscriptionProviderError(kind, providerName, credentialName) {
+      const codes = {
+        'no-key': 'subscription.provider-no-key',
+        auth: 'subscription.provider-auth',
+        unrecognized: 'subscription.provider-unrecognized',
+        'no-plan': 'subscription.provider-no-plan',
+      }
+      const messageKeys = {
+        'no-key': 'error.subscription.provider-no-key',
+        auth: 'error.subscription.provider-auth',
+        unrecognized: 'error.subscription.provider-unrecognized',
+        'no-plan': 'error.subscription.provider-no-plan',
+      }
+      const code = codes[kind] || codes.unrecognized
+      const params = { provider: providerName, credential: credentialName }
+      return { error: { kind: kind, code: code, params: params, message: t(messageKeys[kind] || messageKeys.unrecognized, params) } }
+    }
+
+    async function resolveProviderKey(names) {
+      const configured = await resolveWithFallback(names)
+      if (configured) return configured
+      for (const name of names) {
+        const value = processEnvValue(name)
+        if (value) return value
+      }
+      return null
+    }
+
+    // 单接口 Bearer 查询的通用骨架：无 Key / 401·403 / 404 无套餐 / HTTP / 解析
+    // 失败 / 零窗口无套餐，全部明确提示并保留旧快照，绝不显示假 0%。
+    async function fetchBearerSubscriptionUsage(options) {
+      const key = await resolveProviderKey(options.credentialNames)
+      if (!key) return subscriptionProviderError('no-key', options.providerName, options.credentialNames[0])
+      try {
+        const res = await fetch(options.url, {
+          headers: { Authorization: 'Bearer ' + key, Accept: 'application/json' },
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        })
+        if (res.status === 401 || res.status === 403) {
+          return subscriptionProviderError('auth', options.providerName, options.credentialNames[0])
+        }
+        if (res.status === 404 && options.notFoundIsNoPlan) {
+          return subscriptionProviderError('no-plan', options.providerName, options.credentialNames[0])
+        }
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }) } }
+        let body
+        try {
+          body = await res.json()
+        } catch (err) {
+          return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } }
+        }
+        const parsed = options.parse(body, windowLabels)
+        if (!parsed) return subscriptionProviderError('unrecognized', options.providerName, options.credentialNames[0])
+        if (parsed.noPlan || parsed.windows.length === 0) {
+          return subscriptionProviderError('no-plan', options.providerName, options.credentialNames[0])
+        }
+        return { data: { provider: options.providerId, plan: parsed.plan, windows: parsed.windows, expiryAt: parsed.expiryAt || null } }
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } }
+      }
+    }
+
+    function fetchZenMuxUsage() {
+      return fetchBearerSubscriptionUsage({
+        providerId: 'zenmux', providerName: 'ZenMux',
+        credentialNames: ['ZENMUX_MANAGEMENT_API_KEY'],
+        url: ZENMUX_USAGE_URL, parse: parseZenMuxUsage,
+      })
+    }
+
+    function fetchNanoGptUsage() {
+      return fetchBearerSubscriptionUsage({
+        providerId: 'nanogpt', providerName: 'NanoGPT',
+        credentialNames: ['NANOGPT_API_KEY'],
+        url: NANOGPT_USAGE_URL, parse: parseNanoGptUsage, notFoundIsNoPlan: true,
+      })
+    }
+
+    function fetchSyntheticUsage() {
+      return fetchBearerSubscriptionUsage({
+        providerId: 'synthetic', providerName: 'Synthetic',
+        credentialNames: ['SYNTHETIC_API_KEY'],
+        url: SYNTHETIC_USAGE_URL, parse: parseSyntheticUsage,
+      })
+    }
+
+    function fetchOllamaCloudUsage() {
+      return fetchBearerSubscriptionUsage({
+        providerId: 'ollama-cloud', providerName: 'Ollama Cloud',
+        credentialNames: ['OLLAMA_API_KEY'],
+        url: OLLAMA_BALANCE_URL, parse: parseOllamaCloudUsage,
+      })
+    }
+
+    // 通用网关：站点地址 + Key 在插件设置页「额度凭据」填（或同名环境变量）。
+    // 依次探 Sub2API /v1/usage → New API /api/usage/token → New API 计费兼容
+    // 两件套；先探到可识别形态即用。401/403 是 Key 问题，不再往下探掩盖真错误。
+    async function fetchCustomGatewayUsage() {
+      const rawBase = await resolveProviderKey(['CUSTOM_GATEWAY_BASE_URL'])
+      const key = await resolveProviderKey(['CUSTOM_GATEWAY_API_KEY'])
+      if (!rawBase || !key) {
+        return subscriptionProviderError('no-key', 'New API / Sub2API', 'CUSTOM_GATEWAY_BASE_URL / CUSTOM_GATEWAY_API_KEY')
+      }
+      const base = normalizeGatewayBaseUrl(rawBase)
+      if (!base) return subscriptionProviderError('unrecognized', 'New API / Sub2API', 'CUSTOM_GATEWAY_BASE_URL')
+      const headers = { Authorization: 'Bearer ' + key, Accept: 'application/json' }
+      async function getJson(path) {
+        const res = await fetch(base + path, { headers: headers, signal: timeoutSignal(HTTP_TIMEOUT_MS) })
+        if (res.status === 401 || res.status === 403) return { auth: true }
+        if (!res.ok) return { body: null }
+        try { return { body: await res.json() } } catch (err) { return { body: null } }
+      }
+      try {
+        const sub2 = await getJson('/v1/usage')
+        if (sub2.auth) return subscriptionProviderError('auth', 'New API / Sub2API', 'CUSTOM_GATEWAY_API_KEY')
+        const parsedSub2 = sub2.body ? parseSub2ApiUsage(sub2.body, windowLabels) : null
+        if (parsedSub2 && parsedSub2.windows.length > 0) {
+          return { data: { provider: 'custom-gateway', plan: parsedSub2.plan, windows: parsedSub2.windows } }
+        }
+        const token = await getJson('/api/usage/token')
+        if (token.auth) return subscriptionProviderError('auth', 'New API / Sub2API', 'CUSTOM_GATEWAY_API_KEY')
+        const parsedToken = token.body ? parseNewApiTokenUsage(token.body, windowLabels) : null
+        if (parsedToken && parsedToken.windows.length > 0) {
+          return { data: { provider: 'custom-gateway', plan: parsedToken.plan, windows: parsedToken.windows, expiryAt: parsedToken.expiryAt || null } }
+        }
+        if (parsedToken && parsedToken.unlimited) {
+          return subscriptionProviderError('no-plan', 'New API / Sub2API', 'CUSTOM_GATEWAY_API_KEY')
+        }
+        const billingSub = await getJson('/v1/dashboard/billing/subscription')
+        if (billingSub.auth) return subscriptionProviderError('auth', 'New API / Sub2API', 'CUSTOM_GATEWAY_API_KEY')
+        const billingUsage = billingSub.body ? await getJson('/v1/dashboard/billing/usage') : { body: null }
+        const parsedBilling = parseNewApiBillingUsage(billingSub.body, billingUsage.body, windowLabels)
+        if (parsedBilling) {
+          return { data: { provider: 'custom-gateway', plan: parsedBilling.plan, windows: parsedBilling.windows } }
+        }
+        if (parsedSub2 && parsedSub2.noPlan) {
+          return subscriptionProviderError('no-plan', 'New API / Sub2API', 'CUSTOM_GATEWAY_API_KEY')
+        }
+        return subscriptionProviderError('unrecognized', 'New API / Sub2API', 'CUSTOM_GATEWAY_API_KEY')
       } catch (err) {
         return { error: { kind: 'exception', message: String((err && err.message) || err) } }
       }
@@ -4843,6 +5273,11 @@ export default {
       'tencent-token-plan': 'tokenhub-plan',
       'stepfun-plan': 'stepfun-plan',
       'stepfun-plan-intl': 'stepfun-plan-intl',
+      zenmux: 'zenmux',
+      nanogpt: 'nanogpt',
+      synthetic: 'synthetic',
+      'ollama-cloud': 'ollama-cloud',
+      'custom-gateway': 'new-api',
     }
     const SUBSCRIPTION_SOURCES = {
       codex: { fetch: function () { return fetchCodexUsage().then(function (r) { return annotateSubscriptionNoKey('codex', r); }); } },
@@ -4873,6 +5308,11 @@ export default {
       // 阶跃 Step Plan 双站各为独立源（国内/国际账号隔离，快照互不串）
       'stepfun-plan': { fetch: function () { return fetchStepFunPlanUsage('cn').then(function (r) { return annotateSubscriptionNoKey('stepfun-plan', r); }); } },
       'stepfun-plan-intl': { fetch: function () { return fetchStepFunPlanUsage('intl').then(function (r) { return annotateSubscriptionNoKey('stepfun-plan-intl', r); }); } },
+      zenmux: { fetch: function () { return fetchZenMuxUsage().then(function (r) { return annotateSubscriptionNoKey('zenmux', r); }); } },
+      nanogpt: { fetch: function () { return fetchNanoGptUsage().then(function (r) { return annotateSubscriptionNoKey('nanogpt', r); }); } },
+      synthetic: { fetch: function () { return fetchSyntheticUsage().then(function (r) { return annotateSubscriptionNoKey('synthetic', r); }); } },
+      'ollama-cloud': { fetch: function () { return fetchOllamaCloudUsage().then(function (r) { return annotateSubscriptionNoKey('ollama-cloud', r); }); } },
+      'custom-gateway': { fetch: function () { return fetchCustomGatewayUsage().then(function (r) { return annotateSubscriptionNoKey('new-api', r); }); } },
     };
 
 
@@ -5101,6 +5541,73 @@ export default {
       'stepfun-plan': 'StepFun Step Plan',
       'step-plan': 'StepFun Step Plan',
       'stepfun-plan-intl': 'StepFun Step Plan',
+      'qwen-token-plan-team': t('ui.qwenTokenPlan'),
+      'qwen-token-plan-team-cn': t('ui.qwenTokenPlan'),
+      zenmux: 'ZenMux',
+      nanogpt: 'NanoGPT',
+      synthetic: 'Synthetic',
+      'ollama-cloud': 'Ollama Cloud',
+      ollama: 'Ollama Cloud',
+      'new-api': 'New API',
+      'one-api': 'One API',
+      sub2api: 'Sub2API',
+      packycode: 'PackyCode',
+      packyapi: 'PackyCode',
+      anyrouter: 'AnyRouter',
+      agentrouter: 'AgentRouter',
+      'vercel-ai-gateway': 'Vercel AI Gateway',
+      qianfan: 'Baidu Qianfan',
+      'baidu-qianfan': 'Baidu Qianfan',
+      'xfyun-coding': 'iFLYTEK Astron',
+      'xfyun-token': 'iFLYTEK Astron',
+      'sensenova-token-plan': 'SenseNova',
+      'jdcloud-token-plan': 'JD Cloud',
+      'huaweicloud-maas': 'Huawei Cloud MaaS',
+      ctyun: 'CTYun',
+      qiniu: 'Qiniu',
+      'youdao-zhiyun-token-plan': 'Youdao Zhiyun',
+      ucloud: 'UCloud',
+      compshare: 'UCloud',
+      doubao: 'Doubao',
+      trae: 'Trae',
+      codebuddy: 'CodeBuddy',
+      workbuddy: 'WorkBuddy',
+      'workbuddy-global': 'WorkBuddy',
+      qoder: 'Qoder',
+      'qoder-cn': 'Qoder',
+      comate: 'Baidu Comate',
+      cubence: 'Cubence',
+      rightcode: 'RightCode',
+      yescode: 'YesCode',
+      aicodemirror: 'AICodeMirror',
+      cursor: 'Cursor',
+      antigravity: 'Antigravity',
+      devin: 'Devin',
+      windsurf: 'Devin',
+      augment: 'Augment',
+      'jetbrains-ai': 'JetBrains AI',
+      zed: 'Zed',
+      replit: 'Replit',
+      lovable: 'Lovable',
+      v0: 'v0',
+      perplexity: 'Perplexity',
+      amp: 'Amp',
+      kilo: 'Kilo Code',
+      venice: 'Venice',
+      siliconflow: 'SiliconFlow',
+      'siliconflow-cn': 'SiliconFlow',
+      ppio: 'PPIO',
+      '302ai': '302.AI',
+      radius: 'Radius',
+      typesafe: 'TypeSafe',
+      meta: 'Meta',
+      'github-copilot': 'GitHub Copilot',
+      'azure-openai-responses': 'Azure OpenAI',
+      'google-vertex': 'Google Vertex AI',
+      baseten: 'Baseten',
+      cerebras: 'Cerebras',
+      nvidia: 'NVIDIA NIM',
+      'ant-ling': 'Ant Ling',
     };
 
     // ---------- DSH 模型/服务商目录名与能力缓存（M5：与模型切换器完全一致） ----------
