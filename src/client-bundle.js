@@ -5129,6 +5129,7 @@ module.exports = {
         if (provider === 'volcengine-ark' || provider === 'ark-agent-plan' || provider === 'ark-coding-plan') return 'Volcengine Ark';
         if (provider === 'clinebot' || provider === 'clinepass' || provider === 'cline-pass') return 'ClinePass';
         if (provider === 'tokenhub-plan' || provider === 'tencent-tokenplan' || provider === 'tencent-token-plan') return 'Tencent Token Plan';
+        if (provider === 'stepfun-plan' || provider === 'step-plan' || provider === 'stepfun-plan-intl') return 'StepFun Step Plan';
         return t('ui.subscription');
       }
 
