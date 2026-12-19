@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.35.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.34.2...v1.35.0) (2026-12-19)
+
+
+### Features
+
+* 支持阶跃星辰 Step Plan 订阅额度 ([#379](https://github.com/songoao25/dsh-bottom-info-bar/issues/379)) ([21a6d80](https://github.com/songoao25/dsh-bottom-info-bar/commit/21a6d80b5c99db66640df2d769cd5f5ac61c2a4f))
+
 ## [1.34.2](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.34.1...v1.34.2) (2026-12-18)
 
 
