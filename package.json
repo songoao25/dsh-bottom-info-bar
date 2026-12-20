@@ -20,7 +20,7 @@
     "url": "https://github.com/songoao25/dsh-bottom-info-bar/issues"
   },
   "author": "songoao25",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "main": "lib/index.js",
   "exports": {

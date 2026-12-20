@@ -1,5 +1,7 @@
 # Bottom Info Bar
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 **English** | [**中文**](README.zh-CN.md)
 
 [![npm version](https://img.shields.io/npm/v/dsh-bottom-info-bar)](https://www.npmjs.com/package/dsh-bottom-info-bar)
@@ -116,6 +118,8 @@ Thanks to everyone who contributed code or reported issues.
 **Feedback** [@5643023](https://github.com/5643023) [@AUXUWA](https://github.com/AUXUWA) [@Amor-ai](https://github.com/Amor-ai) [@Attack825](https://github.com/Attack825) [@Chaos-ting](https://github.com/Chaos-ting) [@HisenWeb](https://github.com/HisenWeb) [@PuerJJJ](https://github.com/PuerJJJ) [@Superhero-king](https://github.com/Superhero-king) [@The-Iron-Axe](https://github.com/The-Iron-Axe) [@Vergil-long](https://github.com/Vergil-long) [@ddfrcsf-code](https://github.com/ddfrcsf-code) [@hu77baba-del](https://github.com/hu77baba-del) [@jt-at-home](https://github.com/jt-at-home) [@momusticks](https://github.com/momusticks) [@seudut](https://github.com/seudut) [@time1337qaq-jpg](https://github.com/time1337qaq-jpg) [@x1902016396-cell](https://github.com/x1902016396-cell) [@xiaijiangxue](https://github.com/xiaijiangxue) [@xsstomy](https://github.com/xsstomy) [@xuezhaoyu](https://github.com/xuezhaoyu) [@youjieze0](https://github.com/youjieze0) [@koebuta](https://github.com/koebuta)
 
 ## License
+
+This project, like all of the author's open-source projects, is licensed under [MITNC-1.0 (MIT + No Claude)](LICENSE).
 
 [MIT](LICENSE) © 2026 songoao25
 
