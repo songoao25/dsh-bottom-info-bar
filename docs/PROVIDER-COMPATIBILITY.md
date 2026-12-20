@@ -21,7 +21,7 @@
 
 非 DSH 预置、但已适配订阅额度的自定义 provider：`openkodo`、`volcengine-ark` / `ark-agent-plan` / `ark-coding-plan`、`clinebot` / `clinepass` / `cline-pass`、`tokenhub-plan` / `tencent-tokenplan` / `tencent-token-plan`、`stepfun-plan` / `step-plan` / `stepfun-plan-intl`、`zenmux`、`nanogpt`、`synthetic`、`ollama-cloud` / `ollama`，以及通用网关 `new-api` / `one-api` / `sub2api` / `packycode` / `packyapi` / `anyrouter` / `agentrouter`（站点地址与 Key 在插件设置页「额度凭据」填）。
 
-已登记身份、明确降级（官方暂无可核对的公开用量接口，不猜接口、不编数）的订阅/额度类 provider 还包括：百度千帆、科大讯飞 Astron、商汤 SenseNova、京东云 / 华为云 / 天翼云 Token Plan、七牛云、网易有道智云、优刻得、豆包/Trae、CodeBuddy/WorkBuddy、Qoder/Qoder CN、百度 Comate、Cubence（月订阅已停售，只剩存量）、RightCode、YesCode、AICodeMirror、Cursor、Antigravity、Devin/Windsurf、Augment、JetBrains AI、Zed、Replit、Lovable、v0、Perplexity、Amp、Kilo、Venice、硅基流动、PPIO、302.AI、Radius、TypeSafe、Meta 等；完整登记见 `src/constants.js` 的 `PROVIDER_IDENTITY`。
+已登记身份、明确降级（官方暂无可核对的公开用量接口，不猜接口、不编数）的订阅/额度类 provider 还包括：百度千帆、科大讯飞 Astron、商汤 SenseNova、京东云 / 华为云 / 天翼云 Token Plan、七牛云、网易有道智云、优刻得、豆包/Trae、CodeBuddy/WorkBuddy、Qoder/Qoder CN、百度 Comate、Cubence（月订阅已停售，只剩存量）、RightCode、YesCode、AICodeMirror、Cursor、Antigravity、Devin/Windsurf、Augment、JetBrains AI、Zed、Replit、Lovable、v0、Perplexity、Amp、Kilo、Venice、硅基流动、PPIO、302.AI、Radius、TypeSafe、Meta、国家超算互联网 SCNet Token Plan（余量只在网页会话可读）、美团 LongCat（资源包余量只在网页会话可读）、快手 KwaiKAT Coding Plan / StreamLake、ModelScope 魔搭（只有免费魔方额度）等；完整登记见 `src/constants.js` 的 `PROVIDER_IDENTITY`。
 
 ## 为什么不直接把所有管理接口都接上
 

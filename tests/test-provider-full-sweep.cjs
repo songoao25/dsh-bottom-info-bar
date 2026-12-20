@@ -202,7 +202,7 @@ check('Kimi 老会员顶层 usage 仍是周窗口', windowsOf(kimiWeekly), [['se
 for (const id of ['zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'new-api', 'sub2api', 'packycode', 'qwen-token-plan-team']) {
   check('订阅集合含 ' + id, constantsSrc.includes("'" + id + "'"), true)
 }
-for (const id of ['qianfan', 'xfyun-coding', 'sensenova-token-plan', 'jdcloud-token-plan', 'huaweicloud-maas', 'ctyun', 'youdao-zhiyun-token-plan', 'codebuddy', 'qoder-cn', 'cubence', 'rightcode', 'cursor', 'antigravity', 'devin', 'augment', 'jetbrains-ai', 'perplexity', 'kilo', 'venice', 'radius', 'meta']) {
+for (const id of ['qianfan', 'xfyun-coding', 'sensenova-token-plan', 'jdcloud-token-plan', 'huaweicloud-maas', 'ctyun', 'youdao-zhiyun-token-plan', 'codebuddy', 'qoder-cn', 'cubence', 'rightcode', 'cursor', 'antigravity', 'devin', 'augment', 'jetbrains-ai', 'perplexity', 'kilo', 'venice', 'radius', 'meta', 'scnet', 'scnet-token-plan', 'longcat', 'modelscope', 'kwaikat', 'streamlake']) {
   check('B 档身份登记含 ' + id, constantsSrc.includes("'" + id + "': { account:"), true)
 }
 for (const ref of ['ZENMUX_MANAGEMENT_API_KEY', 'NANOGPT_API_KEY', 'SYNTHETIC_API_KEY', 'OLLAMA_API_KEY', 'CUSTOM_GATEWAY_BASE_URL', 'CUSTOM_GATEWAY_API_KEY', 'AI_GATEWAY_API_KEY']) {
