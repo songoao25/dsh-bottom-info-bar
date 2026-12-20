@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.37.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.36.0...v1.37.0) (2026-12-20)
+
+
+### Features
+
+* register SCNet, LongCat, KwaiKAT/StreamLake and ModelScope with honest no-public-usage-API downgrade ([#384](https://github.com/songoao25/dsh-bottom-info-bar/issues/384)) ([f7a326b](https://github.com/songoao25/dsh-bottom-info-bar/commit/f7a326b81f3b4f5e9f68af171ff37b8314172d5c))
+
 ## [1.36.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.35.0...v1.36.0) (2026-12-19)
 
 
