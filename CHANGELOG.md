@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.38.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.37.0...v1.38.0) (2026-12-22)
+
+
+### Features
+
+* support Vercel Token Pass quota windows ([#391](https://github.com/songoao25/dsh-bottom-info-bar/issues/391)) ([c0b6ff0](https://github.com/songoao25/dsh-bottom-info-bar/commit/c0b6ff0704a11d8d5cc27af532d129d793bb4845))
+
 ## [1.37.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.36.0...v1.37.0) (2026-12-20)
 
 
