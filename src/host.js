@@ -1069,6 +1069,55 @@ function parseOllamaCloudUsage(body, windowLabels) {
   return { plan: 'Ollama Cloud', windows: windows }
 }
 
+// Vercel AI Gateway：GET https://ai-gateway.vercel.sh/v1/credits（推理 Key）。
+// 官方 REST 文档（2026-12-17 更新）同一响应含预付 balance（不含 Token Pass）
+// 与 token_pass：无生效 Token Pass 时为 null；有则 remaining（USD decimal
+// string，用尽为 "0"，暂时读不到为 null）/ resets_at（月重置）/ window
+// （$5 档固定 5 小时窗 limit/used/started_at/resets_at，limit 为月授予额的
+// 20%；Plus/legacy/无窗时 window 为 null）。月窗已用百分比只能在 window
+// 存在时由 limit×5 反推月授予额，Plus 无窗不编百分比，只显示剩余金额。
+// remaining 读不到且无窗可显示 → null 保留旧快照，绝不把预付余额冒充套餐。
+const VERCEL_CREDITS_URL = 'https://ai-gateway.vercel.sh/v1/credits'
+function parseVercelAiGatewayUsage(body, windowLabels) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  const prepaid = parseFiniteNonNegativeAmount(body.balance)
+  if (prepaid == null) return null
+  const wl = windowLabels || WINDOW_LABELS
+  const pass = body.token_pass
+  if (pass == null) {
+    return { plan: 'Vercel AI Gateway', windows: [], balance: prepaid, balanceCurrency: 'USD' }
+  }
+  if (typeof pass !== 'object' || Array.isArray(pass)) return null
+  const remaining = parseFiniteNonNegativeAmount(pass.remaining)
+  const monthlyResetsAt = normalizeResetAt(pass.resets_at)
+  const win = pass.window && typeof pass.window === 'object' && !Array.isArray(pass.window) ? pass.window : null
+  const windows = []
+  if (win) {
+    const limit = parseFiniteNonNegativeAmount(win.limit)
+    const fivePct = usedRatioPercent(win.used, limit)
+    if (fivePct != null) {
+      windows.push({ key: 'five_hour', label: wl.five_hour, usedPercent: fivePct, resetsAt: normalizeResetAt(win.resets_at) })
+      if (remaining != null) {
+        const grant = limit * 5
+        windows.push({
+          key: 'monthly', label: wl.monthly,
+          usedPercent: Math.round(Math.max(0, Math.min(100, ((grant - Math.min(remaining, grant)) / grant) * 100))),
+          resetsAt: monthlyResetsAt,
+        })
+      }
+    }
+  }
+  if (windows.length === 0 && remaining == null) return null
+  return {
+    plan: 'Vercel Token Pass',
+    windows: windows,
+    balance: remaining,
+    balanceCurrency: 'USD',
+    balanceResetsAt: monthlyResetsAt,
+    prepaidBalance: prepaid,
+  }
+}
+
 // 通用网关（New API / One API / Sub2API 家族）：站点地址用户在插件设置页填，
 // Key 只发往该站点。三种已核形态，逐个尝试、识别不了不猜：
 //  ① Sub2API GET {base}/v1/usage（推理 Key）：rate_limits[] 的 5h/7d 窗口、
@@ -3480,19 +3529,6 @@ export default {
           };
         },
       },
-      // Vercel AI Gateway credits 余额：官方 GET /v1/credits，字段 balance / total_used
-      // （REST 层可能是 decimal string，统一容忍）。Token Pass 订阅剩余额度不在此内。
-      'vercel-ai-gateway': {
-        id: 'vercel-ai-gateway', displayName: 'Vercel AI Gateway', credential: 'AI_GATEWAY_API_KEY',
-        balanceAPI: 'https://ai-gateway.vercel.sh/v1/credits',
-        estimate: false,
-        parseBalance: function (body) {
-          if (!body || typeof body !== 'object') return null;
-          const balance = parseFiniteNonNegativeAmount(body.balance);
-          if (balance == null) return null;
-          return { currency: 'USD', total: balance };
-        },
-      },
       // Xiaomi MiMo 按量余额：官方账单查询 OpenAPI，使用普通 sk- API Key。
       xiaomi: {
         id: 'xiaomi', displayName: t('ui.xiaomiMiMo'), credential: 'XIAOMI_API_KEY', currency: 'CNY',
@@ -4278,10 +4314,20 @@ export default {
         }
         const parsed = options.parse(body, windowLabels)
         if (!parsed) return subscriptionProviderError('unrecognized', options.providerName, options.credentialNames[0])
-        if (parsed.noPlan || parsed.windows.length === 0) {
+        // 零窗口但有真实余额（智谱充值余额 / Vercel 无 Token Pass 的预付余额 /
+        // Token Pass Plus 只有剩余金额）是有效形态，不是无套餐。
+        const hasBalance = typeof parsed.balance === 'number' && isFinite(parsed.balance)
+        if (parsed.noPlan || (parsed.windows.length === 0 && !hasBalance)) {
           return subscriptionProviderError('no-plan', options.providerName, options.credentialNames[0])
         }
-        return { data: { provider: options.providerId, plan: parsed.plan, windows: parsed.windows, expiryAt: parsed.expiryAt || null } }
+        return { data: {
+          provider: options.providerId, plan: parsed.plan, windows: parsed.windows, expiryAt: parsed.expiryAt || null,
+          balance: hasBalance ? parsed.balance : null,
+          balanceUnit: parsed.balanceUnit || null,
+          balanceCurrency: parsed.balanceCurrency || null,
+          balanceResetsAt: parsed.balanceResetsAt || null,
+          prepaidBalance: typeof parsed.prepaidBalance === 'number' && isFinite(parsed.prepaidBalance) ? parsed.prepaidBalance : null,
+        } }
       } catch (err) {
         return { error: { kind: 'exception', message: String((err && err.message) || err) } }
       }
@@ -4316,6 +4362,14 @@ export default {
         providerId: 'ollama-cloud', providerName: 'Ollama Cloud',
         credentialNames: ['OLLAMA_API_KEY'],
         url: OLLAMA_BALANCE_URL, parse: parseOllamaCloudUsage,
+      })
+    }
+
+    function fetchVercelAiGatewayUsage() {
+      return fetchBearerSubscriptionUsage({
+        providerId: 'vercel-ai-gateway', providerName: 'Vercel AI Gateway',
+        credentialNames: ['AI_GATEWAY_API_KEY'],
+        url: VERCEL_CREDITS_URL, parse: parseVercelAiGatewayUsage,
       })
     }
 
@@ -5278,6 +5332,7 @@ export default {
       synthetic: 'synthetic',
       'ollama-cloud': 'ollama-cloud',
       'custom-gateway': 'new-api',
+      'vercel-ai-gateway': 'vercel-ai-gateway',
     }
     const SUBSCRIPTION_SOURCES = {
       codex: { fetch: function () { return fetchCodexUsage().then(function (r) { return annotateSubscriptionNoKey('codex', r); }); } },
@@ -5313,6 +5368,7 @@ export default {
       synthetic: { fetch: function () { return fetchSyntheticUsage().then(function (r) { return annotateSubscriptionNoKey('synthetic', r); }); } },
       'ollama-cloud': { fetch: function () { return fetchOllamaCloudUsage().then(function (r) { return annotateSubscriptionNoKey('ollama-cloud', r); }); } },
       'custom-gateway': { fetch: function () { return fetchCustomGatewayUsage().then(function (r) { return annotateSubscriptionNoKey('new-api', r); }); } },
+      'vercel-ai-gateway': { fetch: function () { return fetchVercelAiGatewayUsage().then(function (r) { return annotateSubscriptionNoKey('vercel-ai-gateway', r); }); } },
     };
 
 
@@ -5326,7 +5382,7 @@ export default {
       const bm = selectionIsResolved(sel)
         ? detectBillingMode(sel.provider)
         : { mode: 'unknown', provider: '', reason: sel.reason || 'selection-unavailable' };
-      const out = { mode: bm.mode, provider: sel.provider, reason: bm.reason, source: null, plan: null, planType: null, expiryAt: null, windows: [], balance: null, balanceUnit: null, fetchedAt: null, error: null };
+      const out = { mode: bm.mode, provider: sel.provider, reason: bm.reason, source: null, plan: null, planType: null, expiryAt: null, windows: [], balance: null, balanceUnit: null, balanceCurrency: null, balanceResetsAt: null, prepaidBalance: null, fetchedAt: null, error: null };
       if (bm.mode !== 'subscription') return out;
       const sourceKey = subscriptionSourceFor(sel.provider);
       if (!sourceKey) return out;
@@ -5353,6 +5409,9 @@ export default {
         out.expiryAt = cur.data.expiryAt;
         out.balance = typeof cur.data.balance === 'number' ? cur.data.balance : null;
         out.balanceUnit = cur.data.balanceUnit || null;
+        out.balanceCurrency = cur.data.balanceCurrency || null;
+        out.balanceResetsAt = cur.data.balanceResetsAt || null;
+        out.prepaidBalance = typeof cur.data.prepaidBalance === 'number' ? cur.data.prepaidBalance : null;
       }
       out.fetchedAt = cur.fetchedAt;
       out.error = cur.error;

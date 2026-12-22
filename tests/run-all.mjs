@@ -56,6 +56,7 @@ const cases = [
   ['test-tencent-token-plan（腾讯云 Token Plan 个人版 TC3 签名向量/双池加权合并/PackageStatus 降级）', ['tests/test-tencent-token-plan.cjs'], join(root), process.execPath],
   ['test-stepfun-step-plan（阶跃 Step Plan 官方用量接口 Credit 桶加权合并/旧窗口/无套餐降级/属性检查）', ['tests/test-stepfun-step-plan.cjs'], join(root), process.execPath],
   ['test-provider-full-sweep（2026-12-19 全量清仓 ZenMux/NanoGPT/Synthetic/Ollama Cloud/通用网关/MiniMax 新形态/Kimi 月窗/B 档登记）', ['tests/test-provider-full-sweep.cjs'], join(root), process.execPath],
+  ['test-vercel-token-pass（Vercel Token Pass 官方 credits 接口 5h/月窗口/Plus 剩余金额/无套餐预付余额/属性检查）', ['tests/test-vercel-token-pass.cjs'], join(root), process.execPath],
   ['test-quota-display-mode（订阅窗口百分比方向：默认 remaining / 切换 used / 落盘与回滚）', ['tests/test-quota-display-mode.cjs'], join(root), process.execPath],
   ['test-display-currency（Issue #317 显示货币：auto + 7 币种换算 / 设置落盘 / 13 语文案 / 构建注入）', ['tests/test-display-currency.cjs'], join(root), process.execPath],
   ['test-minimax-e2e（独立装置：真实 apply + 桩 ctx + 拦截 fetch 的双站点路由/错误码/快照降级）', ['tests/test-minimax-e2e.mjs'], join(root), process.execPath],

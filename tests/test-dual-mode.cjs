@@ -149,7 +149,7 @@ check('订阅 provider 集合配置正确', JSON.stringify(SUBSCRIPTION_PROVIDER
   'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl',
   // 2026-12-19 全量清仓：ZenMux/NanoGPT/Synthetic/Ollama Cloud/通用网关
   'zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'ollama',
-  'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter']));
+  'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter', 'vercel-ai-gateway']));
 check('账单 provider 集合配置正确', JSON.stringify(BILLING_PROVIDERS), JSON.stringify(['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface']));
 check('provider=huggingface → billing', detectBillingMode('huggingface', 'auto').mode, 'billing');
 
@@ -288,7 +288,7 @@ check('client 告急时仅将对应额度数字标为鲜红色', clientSrc.inclu
 check('client 订阅源标题用会话优先的订阅服务名映射（openai-codex 显示 ChatGPT）', clientSrc.includes("t('ui.subscriptionSource.titleLines', { value: subscriptionServiceName(visibleBillingMode && visibleBillingMode.provider) })"), true);
 check('client 订阅制显示充值余额（sub.balance）', subFn.includes('sub.balance'), true);
 check('client credits 余额不按人民币显示，且文案明确为剩余额度', subFn.includes("sub.balanceUnit === 'credits'") && subFn.includes("t('ui.availableCredits'") && subFn.includes("t('ui.remainingCredits')"), true);
-check('client 订阅·充值余额形态追加本会话花费块（共用 pushSessionCost）', subFn.includes('pushSessionCost(groups, trailingErrorGroups, false)'), true);
+check('client 订阅·充值余额形态追加本会话花费块（共用 pushSessionCost，币种随快照）', subFn.includes("pushSessionCost(groups, trailingErrorGroups, subBalCurrency === 'USD')"), true);
 check('client 订阅制不显示距高峰倒计时', subFn.includes('距高峰'), false);
 check('client 订阅制不显示本会话 token 用量（subtok 已移除）', subFn.includes('subtok'), false);
 check('client 刷新失败只显示简短标签并提供悬停说明', clientSrc.includes("t('ui.refreshFailed')") && clientSrc.includes('subscriptionFailureHint'), true);
