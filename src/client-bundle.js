@@ -5136,6 +5136,7 @@ module.exports = {
         if (provider === 'synthetic') return 'Synthetic';
         if (provider === 'ollama-cloud' || provider === 'ollama') return 'Ollama Cloud';
         if (provider === 'new-api' || provider === 'one-api' || provider === 'sub2api' || provider === 'packycode' || provider === 'packyapi' || provider === 'anyrouter' || provider === 'agentrouter' || provider === 'custom-gateway') return 'New API / Sub2API';
+        if (provider === 'vercel-ai-gateway') return 'Vercel AI Gateway';
         return t('ui.subscription');
       }
 
@@ -5490,19 +5491,29 @@ module.exports = {
         // 显示"余额 ¥XX.XX"，与 Coding Plan 额度窗口互斥
         if (!hasData && typeof sub.balance === 'number' && isFinite(sub.balance)) {
           const isCreditsBalance = sub.balanceUnit === 'credits';
-          // 显示货币：积分余额不是钱，只格式化数字、不带币种符号；智谱充值余额是
-          // 人民币原生（唯一非积分来源是智谱国内接口，Go 面板同款按 'CNY' 计价），
+          // 显示货币：积分余额不是钱，只格式化数字、不带币种符号；金额余额按
+          // 快照自带币种（智谱 CNY / Vercel USD，未带时回退历史 CNY），
           // 与主余额块同一套 displayMoneyParts 落屏换算。
-          const subBalParts = isCreditsBalance ? null : displayMoneyParts('CNY', sub.balance, null);
+          const subBalCurrency = sub.balanceCurrency || 'CNY';
+          const subBalParts = isCreditsBalance ? null : displayMoneyParts(subBalCurrency, sub.balance, null);
           const balanceValue = isCreditsBalance ? fmt(sub.balance, 2) : subBalParts.symbol + subBalParts.text;
+          const isTokenPassBalance = typeof sub.prepaidBalance === 'number' && isFinite(sub.prepaidBalance);
           if (fieldVisible('subBalance')) {
             const titleLines = [t('ui.subscriptionSource', { value: subscriptionServiceName(visibleBillingMode && visibleBillingMode.provider) }) + (hostText(sub.plan) || (isCreditsBalance ? t('ui.commandCode') : t('ui.prepaidBalance'))) + ')',
-              isCreditsBalance ? t('ui.availableCredits', { value: balanceValue }) : t('ui.availableBalance', { balTxt: balanceValue })];
+              isCreditsBalance ? t('ui.availableCredits', { value: balanceValue })
+                : (isTokenPassBalance ? t('ui.tokenPassRemaining', { value: balanceValue }) : t('ui.availableBalance', { balTxt: balanceValue }))];
+            if (isTokenPassBalance) {
+              const prepaidParts = displayMoneyParts(subBalCurrency, sub.prepaidBalance, null);
+              titleLines.push(t('ui.availableBalance', { balTxt: prepaidParts.symbol + prepaidParts.text }));
+            }
+            if (sub.balanceResetsAt) {
+              titleLines.push(t('ui.resetsResetsIn', { value: formatDateTime(sub.balanceResetsAt), value2: fmtResetCountdown(sub.balanceResetsAt - now) }).replace(/^\s*·\s*/, ''));
+            }
             groups.push(fieldSpan('subBalance', 'subbal', React.createElement('span', { title: titleLines.join('\n') },
-              metric(isCreditsBalance ? t('ui.remainingCredits') : t('ui.availableBalanceLabel'), balanceValue))));
+              metric(isCreditsBalance || isTokenPassBalance ? t('ui.remainingCredits') : t('ui.availableBalanceLabel'), balanceValue))));
           }
           // 充值余额用户按量付费，花销与余额同等重要 → 追加公共花费块（含子代理聚合）
-          if (!isCreditsBalance) pushSessionCost(groups, trailingErrorGroups, false);
+          if (!isCreditsBalance) pushSessionCost(groups, trailingErrorGroups, subBalCurrency === 'USD');
           // host 快照失败（sub.error）或本次 RPC 失败（errors.sub）→ 保留旧数据 + 降级标记
           if ((sub.error || errors.sub)) {
             trailingErrorGroups.push(fieldSpan('refreshFailure', 'substale',
@@ -5537,6 +5548,9 @@ module.exports = {
           const titleLines = [t('ui.subscriptionSource.titleLines', { value: subscriptionServiceName(visibleBillingMode && visibleBillingMode.provider) }) + (sub.plan ? ' (' + hostText(sub.plan) + ')' : '')]
             .concat(sub.balanceUnit === 'credits' && typeof sub.balance === 'number' && isFinite(sub.balance)
               ? [t('ui.availableCredits', { value: fmt(sub.balance, 2) })] : [])
+            .concat(typeof sub.prepaidBalance === 'number' && isFinite(sub.prepaidBalance) && typeof sub.balance === 'number' && isFinite(sub.balance)
+              ? [t('ui.tokenPassRemaining', { value: (function () { const p = displayMoneyParts(sub.balanceCurrency || 'USD', sub.balance, null); return p.symbol + p.text; })() }),
+                t('ui.availableBalance', { balTxt: (function () { const p = displayMoneyParts(sub.balanceCurrency || 'USD', sub.prepaidBalance, null); return p.symbol + p.text; })() })] : [])
             .concat(windows.map(function (w) {
               return quotaWindowDetail(w, windowMode)
                 + (w.resetsAt ? t('ui.resetsResetsIn', { value: formatDateTime(w.resetsAt), value2: fmtResetCountdown(w.resetsAt - now) }) : '');
@@ -5770,7 +5784,7 @@ module.exports = {
           winSlots.forEach(function (s) { goSlots.push(s); });
         } else {
           const sub = renderedState.sub;
-          if (sub && typeof sub.balance === 'number' && fieldVisible('subBalance')) goPushMoney('subbal', t('ui.availableBalanceLabel'), 'CNY', sub.balance);
+          if (sub && typeof sub.balance === 'number' && fieldVisible('subBalance')) goPushMoney('subbal', typeof sub.prepaidBalance === 'number' ? t('ui.remainingCredits') : t('ui.availableBalanceLabel'), sub.balanceCurrency || 'CNY', sub.balance);
           else if (sub && sub.plan) goSlots.push({ key: 'plan', caption: t('ui.account'), value: hostText(sub.plan) });
           else if (sub && sub.error && subscriptionSetupHint(sub.error)) goSlots.push({ key: 'setup', caption: t('ui.account'), value: t('ui.credentialNotConfigured') });
           else goSlots.push({ key: 'unbound', caption: t('ui.account'), value: t('ui.accountSignedOut') });
@@ -5861,7 +5875,8 @@ module.exports = {
           const sub = renderedState.sub;
           if (sub && sub.plan) accountRows.push({ k: t('ui.subscription'), v: hostText(sub.plan) });
           if (sub && sub.expiryAt) accountRows.push({ k: t('ui.expires'), v: formatDate(sub.expiryAt) });
-          if (sub && typeof sub.balance === 'number' && sub.balanceUnit !== 'credits') accountRows.push({ k: t('ui.availableBalanceLabel'), v: goMoneyFull('CNY', sub.balance) });
+          if (sub && typeof sub.balance === 'number' && sub.balanceUnit !== 'credits') accountRows.push({ k: typeof sub.prepaidBalance === 'number' ? t('ui.remainingCredits') : t('ui.availableBalanceLabel'), v: goMoneyFull(sub.balanceCurrency || 'CNY', sub.balance) });
+          if (sub && typeof sub.prepaidBalance === 'number' && isFinite(sub.prepaidBalance)) accountRows.push({ k: t('ui.availableBalanceLabel'), v: goMoneyFull(sub.balanceCurrency || 'USD', sub.prepaidBalance) });
         } else if (isBilling) {
           const bill = renderedState.billing;
           const d = bill && bill.data;

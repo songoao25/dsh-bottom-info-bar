@@ -13,9 +13,9 @@
 | `deepseek` | 是 | 真实余额 | API Key 或桌面内置账号通道 |
 | `moonshotai` | 是 | 真实余额 | 国际站，美元账户桶 |
 | `moonshotai-cn` | 是 | 真实余额 | 中国站，人民币账户桶；不与国际站串账 |
-| `openrouter`、`stepfun`、`xiaomi`、`vercel-ai-gateway` | 是 | 真实余额 | 已核验的服务商账户端点；Vercel 只显示预付 credits 余额，不含 Token Pass 剩余额度 |
+| `openrouter`、`stepfun`、`xiaomi` | 是 | 真实余额 | 已核验的服务商账户端点 |
 | `openai` | 是 | 估算余额 | OpenAI 没有通用公开余额端点；估算值会明确标注 |
-| `openai-codex`、`opencode`、`opencode-go`、`dsh-opencode-go`、`zai`、`zai-coding-cn`、`xiaomi-token-plan-*`、`minimax`、`minimax-cn`、`qwen-token-plan`、`qwen-token-plan-cn`、`qwen-token-plan-individual`、`qwen-token-plan-individual-cn`、`qwen-token-plan-team`、`qwen-token-plan-team-cn`、`kimi-coding` | 是 | 真实订阅/套餐数据 | 走各自已适配的额度来源；`dsh-opencode-go` 复用 `opencode-go` 订阅源并优先读取该插件的 `opencodeGoUsage` 服务；阿里 Token Plan 与 Kimi For Coding 的验证边界见文末小节 |
+| `openai-codex`、`opencode`、`opencode-go`、`dsh-opencode-go`、`zai`、`zai-coding-cn`、`xiaomi-token-plan-*`、`minimax`、`minimax-cn`、`qwen-token-plan`、`qwen-token-plan-cn`、`qwen-token-plan-individual`、`qwen-token-plan-individual-cn`、`qwen-token-plan-team`、`qwen-token-plan-team-cn`、`kimi-coding`、`vercel-ai-gateway` | 是 | 真实订阅/套餐数据 | 走各自已适配的额度来源；`dsh-opencode-go` 复用 `opencode-go` 订阅源并优先读取该插件的 `opencodeGoUsage` 服务；阿里 Token Plan 与 Kimi For Coding 的验证边界见文末小节 |
 | `together`、`fireworks`、`amazon-bedrock`、`cloudflare-ai-gateway`、`cloudflare-workers-ai`、`huggingface` | 是 | 真实本月账单 | 走服务商/云账户账单接口 |
 | `ant-ling`、`anthropic`、`azure-openai-responses`、`baseten`、`cerebras`、`github-copilot`、`google`、`google-vertex`、`groq`、`mistral`、`nvidia`、`xai` | 是 | 明确降级 | 当前没有可由 DSH 常规推理凭据安全、稳定读取的统一余额/配额接口；仍显示模型并保持本地账本 |
 
@@ -76,8 +76,8 @@ Provider id `stepfun-plan` / `step-plan`（国内站 `api.stepfun.com`）、`ste
 
 Provider id `new-api` / `one-api` / `sub2api` / `packycode` / `packyapi` / `anyrouter` / `agentrouter` 共用一个通用网关源。DSH 宿主不向插件暴露自定义 provider 的 baseURL，所以站点地址与 Key 在插件设置页「额度凭据」填（`CUSTOM_GATEWAY_BASE_URL` / `CUSTOM_GATEWAY_API_KEY`，或同名环境变量）；Key 只发往用户填写的站点，不存储到插件配置、不进错误信息。地址只接受 http/https、拒绝内嵌凭据，并剥掉尾部 `/v1`。依次探测三种已核形态：Sub2API `GET {base}/v1/usage`（`rate_limits[]` 5h/7d、`subscription.*_usage_usd` / `*_limit_usd`、`quota.limit` / `used`）、New API `GET {base}/api/usage/token`（官方字段 `data.total_granted` / `total_used` / `total_available` / `unlimited_quota` / `expires_at`）、New API 计费兼容 `GET {base}/v1/dashboard/billing/subscription` + `/usage`（`hard_limit_usd`、`total_usage` 为 cents）。401/403 立即停止下探并提示凭据问题；单额度池记月窗口位；无限额度不编造百分比。
 
-### Vercel AI Gateway 余额与已适配变更同步
+### Vercel AI Gateway Token Pass 与已适配变更同步
 
-`vercel-ai-gateway` 用 `AI_GATEWAY_API_KEY` 调官方 `GET https://ai-gateway.vercel.sh/v1/credits` 显示预付 credits 余额（`balance` / `total_used`，容忍 decimal string）；Token Pass 本身仍无公开用量接口，余额不含其剩余额度。OpenRouter 余额按官方 `GET /api/v1/credits` 的 `data.total_credits - data.total_usage` 计算（保留旧形态兜底）。MiniMax M Plan 新形态（`current_interval_used_percent` 字符串百分比、`current_interval_status` 1 正常 / 2 用尽 / 3 无限制，周窗口同理）与 Kimi 新会员月总额窗口已同步解析。阿里 Qwen Token Plan Team 变体（`qwen-token-plan-team` / `qwen-token-plan-team-cn`）并入既有阿里订阅源。
+`vercel-ai-gateway` 用 `AI_GATEWAY_API_KEY` 调官方 `GET https://ai-gateway.vercel.sh/v1/credits`（容忍 decimal string）。官方 REST 文档（2026-12-17 更新）同一响应含预付 `balance`（不含 Token Pass）与 `token_pass`：无生效 Token Pass 时为 `null`，信息栏显示预付余额；有则 `token_pass.remaining` / `resets_at` 为月度剩余额度与重置时刻，`token_pass.window` 为 $5 档固定 5 小时窗（`limit` 为月授予额的 20%、`used` / `resets_at`），信息栏显示 5 小时与月度双窗口（月授予额由 `limit × 5` 反推），剩余额度与预付余额在悬停明细分开显示。Token Pass Plus / legacy 无 5 小时窗（`window: null`），只显示剩余额度、不编月百分比；`remaining` 暂时读不到（`null`）且无窗时保留上一份快照，不拿预付余额冒充套餐。OpenRouter 余额按官方 `GET /api/v1/credits` 的 `data.total_credits - data.total_usage` 计算（保留旧形态兜底）。MiniMax M Plan 新形态（`current_interval_used_percent` 字符串百分比、`current_interval_status` 1 正常 / 2 用尽 / 3 无限制，周窗口同理）与 Kimi 新会员月总额窗口已同步解析。阿里 Qwen Token Plan Team 变体（`qwen-token-plan-team` / `qwen-token-plan-team-cn`）并入既有阿里订阅源。
 
 以上新增源的验证程度一致：官方文档字段逐项核对 + 解析单测与属性检查（百分比恒在 [0,100]、单调），未用真实 Key 端到端实测；无 Key、凭据失效、无套餐、响应无法识别都给明确提示并保留上一份快照，不显示假 0%。
