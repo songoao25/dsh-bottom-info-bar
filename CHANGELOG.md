@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.39.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.38.0...v1.39.0) (2026-12-23)
+
+
+### Features
+
+* support Fireworks Nexus subscription quota windows ([#394](https://github.com/songoao25/dsh-bottom-info-bar/issues/394)) ([f76063c](https://github.com/songoao25/dsh-bottom-info-bar/commit/f76063c1786cbfe3a649a6401156ae3cf6309f5f))
+
 ## [1.38.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.37.0...v1.38.0) (2026-12-22)
 
 
