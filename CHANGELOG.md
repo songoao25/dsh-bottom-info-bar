@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.40.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.39.0...v1.40.0) (2026-12-23)
+
+
+### Features
+
+* one-line update highlights in the info bar with a settings history ([#396](https://github.com/songoao25/dsh-bottom-info-bar/issues/396)) ([f3d5d51](https://github.com/songoao25/dsh-bottom-info-bar/commit/f3d5d51f28515b3dc4ae13d6ac0c4e7f24beb5e0))
+
 ## [1.39.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.38.0...v1.39.0) (2026-12-23)
 
 
