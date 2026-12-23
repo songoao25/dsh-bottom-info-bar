@@ -54,6 +54,7 @@ const kimiWindowKeyFromMinutes = extractFn('kimiWindowKeyFromMinutes')
 const kimiWindowFromDetail = extractFn('kimiWindowFromDetail')
 const kimiUsageWindowKey = extractFn('kimiUsageWindowKey')
 const parseKimiCodingUsages = extractFn('parseKimiCodingUsages')
+const parseFireworksNexusUsage = extractFn('parseFireworksNexusUsage')
 
 let pass = 0
 let fail = 0
@@ -198,14 +199,44 @@ const kimiWeekly = parseKimiCodingUsages({
 }, WINDOW_LABELS)
 check('Kimi 老会员顶层 usage 仍是周窗口', windowsOf(kimiWeekly), [['seven_day', 75]])
 
+// ---------- Fireworks Nexus（官方 Nexus CLI credit-standing 字段口径） ----------
+const nexus = parseFireworksNexusUsage({
+  monthly: { usedPercent: 42.4 },
+  rollingWindow: { usedPercent: 87.6 },
+  overageStatus: 'OVERAGE_STATUS_ACTIVE',
+}, WINDOW_LABELS)
+check('Nexus 5 小时滚动窗 + 月窗（0–100 口径四舍五入）', windowsOf(nexus), [['five_hour', 88], ['monthly', 42]])
+check('Nexus 套餐名', nexus.plan, 'Fireworks Nexus')
+check('Nexus 官方解析无重置时间不编造', nexus.windows.map((w) => w.resetsAt), [null, null])
+check('Nexus 用尽截断 100', windowsOf(parseFireworksNexusUsage({
+  monthly: { usedPercent: 130 }, rollingWindow: { usedPercent: 100 },
+}, WINDOW_LABELS)), [['five_hour', 100], ['monthly', 100]])
+check('Nexus 单窗可读只显示该窗', windowsOf(parseFireworksNexusUsage({
+  monthly: { usedPercent: 10 }, rollingWindow: null,
+}, WINDOW_LABELS)), [['monthly', 10]])
+check('Nexus 双窗读不到返回 null 不显示假 0%', parseFireworksNexusUsage({
+  monthly: { usedPercent: null }, rollingWindow: {},
+}, WINDOW_LABELS), null)
+check('Nexus 垃圾响应 null', parseFireworksNexusUsage({ hello: 1 }, WINDOW_LABELS), null)
+check('Nexus 负数百分比不产生窗口', parseFireworksNexusUsage({
+  monthly: { usedPercent: -5 },
+}, WINDOW_LABELS), null)
+let nexusPropertyOk = true
+for (let p = -20; p <= 160; p += 3.7) {
+  const parsed = parseFireworksNexusUsage({ monthly: { usedPercent: p } }, WINDOW_LABELS)
+  if (p < 0) { if (parsed !== null) nexusPropertyOk = false }
+  else if (!parsed || parsed.windows[0].usedPercent < 0 || parsed.windows[0].usedPercent > 100) nexusPropertyOk = false
+}
+check('属性：Nexus 百分比恒在 [0,100]、负数无窗口', nexusPropertyOk, true)
+
 // ---------- 登记一致性（constants 静态核对） ----------
-for (const id of ['zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'new-api', 'sub2api', 'packycode', 'qwen-token-plan-team']) {
+for (const id of ['zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'new-api', 'sub2api', 'packycode', 'qwen-token-plan-team', 'fireworks-nexus', 'nexus']) {
   check('订阅集合含 ' + id, constantsSrc.includes("'" + id + "'"), true)
 }
 for (const id of ['qianfan', 'xfyun-coding', 'sensenova-token-plan', 'jdcloud-token-plan', 'huaweicloud-maas', 'ctyun', 'youdao-zhiyun-token-plan', 'codebuddy', 'qoder-cn', 'cubence', 'rightcode', 'cursor', 'antigravity', 'devin', 'augment', 'jetbrains-ai', 'perplexity', 'kilo', 'venice', 'radius', 'meta', 'scnet', 'scnet-token-plan', 'longcat', 'modelscope', 'kwaikat', 'streamlake']) {
   check('B 档身份登记含 ' + id, constantsSrc.includes("'" + id + "': { account:"), true)
 }
-for (const ref of ['ZENMUX_MANAGEMENT_API_KEY', 'NANOGPT_API_KEY', 'SYNTHETIC_API_KEY', 'OLLAMA_API_KEY', 'CUSTOM_GATEWAY_BASE_URL', 'CUSTOM_GATEWAY_API_KEY', 'AI_GATEWAY_API_KEY']) {
+for (const ref of ['ZENMUX_MANAGEMENT_API_KEY', 'NANOGPT_API_KEY', 'SYNTHETIC_API_KEY', 'OLLAMA_API_KEY', 'CUSTOM_GATEWAY_BASE_URL', 'CUSTOM_GATEWAY_API_KEY', 'AI_GATEWAY_API_KEY', 'NEXUS_DSH_FIREWORKS_API_KEY']) {
   check('凭据目录含 ' + ref, constantsSrc.includes(ref), true)
 }
 

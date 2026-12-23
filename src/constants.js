@@ -3,7 +3,7 @@
 // v1.7：新增小米 MiMo Token Plan 三集群（月度 Credits 额度窗）
 // v1.16.0：新增 MiniMax（海螺）Token Plan 双站点（Global minimax / CN minimax-cn，5 小时 + 周窗口）
 // v1.22.0：新增阿里 Token Plan 中国站/国际站（百炼 Credits 订阅，月度窗口）与 Kimi For Coding（5 小时 + 周窗口）
-export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'dsh-opencode-go', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'qwen-token-plan-team', 'qwen-token-plan-team-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass', 'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl', 'zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'ollama', 'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter', 'vercel-ai-gateway']
+export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'dsh-opencode-go', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'qwen-token-plan-team', 'qwen-token-plan-team-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass', 'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl', 'zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'ollama', 'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter', 'vercel-ai-gateway', 'fireworks-nexus', 'nexus']
 // 云账单 provider 集合：这些 provider 走"账单型"显示（本月真实花费 / 预算%），与余额型/额度型互斥（FR-14）
 export const BILLING_PROVIDERS = ['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface']
 
@@ -276,6 +276,27 @@ export const CREDENTIAL_CATALOG = [
     detectRefs: ['AI_GATEWAY_API_KEY'],
   },
   {
+    id: 'fireworks-nexus',
+    label: 'Fireworks Nexus',
+    mode: 'subscription',
+    providers: ['fireworks-nexus', 'nexus'],
+    official: true,
+    verification: 'third-party',
+    // Fireworks Nexus 订阅（Pro/Max/Ultra/Team，含用量 5 小时滚动窗 + 月窗）：
+    // 官方开源 Nexus CLI（fw-ai-external/nexus-cli）credit-standing 源码核对——
+    // GET api.fireworks.ai/verifyApiKey 取 account/email 头 → ListUsers 按邮箱
+    // 定位座位 → GET /v1/accounts/{a}/users/{u}/nexusPlanUsage 读
+    // monthly.usedPercent / rollingWindow.usedPercent（0–100 口径）。
+    // Nexus 在 DSH 里默认写 provider id `fireworks`（与平台按量账单同 id 同
+    // FIREWORKS_API_KEY，三态互斥下保持账单口径）；把 provider id 改成
+    // fireworks-nexus / nexus 即显示订阅窗口。Key 复用推理 Key，不重复输入；
+    // 目录 ref 用 Nexus DSH profile 的凭据名，避免与账单条目 ref 重复。
+    credentials: [
+      { ref: 'NEXUS_DSH_FIREWORKS_API_KEY', inline: false },
+    ],
+    detectRefs: ['NEXUS_DSH_FIREWORKS_API_KEY', 'FIREWORKS_API_KEY'],
+  },
+  {
     id: 'codex',
     label: 'ChatGPT / Codex',
     mode: 'subscription',
@@ -413,7 +434,7 @@ export const PROVIDER_DEFAULT_CURRENCY = {
   'openai-codex': 'USD', 'chatgpt': 'USD', 'chatgpt-siwc': 'USD', 'codex': 'USD', 'openrouter': 'USD',
   'qwen-token-plan': 'USD', 'qwen-token-plan-individual': 'USD', 'together': 'USD', 'openkodo': 'USD',
   'clinebot': 'USD', 'clinepass': 'USD', 'cline-pass': 'USD', 'stepfun-plan-intl': 'USD',
-  'vercel-ai-gateway': 'USD', 'xai': 'USD',
+  'vercel-ai-gateway': 'USD', 'xai': 'USD', 'fireworks-nexus': 'USD', 'nexus': 'USD',
   'zenmux': 'USD', 'nanogpt': 'USD', 'synthetic': 'USD', 'ollama-cloud': 'USD', 'ollama': 'USD',
   'new-api': 'USD', 'one-api': 'USD', 'sub2api': 'USD', 'packycode': 'CNY', 'packyapi': 'CNY',
   'anyrouter': 'USD', 'agentrouter': 'USD',
@@ -626,6 +647,11 @@ export const PROVIDER_IDENTITY = {
   // Vercel AI Gateway：同一 credits 接口含 Token Pass 订阅窗口与预付余额，
   // 走订阅源（有 Token Pass 显示窗口、无则显示预付余额，与智谱同型）。
   'vercel-ai-gateway': { account: 'vercel-ai-gateway', subscription: 'vercel-ai-gateway', billing: null },
+  // Fireworks Nexus 订阅：官方 CLI 在 DSH 里写 provider id `fireworks`，与平台
+  // 按量账单同 id——`fireworks` 保持账单口径不变；订阅窗口走手写 id
+  // fireworks-nexus / nexus（花费账户并入 fireworks，不另开账本桶）。
+  'fireworks-nexus': { account: 'fireworks', subscription: 'fireworks-nexus', billing: null },
+  'nexus': { account: 'fireworks', subscription: 'fireworks-nexus', billing: null },
   'xai': { account: 'xai', subscription: null, billing: null },
 }
 
