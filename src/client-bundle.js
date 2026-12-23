@@ -5137,6 +5137,7 @@ module.exports = {
         if (provider === 'ollama-cloud' || provider === 'ollama') return 'Ollama Cloud';
         if (provider === 'new-api' || provider === 'one-api' || provider === 'sub2api' || provider === 'packycode' || provider === 'packyapi' || provider === 'anyrouter' || provider === 'agentrouter' || provider === 'custom-gateway') return 'New API / Sub2API';
         if (provider === 'vercel-ai-gateway') return 'Vercel AI Gateway';
+        if (provider === 'fireworks-nexus' || provider === 'nexus') return 'Fireworks Nexus';
         return t('ui.subscription');
       }
 
