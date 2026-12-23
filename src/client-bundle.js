@@ -892,6 +892,16 @@ function installStyles() {
       .bi-row2 span[data-field="updateNotice"], .bi-row2 span[data-field="updateFailure"] { display: inline-flex; align-items: center; height: var(--bi-line); }
       /* 失败态比「待重启」（可预期的正常流程）更需要被看见：底色浓度分层（24% vs 14%）。 */
       .bi-update-badge--error{ background: color-mix(in srgb, currentColor 24%, transparent); }
+      /* 更新亮点一句话（2026-12-23 方向一）：纯文字、无底无框无卡，与余额/本会话同级；
+         限宽省略防撑爆，窄栏先藏文字只留 ×（余额花费不动）。 */
+      .bi-whats-new{ display: inline-flex; align-items: center; min-width: 0; max-width: 220px; color: var(--bi-label-secondary, inherit); white-space: nowrap; }
+      .bi-whats-new-text{ min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+      .bi-whats-new-x{ flex: none; margin-left: 5px; padding: 2px 3px; border: 0; background: none; color: var(--bi-label-tertiary, inherit); font: inherit; font-size: 11px; line-height: 1; cursor: pointer; }
+      @media (max-width: 560px) { .bi-whats-new-text{ display: none; } }
+      /* 设置页更新记录：折叠行 + 黑点（有没看过的新条目），条目左标题右版本日期退后。 */
+      .bib-set-wn-dot{ display: inline-block; width: 6px; height: 6px; margin-left: 7px; border-radius: 50%; background: var(--dsw-alias-label-primary); vertical-align: 2px; }
+      .bib-set-wn-entry{ display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 5px 0; }
+      .bib-set-wn-meta{ flex: none; color: var(--dsw-alias-label-tertiary); font-size: 12px; }
       /* 视觉能力是模型属性，不是告警：电光蓝实色、白字；高度收紧到字形范围内，避免压过同一行文字。 */
       /* 服务商、圆点、视觉胶囊在同一 20px flex 行内居中，避免混用文字基线造成上下漂移。 */
       .bi-model-group { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; max-width: 100%; min-width: 0; min-height: var(--bi-line); vertical-align: top; }
@@ -3001,7 +3011,7 @@ const BIB_SET_SECTIONS = [
   { id: 'pricing', render: function (deps) { return bibSetPricingCatalogSection({ pricingCatalog: deps.pricingCatalog }); } },
   { id: 'credentials', render: function (deps) { return bibSetCredentialsSection({ credentialState: deps.credentialState, credentialDrafts: deps.credentialDrafts, credentialBusyRef: deps.credentialBusyRef, credentialFeedback: deps.credentialFeedback, onCredentialDraft: deps.onCredentialDraft, onCredentialSave: deps.onCredentialSave, onCredentialClear: deps.onCredentialClear }); } },
   { id: 'data', render: function (deps) { return bibSetDataCard({ busy: deps.busy, onExport: deps.runExport, onClear: deps.runClearRecords }); } },
-  { id: 'version', render: function (deps) { return bibSetVersionSection({ state: deps.updateState, error: deps.updateError, busy: deps.updateBusy, phase: deps.updatePhase, onToggleAuto: deps.onToggleUpdateAuto, onCheck: deps.onCheckUpdate, onInstall: deps.onInstallUpdate, onForce: deps.onForceUpdate, onRollback: deps.onRollbackUpdate }); } },
+  { id: 'version', render: function (deps) { return bibSetVersionSection({ state: deps.updateState, error: deps.updateError, busy: deps.updateBusy, phase: deps.updatePhase, onToggleAuto: deps.onToggleUpdateAuto, onCheck: deps.onCheckUpdate, onInstall: deps.onInstallUpdate, onForce: deps.onForceUpdate, onRollback: deps.onRollbackUpdate, onWhatsNewRecordSeen: deps.onWhatsNewRecordSeen }); } },
 ];
 function bibSetSectionNodes(deps) {
   return BIB_SET_SECTIONS.map(function (section) {
@@ -3163,6 +3173,53 @@ function bibSetRestartKind(state) {
 //   等于立即安装、设置页还会被弹回顶部（用户原话：「我刚刚的测试发现，点了一下检查更新，
 //   它就直接装好了」）。语义拆开之后，检查是纯读动作，按钮放在哪里都无害，也就不必再按方式隐藏。
 const BIB_SET_UPDATE_MODE_ID = 'bib-set-update-mode';
+// 更新亮点条目标题：中英两语随包，当前语言缺失回退 en → zh（zh-hant 用简体）。
+function whatsNewEntryTitle(entry) {
+  const title = entry && entry.title ? entry.title : {};
+  let language = null;
+  try { language = languageRuntime && languageRuntime.locale(); } catch (err) { language = null; }
+  if (language && title[language]) return title[language];
+  if (language === 'zh-hant' && title.zh) return title.zh;
+  return title.en || title.zh || '';
+}
+function whatsNewEntryRow(entry) {
+  return React.createElement('div', { key: entry.id, className: 'bib-set-wn-entry' },
+    React.createElement('span', null, whatsNewEntryTitle(entry)),
+    React.createElement('span', { className: 'bib-set-wn-meta' }, entry.minVersion + ' · ' + entry.date));
+}
+// 设置页更新记录（方向二底座）：折叠行，黑点=有没看过的新条目，展开看过消失；
+// 页脚链 GitHub 完整日志。记录与信息栏提醒独立，关提醒不消黑点。
+function bibSetWhatsNewRecord(props) {
+  const whatsNew = props.whatsNew;
+  const entries = whatsNew && Array.isArray(whatsNew.recordEntries) ? whatsNew.recordEntries : [];
+  const expandedState = React.useState(false);
+  const expanded = expandedState[0];
+  const setExpanded = expandedState[1];
+  if (entries.length === 0) return null;
+  const unseen = whatsNew.unseenRecord === true && !expanded;
+  return React.createElement('div', { className: 'bib-set-data-row' },
+    React.createElement('div', { className: 'bib-set-data-copy' },
+      React.createElement('button', {
+        type: 'button',
+        className: 'bib-set-data-title',
+        'aria-expanded': expanded ? 'true' : 'false',
+        style: { background: 'none', border: 0, padding: 0, font: 'inherit', color: 'inherit', cursor: 'pointer', textAlign: 'left' },
+        onClick: function () {
+          const next = !expanded;
+          setExpanded(next);
+          if (next && whatsNew.unseenRecord === true && props.onRecordSeen) props.onRecordSeen();
+        },
+      }, t('ui.whatsNewRecord'),
+        unseen ? React.createElement('span', { className: 'bib-set-wn-dot', 'aria-hidden': 'true' }) : null,
+        React.createElement(bibSetChevron, { expanded: expanded })),
+      expanded ? React.createElement('div', null,
+        entries.map(whatsNewEntryRow),
+        React.createElement('p', { className: 'bib-set-data-desc' },
+          React.createElement('a', {
+            href: 'https://github.com/songoao25/dsh-bottom-info-bar/blob/main/CHANGELOG.md',
+            target: '_blank', rel: 'noreferrer',
+          }, t('ui.whatsNewFullLog')))) : null));
+}
 function bibSetVersionSection(props) {
   const state = props.state;
   // 【2026-09-25 血案】宿主进程还没加载到这一版插件代码时（典型场景：包文件已被替换成新版，
@@ -3322,7 +3379,15 @@ function bibSetVersionSection(props) {
           React.createElement('p', { className: 'bib-set-data-desc' }, canRollback ? t('ui.updateFallbackWhy') : t('ui.updateHoldWhy'))),
         React.createElement('div', { className: 'bib-set-data-button-group' },
           canRollback ? bibSetButton({ disabled: busy, onClick: props.onRollback, children: t('ui.updateRollback') }) : null,
-          held ? bibSetButton({ disabled: busy, onClick: props.onForce, children: t('ui.updateAllowHeld', { version: state.holdVersion }) }) : null)) : null));
+          held ? bibSetButton({ disabled: busy, onClick: props.onForce, children: t('ui.updateAllowHeld', { version: state.holdVersion }) }) : null)) : null,
+      // 手动更新：装之前看「更新到 X 会新增」区间亮点，看完再决定；装后提醒照常只弹一次。
+      manual && available && state.whatsNew && Array.isArray(state.whatsNew.pendingEntries) && state.whatsNew.pendingEntries.length > 0
+        ? React.createElement('div', { className: 'bib-set-data-row' },
+          React.createElement('div', { className: 'bib-set-data-copy' },
+            React.createElement('p', { className: 'bib-set-data-title' }, t('ui.whatsNewPending', { version: latest })),
+            state.whatsNew.pendingEntries.map(whatsNewEntryRow))) : null,
+      // 更新记录底座：常驻可查，黑点表示有没看过的新条目。
+      React.createElement(bibSetWhatsNewRecord, { whatsNew: state.whatsNew, onRecordSeen: props.onWhatsNewRecordSeen })));
 }
 
 function bibSetDataCard(props) {
@@ -3864,6 +3929,11 @@ function InfoBarSettingsSection() {
     if (!updateState) return;
     requestInstall(updateState.holdVersion, true);
   }
+  function onWhatsNewRecordSeen() {
+    rpc('markWhatsNewRecordSeen').then(function (res) {
+      if (res && typeof res === 'object') setUpdateState(res);
+    }).catch(function () { /* 黑点下次再消，不打扰 */ });
+  }
   function onRollbackUpdate() {
     // 回滚也是「替换包文件」，但结论行不能借用安装的文案（那会说成「正在更新到 X」）。
     // 它的阶段名独立，结论行沿用回滚前的那句，动作完成后再由重读到的状态改写。
@@ -4339,6 +4409,7 @@ function InfoBarSettingsSection() {
         onInstallUpdate: onInstallUpdate,
         onForceUpdate: onForceUpdate,
         onRollbackUpdate: onRollbackUpdate,
+        onWhatsNewRecordSeen: onWhatsNewRecordSeen,
         languageRuntime: languageRuntime,
         onLanguageError: setOpError,
         feedback: feedback,
@@ -4426,6 +4497,7 @@ function InfoBarSettingsSection() {
       onInstallUpdate: onInstallUpdate,
       onForceUpdate: onForceUpdate,
       onRollbackUpdate: onRollbackUpdate,
+      onWhatsNewRecordSeen: onWhatsNewRecordSeen,
       credentialState: credentialState,
       credentialDrafts: credentialDrafts,
       credentialBusyRef: credentialBusyRef,
@@ -4627,6 +4699,7 @@ module.exports = {
         return languageRuntime.subscribe(function () { setLanguageRevision(function (value) { return value + 1; }); });
       }, []);
       const [updateInfo, setUpdateInfo] = React.useState(null);
+      const [whatsNewHiddenIds, setWhatsNewHiddenIds] = React.useState(null);
       const [now, setNow] = React.useState(Date.now());
       // This state is owned by DSH's per-session model selector, not by the
       // process-wide default for newly-created Agents.
@@ -6036,6 +6109,35 @@ module.exports = {
            onClick: function (event) { event.stopPropagation(); },
            onKeyDown: function (event) { event.stopPropagation(); },
          }, t('ui.updateFailedBadge'))));
+       }
+       // 更新亮点一句话（方向一）：优先级失败 > 重启 > 亮点，永不同时出现（host 已判定，
+       // 这里再守一次，旧 host/半状态也不乱弹）。纯文字与余额同级，× 关闭永不再弹。
+       const whatsNewNotice = !restartVersion && !updateFailed && updateStatus && updateStatus.whatsNew
+         ? updateStatus.whatsNew.notice : null;
+       if (whatsNewNotice && Array.isArray(whatsNewNotice.entries) && whatsNewNotice.entries.length > 0
+         && !(whatsNewHiddenIds && whatsNewNotice.ids.every(function (id) { return whatsNewHiddenIds.includes(id); }))) {
+         const noticeText = whatsNewNotice.entries.length === 1
+           ? whatsNewEntryTitle(whatsNewNotice.entries[0])
+           : t('ui.whatsNewMany', { count: whatsNewNotice.entries.length });
+         const noticeTitle = whatsNewNotice.entries.map(whatsNewEntryTitle).join(' · ');
+         trailingErrorGroups.push(fieldSpan('updateNotice', 'whatsnew', React.createElement('span', {
+           key: 'whatsNewLine',
+           className: 'bi-whats-new',
+           title: noticeTitle,
+           onClick: function (event) { event.stopPropagation(); },
+         },
+           React.createElement('span', { key: 'text', className: 'bi-whats-new-text' }, noticeText),
+           React.createElement('button', {
+             key: 'x',
+             type: 'button',
+             className: 'bi-whats-new-x',
+             'aria-label': t('ui.whatsNewDismiss'),
+             onClick: function (event) {
+               event.stopPropagation();
+               setWhatsNewHiddenIds(whatsNewNotice.ids.slice());
+               rpc('dismissWhatsNew', { ids: whatsNewNotice.ids }).catch(function () { /* 本地已藏，落盘下次判定兜底 */ });
+             },
+           }, '×'))));
        }
 
        // ---- 组装（分隔符收合与「刷新失败」去重见模块级 assembleInfoBarRow） ----

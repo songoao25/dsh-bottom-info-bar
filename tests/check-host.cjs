@@ -48,6 +48,8 @@ const builtins = new Set([
   'fileURLToPath', 'createSelfUpdater', 'classifyRestart', 'compareSemver', 'selfUpdateDelayMs',
   // 启动诊断采样器（src/startup-trace.js 的导入）
   'createStartupTrace',
+  // 更新亮点（src/whats-new.js 的导入）
+  'evaluateWhatsNew', 'pendingWhatsNewEntries', 'dismissWhatsNew', 'markWhatsNewRecordSeen',
   // DSH Go 原生接线（src/native.js 的导入；静态审计跟不进 ESM import，按名单放行）
   'registerNative',
   // 版本身份（src/version.js 的导入：静态审计跟不进 ESM import，按名单放行）

@@ -84,6 +84,7 @@ const cases = [
   ['test-deepseek-account（issue #173：内置账号余额 / 两条轴分离 / 四种降级 / 金额字符串形态）', ['tests/test-deepseek-account.mjs'], join(root), process.execPath],
   ['test-balance-breakdown（余额悬停明细：充值/赠金拆分、赠金为 0 零回归、DSH 文案对齐）', ['tests/test-balance-breakdown.mjs'], join(root), process.execPath],
   ['test-update-check（启动版本检查与红色提醒）', ['tests/test-update-check.cjs'], join(root), process.execPath],
+  ['test-whats-new（更新亮点一句话：全新安装不弹/升级弹一次/关闭不重弹/7天收起/优先级互斥/属性检查）', ['tests/test-whats-new.cjs'], join(root), process.execPath],
   ['test-update-command（点击更新标签复制命令 + 命令随安装形态区分）', ['tests/test-update-command.mjs'], join(root), process.execPath],
   ['test-self-update（自更新引擎：版本比较/完整性校验/原子替换/回滚/开关/审计日志 + host/client 接线）', ['tests/test-self-update.mjs'], join(root), process.execPath],
   ['test-pricing-catalog（远程价目目录体系 + 官方价目校验）', ['tests/test-pricing-catalog.mjs'], join(root), process.execPath],
