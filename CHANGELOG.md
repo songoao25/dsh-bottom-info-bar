@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.43.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.42.0...v1.43.0) (2026-12-24)
+
+
+### Features
+
+* show real account data for providers with a read-only API ([#405](https://github.com/songoao25/dsh-bottom-info-bar/issues/405)) ([f0ec19f](https://github.com/songoao25/dsh-bottom-info-bar/commit/f0ec19f30c342bb1ac751e543ce9d8eb5ec04106))
+
 ## [1.42.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.41.0...v1.42.0) (2026-12-24)
 
 
