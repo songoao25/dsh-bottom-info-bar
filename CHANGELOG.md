@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.41.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.40.0...v1.41.0) (2026-12-24)
+
+
+### Features
+
+* support Mistral Vibe subscription quota windows and follow Kimi weekly-limit removal ([#399](https://github.com/songoao25/dsh-bottom-info-bar/issues/399)) ([60a2491](https://github.com/songoao25/dsh-bottom-info-bar/commit/60a2491816bc1d98eb3f9bba97ed3052e34f8cfc))
+
 ## [1.40.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.39.0...v1.40.0) (2026-12-23)
 
 
