@@ -58,10 +58,12 @@ Pick the best channel in this order, and stop at the first one the provider actu
 3. **Official CLI protocol** (for example exchanging an AccessKey for a short-lived console
    token, then calling the console gateway read-only API). User needs an extra permission;
    document it explicitly.
-4. **Console session cookies** — do not ship this. It needs a pasted browser session, expires
-   quickly, and turns a read-only display into a credential-retention problem. A provider
-   without channels 1–3 stays in the explicit "no account data" column of
-`docs/PROVIDER-COMPATIBILITY.md`.
+4. **Local app login or a long-lived pasted session** — ship this only when the reading stays
+   valid across refreshes. Prefer a local login the official app renews, or a long-lived token
+   that can mint a short-lived JWT. A session that expires in a few minutes is not enough.
+   Store the value in DSH credentials, never in logs, docs, or screenshots. On expiry, keep the
+   previous snapshot and ask the user to sign in again. A provider with no stable read path
+   stays in the explicit "no account data" column of `docs/PROVIDER-COMPATIBILITY.md`.
 
 Rules that are not negotiable:
 

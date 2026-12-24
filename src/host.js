@@ -13,6 +13,21 @@ import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
 
 // v1.9.0 PR2：字段注册表/预设色名单一来源（ESM 直接 import，构建时把 constants.js 一并复制进 lib/）
 import { CREDENTIAL_CATALOG, FIELD_REGISTRY, PRESET_COLOR_NAMES, PROVIDER_IDENTITY, DISPLAY_CURRENCIES } from './constants.js'
+import {
+  cookieHeader, cursorSessionCookie, groqOrganizationId, parseAgyUsage, parseAugmentCredits, parseCursorUsageSummary,
+  parseJetbrainsQuotaXml, parseLongcatSummary, parseLovableCredits, parsePerplexityCredits, parseScnetPlans, parseSiliconflowWallet,
+  parseTraeEntitlement, parseTraeIdeUsage, parseTypesafeBilling, parseWindsurfPlan, parseWindsurfSession, parseWorkbuddySummary, parseZedCredentials,
+  parseZedUser, readAgyUsageJson, readAugmentSession, readCodebuddyLogin, readCursorAccessToken, readJetbrainsQuota,
+  readTraeCliToken, readWindsurfCachedPlan, readWorkbuddyLogin, sumGroqMonthCost, lovableWorkspaceId,
+  parseQianfanPlan, parseSensenovaPools, parseGeminiQuota, geminiProjectId, readGeminiOauthCreds,
+  parseRightcodeSummary, parseAicodemirrorWallet, readGeminiOauthClient,
+  parseComateBalance, parseSiliconflowConsoleBalance, parseVolcengineBalance,
+  parseMuseCliUsage, parseMuseKeyUsage, readMuseUsageJson, readMuseAccessToken, parseReplitUsage,
+  parseHuaweiCloudBalance, parseUcloudBalance, parseAi302UserBalance, parseAi302Refresh,
+  parseStreamlakeWallet, cookieValue, parseYoudaoRemaining, parseCtyunPlanUsage, parseAntLingBalance,
+  parseCerebrasFlight, parseCerebrasPersonalOrg, cerebrasLoginRequired, parseCerebrasCustomerId,
+  parseCerebrasCreditBalance, cerebrasActionId, parseAzureOpenAiSpend,
+} from './session-accounts.js'
 // 版本身份与语义化比较的唯一来源（包名/registry 地址/包版本/semver 比较，见 src/version.js）
 import { PACKAGE_DIR, PACKAGE_FILE, UPDATE_REGISTRY_URL, compareSemver, packageVersion } from './version.js'
 // 自更新引擎（宿主没有「更新」动作，插件自己更新自己；见 docs/DECISIONS-AUTO-UPDATE.md）
@@ -714,6 +729,69 @@ function volcengineSignedRequest(accessKey, secretKey, action, now) {
         + ', SignedHeaders=' + VOLCENGINE_SIGNED_HEADERS + ', Signature=' + signature,
     },
   }
+}
+
+// 费用中心 QueryBalanceAcct：官方签名示例是 GET、host billing.volcengineapi.com、
+// Region cn-beijing、Service billing、SignedHeaders host;x-date。
+function volcengineBillingSignedRequest(accessKey, secretKey, now) {
+  const pad = function (n) { return String(n).padStart(2, '0') }
+  const xDate = now.getUTCFullYear() + pad(now.getUTCMonth() + 1) + pad(now.getUTCDate())
+    + 'T' + pad(now.getUTCHours()) + pad(now.getUTCMinutes()) + pad(now.getUTCSeconds()) + 'Z'
+  const shortDate = xDate.slice(0, 8)
+  const host = 'billing.volcengineapi.com'
+  const query = 'Action=QueryBalanceAcct&Version=2022-01-01'
+  const bodyHash = volcengineSha256Hex('')
+  const canonicalHeaders = 'host:' + host + '\n' + 'x-date:' + xDate + '\n'
+  const signedHeaders = 'host;x-date'
+  const canonicalRequest = ['GET', '/', query, canonicalHeaders, signedHeaders, bodyHash].join('\n')
+  const credentialScope = shortDate + '/cn-beijing/billing/request'
+  const stringToSign = ['HMAC-SHA256', xDate, credentialScope, volcengineSha256Hex(canonicalRequest)].join('\n')
+  const kSigning = volcengineHmac(
+    volcengineHmac(volcengineHmac(volcengineHmac(secretKey, shortDate), 'cn-beijing'), 'billing'),
+    'request')
+  const signature = createHmac('sha256', kSigning).update(stringToSign).digest('hex')
+  return {
+    url: 'https://' + host + '/?' + query,
+    headers: {
+      'X-Date': xDate,
+      Authorization: 'HMAC-SHA256 Credential=' + accessKey + '/' + credentialScope
+        + ', SignedHeaders=' + signedHeaders + ', Signature=' + signature,
+    },
+  }
+}
+
+// 华为云 BSS：SDK-HMAC-SHA256。规范 URI 必须以 / 结尾，实际请求路径可以不带末尾斜杠。
+function huaweiCloudSignedRequest(accessKey, secretKey, now) {
+  const pad = function (n) { return String(n).padStart(2, '0') }
+  const xDate = now.getUTCFullYear() + pad(now.getUTCMonth() + 1) + pad(now.getUTCDate())
+    + 'T' + pad(now.getUTCHours()) + pad(now.getUTCMinutes()) + pad(now.getUTCSeconds()) + 'Z'
+  const host = 'bss.myhuaweicloud.com'
+  const path = '/v2/accounts/customer-accounts/balances'
+  const bodyHash = createHash('sha256').update('').digest('hex')
+  const canonicalHeaders = 'host:' + host + '\n' + 'x-sdk-date:' + xDate + '\n'
+  const signedHeaders = 'host;x-sdk-date'
+  const canonicalRequest = ['GET', path + '/', '', canonicalHeaders, signedHeaders, bodyHash].join('\n')
+  const stringToSign = ['SDK-HMAC-SHA256', xDate, createHash('sha256').update(canonicalRequest).digest('hex')].join('\n')
+  const signature = createHmac('sha256', secretKey).update(stringToSign).digest('hex')
+  return {
+    url: 'https://' + host + path,
+    headers: {
+      Host: host,
+      'X-Sdk-Date': xDate,
+      Authorization: 'SDK-HMAC-SHA256 Access=' + accessKey + ', SignedHeaders=' + signedHeaders + ', Signature=' + signature,
+    },
+  }
+}
+
+// UCloud 签名：参数名升序后拼接 key+value，末尾接 PrivateKey，再 SHA1。
+function ucloudSignedBalanceUrl(publicKey, privateKey) {
+  const params = { Action: 'GetBalance', PublicKey: publicKey }
+  const names = Object.keys(params).sort()
+  let raw = ''
+  for (const name of names) raw += name + params[name]
+  const signature = createHash('sha1').update(raw + privateKey).digest('hex')
+  return 'https://api.ucloud.cn/?Action=GetBalance&PublicKey=' + encodeURIComponent(publicKey)
+    + '&Signature=' + encodeURIComponent(signature)
 }
 
 // 提取 OpenAPI 业务错误信封；无错误 → null。
@@ -2379,6 +2457,8 @@ function normalizeAccountStatus(kind, raw, fallbackCurrency) {
     if (freeRemaining != null) base.freeRemaining = freeRemaining
     if (resetsAt != null) base.resetsAt = resetsAt
     if (raw && typeof raw.note === 'string' && raw.note.length > 0) base.note = raw.note
+    // xAI 预付余额（可为负，负数表示欠费）：只透传有限数，客户端在悬停里显示
+    if (raw && typeof raw.prepaidBalance === 'number' && Number.isFinite(raw.prepaidBalance)) base.prepaidBalance = raw.prepaidBalance
     return base
   }
   return null
@@ -2449,6 +2529,16 @@ const CREDENTIAL_CONFIG_REFS = CREDENTIAL_CATALOG.reduce(function (refs, entry) 
   return refs
 }, [])
 const CREDENTIAL_VALUE_MAX_LEN = 512
+const CREDENTIAL_SESSION_MAX_LEN = 8192
+function credentialRefIsSession(ref) {
+  for (let i = 0; i < CREDENTIAL_CATALOG.length; i++) {
+    const list = CREDENTIAL_CATALOG[i] && Array.isArray(CREDENTIAL_CATALOG[i].credentials) ? CREDENTIAL_CATALOG[i].credentials : []
+    for (let j = 0; j < list.length; j++) {
+      if (list[j] && list[j].ref === ref && list[j].session === true) return true
+    }
+  }
+  return false
+}
 // DSH 里 Kimi Code 订阅登录态存在该凭据记录（scope='llm-pi-ai'，id='kimi-coding'；pi-ai 的 grant 形态）
 const KIMI_CODING_RECORD_KEY = 'llm-pi-ai/kimi-coding'
 
@@ -3714,7 +3804,321 @@ export default {
         balanceAPI: 'https://api.xiaomimimo.com/v1/platform/balance',
         parseBalance: parseXiaomiPaygBalance,
       },
+      // 2026-12-24：以下四家都有官方文档的只读余额接口，推理 Key 本身即可读。
+      // 自定义 provider 的凭据名由用户在 DSH 里自定，所以除了常见名，还按 provider id 读宿主凭据记录。
+      ppio: {
+        id: 'ppio', displayName: 'PPIO', credential: 'PPIO_API_KEY',
+        platformBalance: function () { return fetchPpioBalance(); },
+      },
+      venice: {
+        id: 'venice', displayName: 'Venice', credential: 'VENICE_API_KEY',
+        platformBalance: function () { return fetchVeniceBalance(); },
+      },
+      cubence: {
+        id: 'cubence', displayName: 'Cubence', credential: 'CUBENCE_API_KEY',
+        platformBalance: function () { return fetchCubenceBalance(); },
+      },
+      radius: {
+        id: 'radius', displayName: 'Radius', credential: 'RADIUS_API_KEY',
+        platformBalance: function () { return fetchRadiusBalance(); },
+      },
+      yescode: {
+        id: 'yescode', displayName: 'YesCode', credential: 'YESCODE_API_KEY',
+        platformBalance: function () { return fetchYesCodeBalance(); },
+      },
+      kilo: {
+        id: 'kilo', displayName: 'Kilo Code', credential: 'KILO_API_KEY',
+        platformBalance: function () { return fetchKiloBalance(); },
+      },
+      modelscope: {
+        id: 'modelscope', displayName: 'ModelScope', credential: 'MODELSCOPE_API_KEY',
+        platformBalance: function () { return fetchModelScopeBalance(); },
+      },
+      amp: {
+        id: 'amp', displayName: 'Amp', credential: 'AMP_API_KEY',
+        platformBalance: function () { return fetchAmpBalance(); },
+      },
+      xfyun: {
+        id: 'xfyun', displayName: 'iFLYTEK Astron', credential: 'XFYUN_CLI_TOKEN',
+        platformBalance: function () { return fetchXfyunBalance(); },
+      },
+      'siliconflow-cn': {
+        id: 'siliconflow-cn', displayName: 'SiliconFlow', credential: 'SILICONFLOW_CN_SESSION_COOKIE', currency: 'CNY',
+        platformBalance: function () { return fetchSiliconflowCnBalance(); },
+      },
+      typesafe: {
+        id: 'typesafe', displayName: 'TypeSafe', credential: 'TYPESAFE_SESSION_COOKIE', currency: 'USD',
+        platformBalance: function () { return fetchTypesafeBalance(); },
+      },
+      lovable: {
+        id: 'lovable', displayName: 'Lovable', credential: 'LOVABLE_API_KEY',
+        platformBalance: function () { return fetchLovableBalance(); },
+      },
+      rightcode: {
+        id: 'rightcode', displayName: 'RightCode', credential: 'RIGHTCODE_API_KEY', currency: 'USD',
+        platformBalance: function () { return fetchRightcodeBalance(); },
+      },
+      aicodemirror: {
+        id: 'aicodemirror', displayName: 'AICodeMirror', credential: 'AICODEMIRROR_SESSION_COOKIE', currency: 'CNY',
+        platformBalance: function () { return fetchAicodemirrorBalance(); },
+      },
+      siliconflow: {
+        id: 'siliconflow', displayName: 'SiliconFlow', credential: 'SILICONFLOW_SESSION_COOKIE', currency: 'USD',
+        platformBalance: function () { return fetchSiliconflowBalance(); },
+      },
+      doubao: {
+        id: 'doubao', displayName: 'Doubao', credential: 'DOUBAO_ACCESS_KEY', currency: 'CNY',
+        platformBalance: function () { return fetchDoubaoBalance(); },
+      },
+      'huaweicloud-maas': {
+        id: 'huaweicloud-maas', displayName: 'Huawei Cloud MaaS', credential: 'HUAWEICLOUD_ACCESS_KEY', currency: 'CNY',
+        platformBalance: function () { return fetchHuaweiCloudBalance(); },
+      },
+      ucloud: {
+        id: 'ucloud', displayName: 'UCloud', credential: 'UCLOUD_PUBLIC_KEY', currency: 'CNY',
+        platformBalance: function () { return fetchUcloudBalance(); },
+      },
+      '302ai': {
+        id: '302ai', displayName: '302.AI', credential: 'AI302_REFRESH_TOKEN', currency: 'USD',
+        platformBalance: function () { return fetchAi302Balance(); },
+      },
+      streamlake: {
+        id: 'streamlake', displayName: 'StreamLake', credential: 'STREAMLAKE_SESSION_COOKIE', currency: 'USD',
+        platformBalance: function () { return fetchStreamlakeBalance(); },
+      },
+      'youdao-zhiyun': {
+        id: 'youdao-zhiyun', displayName: 'Youdao Zhiyun', credential: 'YOUDAO_SESSION_COOKIE', currency: 'CNY',
+        platformBalance: function () { return fetchYoudaoBalance(); },
+      },
+      'ant-ling': {
+        id: 'ant-ling', displayName: 'Ant Ling', credential: 'ANTLING_SESSION_COOKIE', currency: 'CNY',
+        platformBalance: function () { return fetchAntLingBalance(); },
+      },
+      cerebras: {
+        id: 'cerebras', displayName: 'Cerebras', credential: 'CEREBRAS_SESSION_COOKIE', currency: 'USD',
+        platformBalance: function () { return fetchCerebrasBalance(); },
+      },
     };
+
+    // 自定义 provider 的 Key：先试常见凭据名（DSH 凭据存储与同名环境变量），再读宿主为该 provider 存的
+    // 凭据记录 llm-pi-ai/<providerId>（api-key 记录的 key 字段）。只读，不写。
+    async function resolveProviderApiKey(providerId, names) {
+      const named = await resolveProviderKey(names);
+      if (named) return named;
+      try {
+        if (typeof ctx.credentials.readRecord !== 'function') return null;
+        const record = await ctx.credentials.readRecord('llm-pi-ai/' + providerId);
+        if (!record || typeof record !== 'object') return null;
+        if (record.kind === 'api-key' && typeof record.key === 'string' && record.key.length > 0) return record.key;
+        return null;
+      } catch (err) { return null; }
+    }
+    function balanceNoKey(credential) {
+      return { error: { kind: 'no-key', code: 'balance.not-configured', params: { credential: credential }, message: t('error.balance.not-configured', { credential: credential }) } };
+    }
+    function balanceHttpError(status) {
+      return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: status }), params: { status: status } } };
+    }
+    function balanceParseError() {
+      return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+    }
+    // 有符号金额（余额可能为负，如 Cubence 欠费、Radius available 可为负）；非有限数返回 null
+    function parseSignedAmount(value) {
+      if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+      if (typeof value !== 'string' || !/^-?\d+(\.\d+)?$/.test(value.trim())) return null;
+      const n = Number(value);
+      return Number.isFinite(n) ? n : null;
+    }
+    function round2(n) { return Math.round(n * 100) / 100; }
+    async function getJsonWithKey(url, key, extraHeaders) {
+      const res = await fetch(url, {
+        headers: Object.assign({ Authorization: 'Bearer ' + key, Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' }, extraHeaders || {}),
+        signal: timeoutSignal(HTTP_TIMEOUT_MS),
+      });
+      if (!res.ok) return balanceHttpError(res.status);
+      return { body: await res.json() };
+    }
+    // PPIO：官方 GET /openapi/v1/billing/balance/detail，availableBalance 单位 1/10000 元
+    async function fetchPpioBalance() {
+      const key = await resolveProviderApiKey('ppio', ['PPIO_API_KEY']);
+      if (!key) return balanceNoKey('PPIO_API_KEY');
+      try {
+        const r = await getJsonWithKey('https://api.ppio.com/openapi/v1/billing/balance/detail', key);
+        if (r.error) return r;
+        const raw = parseSignedAmount(r.body && r.body.availableBalance);
+        if (raw == null) return balanceParseError();
+        return { data: { currency: 'CNY', total: Math.round(raw / 100) / 100 } };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    // Venice：官方 GET /api/v1/api_keys/rate_limits，任何 Key 都能读自己的余额；显示 USD，DIEM 与赠送额度放悬停
+    async function fetchVeniceBalance() {
+      const key = await resolveProviderApiKey('venice', ['VENICE_API_KEY']);
+      if (!key) return balanceNoKey('VENICE_API_KEY');
+      try {
+        const r = await getJsonWithKey('https://api.venice.ai/api/v1/api_keys/rate_limits', key);
+        if (r.error) return r;
+        const bal = r.body && r.body.data && r.body.data.balances;
+        const usd = parseSignedAmount(bal && bal.USD);
+        if (usd == null) return balanceParseError();
+        const diem = parseSignedAmount(bal.DIEM);
+        const bundled = parseSignedAmount(bal.BUNDLED_CREDITS);
+        return { data: { currency: 'USD', total: round2(usd), diem: diem, bundledCredits: bundled } };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    // Cubence：官方文档「Query balance and quota through the API」，normal_balance.amount_dollar 为美元账户余额
+    async function fetchCubenceBalance() {
+      const key = await resolveProviderApiKey('cubence', ['CUBENCE_API_KEY']);
+      if (!key) return balanceNoKey('CUBENCE_API_KEY');
+      try {
+        const r = await getJsonWithKey('https://cubence.ai/api/v1/user/subscription-info', key);
+        if (r.error) return r;
+        const usd = parseSignedAmount(r.body && r.body.normal_balance && r.body.normal_balance.amount_dollar);
+        if (usd == null) return balanceParseError();
+        return { data: { currency: 'USD', total: round2(usd) } };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    // Radius：官方 OpenAPI，Key 绑定一个组织；先列组织取 selected 的 id，再读 balance.available（美元）
+    async function fetchRadiusBalance() {
+      const key = await resolveProviderApiKey('radius', ['RADIUS_API_KEY']);
+      if (!key) return balanceNoKey('RADIUS_API_KEY');
+      try {
+        const orgs = await getJsonWithKey('https://radius.pi.dev/v1/organizations', key);
+        if (orgs.error) return orgs;
+        const list = orgs.body && Array.isArray(orgs.body.organizations) ? orgs.body.organizations : null;
+        if (!list) return balanceParseError();
+        const org = list.filter(function (o) { return o && o.selected === true && typeof o.id === 'string'; })[0]
+          || (list.length === 1 && list[0] && typeof list[0].id === 'string' ? list[0] : null);
+        if (!org) return balanceParseError();
+        const r = await getJsonWithKey('https://radius.pi.dev/v1/organizations/' + encodeURIComponent(org.id) + '/billing/balance', key);
+        if (r.error) return r;
+        const avail = r.body && r.body.currency === 'USD' && r.body.balance ? parseSignedAmount(r.body.balance.available) : null;
+        if (avail == null) return balanceParseError();
+        return { data: { currency: 'USD', total: round2(avail) } };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    // YesCode：官方安装脚本用同一把推理 Key 读余额。组织 Key 先走 /team/stats/spending 的 daily_remaining，
+    // 其余 Key 走 /user/balance 的 balance。脚本按美元打印这两个数。
+    async function fetchYesCodeBalance() {
+      const key = await resolveProviderApiKey('yescode', ['YESCODE_API_KEY']);
+      if (!key) return balanceNoKey('YESCODE_API_KEY');
+      try {
+        const team = await fetch('https://co.yes.vg/api/v1/team/stats/spending', {
+          headers: { 'X-API-Key': key, Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (team.ok) {
+          const body = await team.json();
+          const daily = parseSignedAmount(body && body.daily_remaining);
+          if (daily == null) return balanceParseError();
+          return { data: { currency: 'USD', total: round2(daily) } };
+        }
+        if (team.status !== 401 && team.status !== 403) return balanceHttpError(team.status);
+        const res = await fetch('https://co.yes.vg/api/v1/user/balance', {
+          headers: { 'X-API-Key': key, Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (!res.ok) return balanceHttpError(res.status);
+        const body = await res.json();
+        const bal = parseSignedAmount(body && body.balance);
+        if (bal == null) return balanceParseError();
+        return { data: { currency: 'USD', total: round2(bal) } };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    // Kilo：官方客户端 GET /api/profile/balance，界面按美元显示。有选中组织时带组织头，读团队余额。
+    async function fetchKiloBalance() {
+      const key = await resolveProviderApiKey('kilo', ['KILO_API_KEY', 'KILOCODE_API_KEY']);
+      if (!key) return balanceNoKey('KILO_API_KEY');
+      try {
+        let org = null;
+        const profile = await getJsonWithKey('https://api.kilo.ai/api/profile', key);
+        if (profile.error && profile.error.kind === 'http' && profile.error.params && (profile.error.params.status === 401 || profile.error.params.status === 403)) return profile;
+        if (!profile.error && profile.body) {
+          const orgs = Array.isArray(profile.body.organizations) ? profile.body.organizations : [];
+          const selected = profile.body.selectedOrganizationId;
+          if (typeof selected === 'string' && orgs.some(function (o) { return o && o.id === selected; })) org = selected;
+          else if (profile.body.hasPersonalAccount === false && orgs[0] && typeof orgs[0].id === 'string') org = orgs[0].id;
+        }
+        const extra = org ? { 'x-kilocode-organizationid': org } : null;
+        const r = await getJsonWithKey('https://api.kilo.ai/api/profile/balance', key, extra);
+        if (r.error) return r;
+        const bal = parseSignedAmount(r.body && r.body.balance);
+        if (bal == null) return balanceParseError();
+        return { data: { currency: 'USD', total: round2(bal) } };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    // ModelScope：官方 OpenAPI GET /openapi/v1/magicubes/balance，available_balance 单位是魔粒，不是人民币。
+    async function fetchModelScopeBalance() {
+      const key = await resolveProviderApiKey('modelscope', ['MODELSCOPE_API_KEY', 'MODELSCOPE_SDK_TOKEN']);
+      if (!key) return balanceNoKey('MODELSCOPE_API_KEY');
+      try {
+        const r = await getJsonWithKey('https://modelscope.cn/openapi/v1/magicubes/balance', key);
+        if (r.error) return r;
+        if (!r.body || r.body.success !== true) return balanceParseError();
+        const avail = parseSignedAmount(r.body.data && r.body.data.available_balance);
+        if (avail == null) return balanceParseError();
+        return { data: { total: avail, unit: '魔粒' } };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    // Amp：官方 CLI 的 amp usage 调 POST https://ampcode.com/api/internal，method userDisplayBalanceInfo。
+    // 返回的是一段展示文本，不是结构化余额。只认带美元金额的行；只有百分比、没有金额时不编数字。
+    function parseAmpDisplayText(text) {
+      if (typeof text !== 'string' || text.length === 0) return null;
+      const credits = text.match(/Individual credits:\s*\$([0-9]+(?:\.[0-9]+)?)\s*remaining/i);
+      if (credits) {
+        const total = parseSignedAmount(credits[1]);
+        if (total != null) return { currency: 'USD', total: round2(total) };
+      }
+      const workspace = text.match(/Workspace [^:\n]{1,80}:\s*\$([0-9]+(?:\.[0-9]+)?)\s*remaining/i);
+      if (workspace) {
+        const total = parseSignedAmount(workspace[1]);
+        if (total != null) return { currency: 'USD', total: round2(total) };
+      }
+      const free = text.match(/Amp Free:\s*\$([0-9]+(?:\.[0-9]+)?)\s*\/\s*\$[0-9]+(?:\.[0-9]+)?\s*remaining/i);
+      if (free) {
+        const total = parseSignedAmount(free[1]);
+        if (total != null) return { currency: 'USD', total: round2(total) };
+      }
+      return null;
+    }
+    async function fetchAmpBalance() {
+      const key = await resolveProviderApiKey('amp', ['AMP_API_KEY']);
+      if (!key) return balanceNoKey('AMP_API_KEY');
+      try {
+        const res = await fetch('https://ampcode.com/api/internal', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + key, Accept: 'application/json', 'Content-Type': 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          body: JSON.stringify({ method: 'userDisplayBalanceInfo', params: {} }),
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (!res.ok) return balanceHttpError(res.status);
+        const body = await res.json();
+        const text = body && typeof body.displayText === 'string' ? body.displayText
+          : (body && body.result && typeof body.result.displayText === 'string' ? body.result.displayText : null);
+        const parsed = parseAmpDisplayText(text);
+        if (!parsed) return balanceParseError();
+        return { data: parsed };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    // 讯飞星辰：官方 CLI `xfyun maas account balance` 用 CLI 令牌 GET
+    // https://maas.xfyun.cn/api/v1/gpt-finetune/cli/v1/maas/balance。
+    // 上游金额单位是分，CLI 除以 100 得到元。推理 Key 读不了这个接口。
+    async function fetchXfyunBalance() {
+      const key = await resolveProviderKey(['XFYUN_CLI_TOKEN']);
+      if (!key) return balanceNoKey('XFYUN_CLI_TOKEN');
+      try {
+        const res = await fetch('https://maas.xfyun.cn/api/v1/gpt-finetune/cli/v1/maas/balance', {
+          headers: { Authorization: 'Bearer ' + key, Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        if (!res.ok) return balanceHttpError(res.status);
+        const body = await res.json();
+        if (!body || body.code !== 0 || body.failed !== false || body.succeed !== true || !body.data) return balanceParseError();
+        const fen = parseSignedAmount(body.data.balance);
+        if (fen == null) return balanceParseError();
+        return { data: { currency: 'CNY', total: round2(fen / 100) } };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
 
     // ---------- 配置（内存态） ----------
     // v1.9.0 PR2：settings.json 启动加载进内存缓存；infoDensity 改为落盘持久（修复重启即丢）
@@ -3816,7 +4220,8 @@ export default {
           }
           if (balanceSeq[pid] !== seq) return
           if (result && result.error) {
-            balances[pid] = { data: balances[pid] && balances[pid].data, fetchedAt: balances[pid] && balances[pid].fetchedAt, error: result.error };
+            const annotated = annotateSubscriptionNoKey(pid, result);
+            balances[pid] = { data: balances[pid] && balances[pid].data, fetchedAt: balances[pid] && balances[pid].fetchedAt, error: annotated.error };
             return;
           }
           balances[pid] = { data: (result && result.data) || null, fetchedAt: Date.now(), error: null };
@@ -4270,8 +4675,8 @@ export default {
     // 火山方舟凭据：插件设置页「额度凭据」/ DSH 凭据 VOLC_ACCESS_KEY + VOLC_SECRET_KEY，
     // 环境变量同名及社区常用别名兜底。只发往火山官方 OpenAPI，不存储、不进错误信息。
     async function resolveVolcengineKeys() {
-      const akNames = ['VOLC_ACCESS_KEY', 'VOLC_ACCESS_KEY_ID', 'VOLC_ARK_ACCESS_KEY_ID']
-      const skNames = ['VOLC_SECRET_KEY', 'VOLC_ACCESS_KEY_SECRET', 'VOLC_ARK_ACCESS_KEY_SECRET']
+      const akNames = ['VOLC_ACCESS_KEY', 'VOLC_ACCESS_KEY_ID', 'VOLC_ARK_ACCESS_KEY_ID', 'DOUBAO_ACCESS_KEY']
+      const skNames = ['VOLC_SECRET_KEY', 'VOLC_ACCESS_KEY_SECRET', 'VOLC_ARK_ACCESS_KEY_SECRET', 'DOUBAO_SECRET_KEY']
       let ak = await resolveWithFallback(akNames)
       let sk = await resolveWithFallback(skNames)
       if (!ak) { for (const n of akNames) { ak = processEnvValue(n); if (ak) break } }
@@ -5195,9 +5600,19 @@ export default {
     }
     function credentialConfigValue(args) {
       const raw = args && typeof args === 'object' && typeof args.value === 'string' ? args.value.trim() : '';
-      if (raw.length === 0 || raw.length > CREDENTIAL_VALUE_MAX_LEN) return null;
-      // 凭据是单行 token：拒绝空白与控制字符，避免把换行/引号写坏 YAML 值
-      if (!/^[\x21-\x7E]+$/.test(raw)) return null;
+      let session = false;
+      if (args && typeof args === 'object' && typeof args.ref === 'string') {
+        for (let i = 0; i < CREDENTIAL_CATALOG.length; i++) {
+          const list = CREDENTIAL_CATALOG[i] && Array.isArray(CREDENTIAL_CATALOG[i].credentials) ? CREDENTIAL_CATALOG[i].credentials : [];
+          for (let j = 0; j < list.length; j++) {
+            if (list[j] && list[j].ref === args.ref && list[j].session === true) session = true;
+          }
+        }
+      }
+      const maxLen = session ? CREDENTIAL_SESSION_MAX_LEN : CREDENTIAL_VALUE_MAX_LEN;
+      if (raw.length === 0 || raw.length > maxLen) return null;
+      // 普通凭据是单行 token，拒绝空白。会话值可以是 Cookie 头，允许空格，仍拒绝换行和控制字符。
+      if (session ? !/^[\x20-\x7E]+$/.test(raw) : !/^[\x21-\x7E]+$/.test(raw)) return null;
       return raw;
     }
     // 单个 ref 的状态：能用 describe 就用（宿主能给出来源与可写性），否则回退 resolve。
@@ -5575,6 +5990,1307 @@ export default {
       }
     }
 
+    // Anthropic 本月花费：官方 Cost Report（legacy，Claude Console 组织可用），只接受 Admin Key。
+    // 金额是「美分」的十进制字符串，按 UTC 日分桶，当天的桶要等当天结束才出现；分页 has_more/next_page。
+    const ANTHROPIC_COST_MAX_PAGES = 3;
+    function parseAnthropicCostPage(body) {
+      if (!body || typeof body !== 'object' || !Array.isArray(body.data)) return null;
+      let cents = 0;
+      for (const bucket of body.data) {
+        if (!bucket || !Array.isArray(bucket.results)) return null;
+        for (const item of bucket.results) {
+          if (!item || item.currency !== 'USD') return null;
+          const v = parseSignedAmount(item.amount);
+          if (v == null) return null;
+          cents += v;
+        }
+      }
+      const nextPage = body.has_more === true && typeof body.next_page === 'string' && body.next_page.length > 0 ? body.next_page : null;
+      return { cents: cents, nextPage: nextPage };
+    }
+    async function fetchAnthropicBilling() {
+      const key = await resolveCredentialValue('ANTHROPIC_ADMIN_KEY');
+      if (!key) return { error: { kind: 'no-key', code: 'billing.anthropic-not-configured', message: t('error.billing.anthropic-not-configured') } };
+      try {
+        const start = new Date(utcMonthStartSeconds() * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+        const base = 'https://api.anthropic.com/v1/organizations/cost_report?starting_at=' + encodeURIComponent(start) + '&bucket_width=1d&limit=31';
+        let cents = 0;
+        let page = null;
+        for (let i = 0; i < ANTHROPIC_COST_MAX_PAGES; i++) {
+          const res = await fetch(page ? base + '&page=' + encodeURIComponent(page) : base, {
+            headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21', Accept: 'application/json' },
+            signal: timeoutSignal(HTTP_TIMEOUT_MS),
+          });
+          if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+          const parsed = parseAnthropicCostPage(await res.json());
+          if (!parsed) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+          cents += parsed.cents;
+          page = parsed.nextPage;
+          if (!page) break;
+        }
+        if (page) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+        return { data: { kind: 'billing', spend: round2(Math.max(0, cents / 100)), currency: 'USD', note: t('host.actualMonthlyBillFromAnthropic') } };
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+
+    // xAI：Management API。先用 Key 校验接口拿团队 id（SCOPE_TEAM 的 scopeId，回退已弃用的 teamId），
+    // 再读预付余额 total.val（美分，购买记为负数，所以取相反数）与本计费周期后付费账单预览 amountAfterVat（美分）。
+    function parseXaiPrepaidBalance(body) {
+      const v = body && body.total ? parseSignedAmount(body.total.val) : null;
+      return v == null ? null : round2(-v / 100);
+    }
+    function parseXaiInvoicePreview(body) {
+      const inv = body && body.coreInvoice;
+      const v = inv ? parseSignedAmount(inv.amountAfterVat) : null;
+      return v == null ? null : round2(v / 100);
+    }
+    async function fetchXaiBilling() {
+      const key = await resolveCredentialValue('XAI_MANAGEMENT_KEY');
+      if (!key) return { error: { kind: 'no-key', code: 'billing.xai-not-configured', message: t('error.billing.xai-not-configured') } };
+      try {
+        const who = await getJsonWithKey('https://management-api.x.ai/auth/management-keys/validation', key);
+        if (who.error) return who;
+        const info = who.body || {};
+        const team = info.scope === 'SCOPE_TEAM' && typeof info.scopeId === 'string' && info.scopeId ? info.scopeId
+          : (typeof info.teamId === 'string' && info.teamId ? info.teamId : null);
+        if (!team) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+        const base = 'https://management-api.x.ai/v1/billing/teams/' + encodeURIComponent(team);
+        const bal = await getJsonWithKey(base + '/prepaid/balance', key);
+        if (bal.error) return bal;
+        const prepaid = parseXaiPrepaidBalance(bal.body);
+        if (prepaid == null) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+        const inv = await getJsonWithKey(base + '/postpaid/invoice/preview', key);
+        if (inv.error) return inv;
+        const spend = parseXaiInvoicePreview(inv.body);
+        if (spend == null) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+        return { data: { kind: 'billing', spend: Math.max(0, spend), currency: 'USD', note: t('host.xaiInvoiceAndPrepaid'), prepaidBalance: prepaid } };
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+
+    // Baseten：官方 GET /v1/billing/usage_summary，[start, end) 按 UTC 零点；取 Model APIs 的 total（美元，已扣 credits）
+    async function fetchBasetenBilling() {
+      const key = await resolveProviderApiKey('baseten', ['BASETEN_API_KEY']);
+      if (!key) return { error: { kind: 'no-key', code: 'billing.baseten-not-configured', message: t('error.billing.baseten-not-configured') } };
+      try {
+        const now = new Date();
+        const start = new Date(utcMonthStartSeconds() * 1000).toISOString().slice(0, 10);
+        const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toISOString().slice(0, 10);
+        const r = await getJsonWithKey('https://api.baseten.co/v1/billing/usage_summary?start_date=' + start + '&end_date=' + end, key);
+        if (r.error) return r;
+        const total = r.body && r.body.model_apis_usage ? parseSignedAmount(r.body.model_apis_usage.total) : null;
+        if (total == null) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+        return { data: { kind: 'billing', spend: round2(Math.max(0, total)), currency: 'USD', note: t('host.actualMonthlyBillFromBaseten') } };
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+
+    // 七牛云 AI：官方 GET /v4/stat/usage/apikey/cost?type=month，正式 sk- Key 只返回该 Key 的本月花费（人民币，标准价）
+    async function fetchQiniuBilling() {
+      const key = await resolveProviderApiKey('qiniu', ['QINIU_API_KEY']);
+      if (!key) return { error: { kind: 'no-key', code: 'billing.qiniu-not-configured', message: t('error.billing.qiniu-not-configured') } };
+      try {
+        const r = await getJsonWithKey('https://api.qnaigc.com/v4/stat/usage/apikey/cost?type=month', key);
+        if (r.error) return r;
+        const keys = r.body && r.body.status !== false && r.body.data && Array.isArray(r.body.data.api_keys) ? r.body.data.api_keys : null;
+        if (!keys) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+        let fee = 0;
+        for (const k of keys) {
+          const v = k ? parseSignedAmount(k.total_fee) : null;
+          if (v == null) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+          fee += v;
+        }
+        return { data: { kind: 'billing', spend: round2(Math.max(0, fee)), currency: 'CNY', note: t('host.actualMonthlyBillFromQiniu') } };
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+
+    // GitHub Copilot：剩余高级请求额度来自 VS Code Copilot 客户端使用的接口
+    // GET https://api.github.com/copilot_internal/user。该接口没有公开文档，GitHub 可能改或关。
+    // 凭据是 DSH 已保存的 COPILOT_GITHUB_TOKEN，请求头与官方客户端一致：Authorization: token <token>。
+    async function fetchGitHubCopilotUsage() {
+      const key = await resolveProviderKey(['COPILOT_GITHUB_TOKEN']);
+      if (!key) return subscriptionProviderError('no-key', 'GitHub Copilot', 'COPILOT_GITHUB_TOKEN');
+      try {
+        const res = await fetch('https://api.github.com/copilot_internal/user', {
+          headers: { Authorization: 'token ' + key, Accept: 'application/json', 'X-GitHub-Api-Version': '2025-04-01' },
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403) return subscriptionProviderError('auth', 'GitHub Copilot', 'COPILOT_GITHUB_TOKEN');
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        const body = await res.json();
+        const snap = body && body.quota_snapshots && body.quota_snapshots.premium_interactions;
+        if (!snap || typeof snap !== 'object') return subscriptionProviderError('unrecognized', 'GitHub Copilot', 'COPILOT_GITHUB_TOKEN');
+        const plan = typeof body.copilot_plan === 'string' && body.copilot_plan ? body.copilot_plan : 'GitHub Copilot';
+        if (snap.unlimited === true) {
+          const remaining = parseSignedAmount(snap.remaining);
+          if (remaining == null) return subscriptionProviderError('unrecognized', 'GitHub Copilot', 'COPILOT_GITHUB_TOKEN');
+          return { data: { provider: 'github-copilot', plan: plan, windows: [], expiryAt: null, balance: remaining, balanceUnit: 'credits', balanceCurrency: null, balanceResetsAt: null, prepaidBalance: null } };
+        }
+        const pct = parseSignedAmount(snap.percent_remaining);
+        if (pct == null || pct < 0 || pct > 100) return subscriptionProviderError('unrecognized', 'GitHub Copilot', 'COPILOT_GITHUB_TOKEN');
+        const resetMs = typeof body.quota_reset_date === 'string' ? Date.parse(body.quota_reset_date) : NaN;
+        return { data: {
+          provider: 'github-copilot', plan: plan, expiryAt: null,
+          windows: [{ key: 'monthly', label: '月', usedPercent: Math.round(Math.max(0, Math.min(100, 100 - pct))), resetsAt: Number.isFinite(resetMs) ? resetMs : null }],
+          balance: null, balanceUnit: null, balanceCurrency: null, balanceResetsAt: null, prepaidBalance: null,
+        } };
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+
+    // v0：官方 GET https://api.v0.dev/v1/user/billing。定价页写明 credits 按美元计。
+    // token 形态读 balance.remaining / balance.total；legacy 形态读 remaining / limit。
+    // 结转后 remaining 可以大于 total，这时不编一个月度百分比，改显示剩余 credits。
+    function v0ResetMs(value) {
+      const ms = normalizeResetAt(value);
+      return ms;
+    }
+    async function fetchV0Usage() {
+      const key = await resolveProviderApiKey('v0', ['V0_API_KEY']);
+      if (!key) return subscriptionProviderError('no-key', 'v0', 'V0_API_KEY');
+      try {
+        const res = await fetch('https://api.v0.dev/v1/user/billing', {
+          headers: { Authorization: 'Bearer ' + key, Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403) return subscriptionProviderError('auth', 'v0', 'V0_API_KEY');
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        const body = await res.json();
+        const data = body && body.data;
+        if (!data || typeof data !== 'object') return subscriptionProviderError('unrecognized', 'v0', 'V0_API_KEY');
+        const plan = typeof data.plan === 'string' && data.plan ? data.plan : 'v0';
+        let remaining = null;
+        let total = null;
+        let reset = null;
+        let prepaid = null;
+        if (data.balance && typeof data.balance === 'object') {
+          remaining = parseSignedAmount(data.balance.remaining);
+          total = parseSignedAmount(data.balance.total);
+          reset = data.billingCycle ? v0ResetMs(data.billingCycle.end) : null;
+          prepaid = data.onDemand ? parseSignedAmount(data.onDemand.balance) : null;
+        } else if (data.remaining != null || data.limit != null) {
+          remaining = parseSignedAmount(data.remaining);
+          total = parseSignedAmount(data.limit);
+          reset = v0ResetMs(data.reset);
+        } else {
+          return subscriptionProviderError('unrecognized', 'v0', 'V0_API_KEY');
+        }
+        if (remaining == null) return subscriptionProviderError('unrecognized', 'v0', 'V0_API_KEY');
+        const windows = [];
+        if (total != null && total > 0 && remaining <= total) {
+          windows.push({ key: 'monthly', label: '月', usedPercent: Math.round(Math.max(0, Math.min(100, ((total - remaining) / total) * 100))), resetsAt: reset });
+        }
+        return { data: {
+          provider: 'v0', plan: plan, expiryAt: null, windows: windows,
+          balance: windows.length ? null : remaining, balanceUnit: windows.length ? null : 'credits', balanceCurrency: windows.length ? null : 'USD',
+          balanceResetsAt: windows.length ? null : reset, prepaidBalance: prepaid,
+        } };
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+
+    // Qoder：官方 CLI 先 POST /api/v1/jobToken/exchange（personal_token），再 GET /api/v2/quota/usage。
+    // totalUsagePercentage 是 0–1。国际站与中国站账号不通，各用各的 PAT 和域名。
+    function qoderUsedPercent(value) {
+      const n = parseSignedAmount(value);
+      if (n == null || n < 0) return null;
+      // 官方 CLI：0–1 先乘 100，再按百分数显示；超过 100 视为无法识别。
+      const pct = n <= 1 ? n * 100 : n;
+      if (pct > 100) return null;
+      return Math.round(pct);
+    }
+    async function fetchQoderUsage(region) {
+      const cn = region === 'cn';
+      const providerName = cn ? 'Qoder CN' : 'Qoder';
+      const credential = cn ? 'QODERCN_PERSONAL_ACCESS_TOKEN' : 'QODER_PERSONAL_ACCESS_TOKEN';
+      const host = cn ? 'https://openapi.qoder.com.cn' : 'https://openapi.qoder.sh';
+      const pat = await resolveProviderKey([credential]);
+      if (!pat) return subscriptionProviderError('no-key', providerName, credential);
+      try {
+        const exchanged = await fetch(host + '/api/v1/jobToken/exchange', {
+          method: 'POST',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          body: JSON.stringify({ personal_token: pat }),
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (exchanged.status === 401 || exchanged.status === 403) return subscriptionProviderError('auth', providerName, credential);
+        if (!exchanged.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: exchanged.status }), params: { status: exchanged.status } } };
+        const tokenBody = await exchanged.json();
+        const tokenSrc = tokenBody && tokenBody.data && typeof tokenBody.data === 'object' ? tokenBody.data : tokenBody;
+        const job = tokenSrc && (tokenSrc.token || tokenSrc.device_token || tokenSrc.access_token);
+        if (typeof job !== 'string' || job.length === 0) return subscriptionProviderError('unrecognized', providerName, credential);
+        const res = await fetch(host + '/api/v2/quota/usage', {
+          headers: { Authorization: 'Bearer ' + job, Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403) return subscriptionProviderError('auth', providerName, credential);
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        const rawUsage = await res.json();
+        const body = rawUsage && rawUsage.data && typeof rawUsage.data === 'object' && rawUsage.totalUsagePercentage == null && rawUsage.total_usage_percentage == null ? rawUsage.data : rawUsage;
+        const usageType = body && (body.usageType || body.usage_type);
+        if (usageType != null && usageType !== 'credits') return subscriptionProviderError('unrecognized', providerName, credential);
+        const pct = qoderUsedPercent(body && (body.totalUsagePercentage != null ? body.totalUsagePercentage : body.total_usage_percentage));
+        if (pct == null) return subscriptionProviderError('unrecognized', providerName, credential);
+        const expires = normalizeResetAt(body.expiresAt != null ? body.expiresAt : body.expires_at);
+        const reset = expires != null && expires < 4102444800000 ? expires : null;
+        const plan = typeof (body.userType || body.user_type) === 'string' ? (body.userType || body.user_type) : providerName;
+        return { data: {
+          provider: cn ? 'qoder-cn' : 'qoder', plan: plan, expiryAt: null,
+          windows: [{ key: 'monthly', label: '月', usedPercent: pct, resetsAt: reset }],
+          balance: null, balanceUnit: null, balanceCurrency: null, balanceResetsAt: null, prepaidBalance: null,
+        } };
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+
+    function sessionData(provider, parsed) {
+      return { data: {
+        provider: provider, plan: parsed.plan, expiryAt: null, windows: parsed.windows || [],
+        balance: typeof parsed.balance === 'number' ? parsed.balance : null,
+        balanceUnit: parsed.balanceUnit || null,
+        balanceCurrency: parsed.balanceCurrency || null,
+        balanceResetsAt: parsed.balanceResetsAt || null,
+        prepaidBalance: null,
+      } };
+    }
+    function headerValue(res, name) {
+      try {
+        if (res && res.headers && typeof res.headers.get === 'function') return res.headers.get(name);
+      } catch (err) { /* 桩响应可能没有 headers */ }
+      return null;
+    }
+    function cookieJwt(res) {
+      const raw = headerValue(res, 'set-cookie') || '';
+      const match = String(raw).match(/(?:^|,\s*)stytch_session_jwt=([^;]+)/);
+      return match ? match[1] : null;
+    }
+    async function fetchCursorUsage() {
+      const pasted = await resolveProviderKey(['CURSOR_SESSION_TOKEN']);
+      const local = pasted ? null : readCursorAccessToken();
+      const cookie = cursorSessionCookie(pasted || local || '');
+      if (!cookie) return subscriptionProviderError('no-key', 'Cursor', 'CURSOR_SESSION_TOKEN');
+      try {
+        const res = await fetch('https://cursor.com/api/usage-summary', {
+          headers: { Cookie: cookie, Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          redirect: 'manual',
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403 || (res.status >= 300 && res.status < 400)) return subscriptionProviderError('auth', 'Cursor', 'CURSOR_SESSION_TOKEN');
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        const parsed = parseCursorUsageSummary(await res.json());
+        if (!parsed) return subscriptionProviderError('unrecognized', 'Cursor', 'CURSOR_SESSION_TOKEN');
+        return sessionData('cursor', parsed);
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+    async function fetchWorkbuddyUsage(kind) {
+      const global = kind === 'global';
+      const codebuddy = kind === 'codebuddy';
+      const provider = codebuddy ? 'codebuddy' : (global ? 'workbuddy-global' : 'workbuddy');
+      const name = codebuddy ? 'CodeBuddy' : (global ? 'WorkBuddy Global' : 'WorkBuddy');
+      const credential = codebuddy ? 'CODEBUDDY_ACCESS_TOKEN' : (global ? 'WORKBUDDY_GLOBAL_ACCESS_TOKEN' : 'WORKBUDDY_ACCESS_TOKEN');
+      const host = codebuddy ? 'https://www.codebuddy.cn' : (global ? 'https://www.workbuddy.ai' : 'https://www.workbuddy.cn');
+      const pasted = await resolveProviderKey([credential]);
+      const local = pasted ? null : (codebuddy ? readCodebuddyLogin() : readWorkbuddyLogin(global ? 'global' : 'cn'));
+      const secret = pasted || (local && local.token) || '';
+      if (!secret) return subscriptionProviderError('no-key', name, credential);
+      const cookie = secret.indexOf('=') >= 0;
+      try {
+        const headers = {
+          Accept: 'application/json', 'Content-Type': 'application/json', 'Cache-Control': 'no-cache, no-store',
+          'User-Agent': cookie ? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' : 'WorkBuddy/5.13.1',
+        };
+        if (cookie) headers.Cookie = cookieHeader(secret);
+        else headers.Authorization = 'Bearer ' + secret;
+        if (!cookie && local && local.uid) headers['X-User-Id'] = local.uid;
+        const res = await fetch(host + '/billing/meter/get-user-resource-summary', {
+          method: 'POST', headers: headers, body: '{}', redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403 || (res.status >= 300 && res.status < 400)) return subscriptionProviderError('auth', name, credential);
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        const parsed = parseWorkbuddySummary(await res.json());
+        if (!parsed) return subscriptionProviderError('unrecognized', name, credential);
+        if (codebuddy) parsed.plan = parsed.plan === 'WorkBuddy' ? 'CodeBuddy' : parsed.plan;
+        return sessionData(provider, parsed);
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+    async function traeEntitlement(jwt, cookie) {
+      const headers = {
+        Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Cloud-IDE-JWT ' + jwt,
+        Origin: 'https://www.trae.cn', Referer: 'https://www.trae.cn/', 'Cache-Control': 'no-cache, no-store',
+      };
+      if (cookie) headers.Cookie = cookie;
+      const res = await fetch('https://api.trae.cn/trae/api/v2/pay/user_current_entitlement_list', {
+        method: 'POST', headers: headers, body: JSON.stringify({ require_usage: true, full_data: true }),
+        redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+      });
+      if (res.status === 401 || res.status === 403 || (res.status >= 300 && res.status < 400)) return { auth: true };
+      if (!res.ok) return { http: res.status };
+      const body = await res.json();
+      if (body && (body.code === 1001 || body.code === 401)) return { auth: true };
+      const parsed = parseTraeEntitlement(body) || parseTraeIdeUsage(body);
+      return parsed ? { parsed: parsed } : { bad: true };
+    }
+    async function fetchTraeUsage() {
+      const pasted = await resolveProviderKey(['TRAE_SESSION']);
+      const local = pasted ? null : readTraeCliToken();
+      if (!pasted && !local) return subscriptionProviderError('no-key', 'Trae', 'TRAE_SESSION');
+      try {
+        let jwt = local || '';
+        let cookie = null;
+        if (pasted && pasted.indexOf('=') >= 0) {
+          cookie = cookieHeader(pasted);
+          const exchanged = await fetch('https://api.trae.cn/cloudide/api/v3/common/GetUserToken', {
+            method: 'POST',
+            headers: { Cookie: cookie, Accept: 'application/json', 'Content-Type': 'application/json', Origin: 'https://www.trae.cn', Referer: 'https://www.trae.cn/' },
+            body: '{}', redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+          });
+          if (exchanged.status === 401 || exchanged.status === 403 || (exchanged.status >= 300 && exchanged.status < 400)) return subscriptionProviderError('auth', 'Trae', 'TRAE_SESSION');
+          if (!exchanged.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: exchanged.status }), params: { status: exchanged.status } } };
+          const tokenBody = await exchanged.json();
+          jwt = tokenBody && tokenBody.Result && typeof tokenBody.Result.Token === 'string' ? tokenBody.Result.Token : '';
+          if (!jwt) return subscriptionProviderError(tokenBody && tokenBody.code === 1001 ? 'auth' : 'unrecognized', 'Trae', 'TRAE_SESSION');
+        } else if (pasted) {
+          jwt = pasted;
+        }
+        const result = await traeEntitlement(jwt, cookie);
+        if (result.auth) return subscriptionProviderError('auth', 'Trae', 'TRAE_SESSION');
+        if (result.http) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: result.http }), params: { status: result.http } } };
+        if (!result.parsed) return subscriptionProviderError('unrecognized', 'Trae', 'TRAE_SESSION');
+        return sessionData('trae', result.parsed);
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+    async function fetchLongcatUsage() {
+      const raw = await resolveProviderKey(['LONGCAT_SESSION_COOKIE']);
+      const cookie = cookieHeader(raw, 'passport_token_key');
+      if (!cookie) return subscriptionProviderError('no-key', 'LongCat', 'LONGCAT_SESSION_COOKIE');
+      try {
+        const headers = { Cookie: cookie, Accept: 'application/json', Origin: 'https://longcat.chat', Referer: 'https://longcat.chat/', 'Cache-Control': 'no-cache, no-store' };
+        const current = await fetch('https://longcat.chat/api/v1/user-current', { headers: headers, redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS) });
+        if (current.status === 401 || current.status === 403 || (current.status >= 300 && current.status < 400)) return subscriptionProviderError('auth', 'LongCat', 'LONGCAT_SESSION_COOKIE');
+        if (!current.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: current.status }), params: { status: current.status } } };
+        const summary = await fetch('https://longcat.chat/api/pay/quota/metering/token-packs/summary', {
+          method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, headers), body: '{}',
+          redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (summary.status === 401 || summary.status === 403) return subscriptionProviderError('auth', 'LongCat', 'LONGCAT_SESSION_COOKIE');
+        if (!summary.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: summary.status }), params: { status: summary.status } } };
+        const parsed = parseLongcatSummary(await summary.json());
+        if (!parsed) return subscriptionProviderError('unrecognized', 'LongCat', 'LONGCAT_SESSION_COOKIE');
+        return sessionData('longcat', parsed);
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+    async function fetchScnetUsage() {
+      const raw = await resolveProviderKey(['SCNET_CONSOLE_COOKIE']);
+      const cookie = cookieHeader(raw);
+      if (!cookie) return subscriptionProviderError('no-key', 'SCNet Token Plan', 'SCNET_CONSOLE_COOKIE');
+      try {
+        const res = await fetch('https://www.scnet.cn/acx/charge/account/currentuser/tokenplan/list', {
+          headers: { Cookie: cookie, Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403 || (res.status >= 300 && res.status < 400)) return subscriptionProviderError('auth', 'SCNet Token Plan', 'SCNET_CONSOLE_COOKIE');
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        const parsed = parseScnetPlans(await res.json());
+        if (!parsed) return subscriptionProviderError('unrecognized', 'SCNet Token Plan', 'SCNET_CONSOLE_COOKIE');
+        return sessionData('scnet-token-plan', parsed);
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+    async function fetchJetbrainsUsage() {
+      const parsed = readJetbrainsQuota();
+      if (!parsed) return subscriptionProviderError('no-key', 'JetBrains AI', 'JetBrains AI Assistant');
+      return sessionData('jetbrains-ai', parsed);
+    }
+    async function fetchZedUsage() {
+      const creds = parseZedCredentials(await resolveProviderKey(['ZED_CREDENTIALS']) || '');
+      if (!creds) return subscriptionProviderError('no-key', 'Zed', 'ZED_CREDENTIALS');
+      try {
+        const res = await fetch('https://cloud.zed.dev/client/users/me', {
+          headers: { Authorization: creds.userId + ' ' + creds.accessToken, Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403) return subscriptionProviderError('auth', 'Zed', 'ZED_CREDENTIALS');
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        const parsed = parseZedUser(await res.json());
+        if (!parsed) return subscriptionProviderError('unrecognized', 'Zed', 'ZED_CREDENTIALS');
+        return sessionData('zed', parsed);
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+    async function fetchWindsurfUsage() {
+      const session = parseWindsurfSession(await resolveProviderKey(['WINDSURF_SESSION']) || '');
+      if (session) {
+        try {
+          const res = await fetch('https://windsurf.com/_backend/exa.seat_management_pb.SeatManagementService/GetPlanStatus', {
+            method: 'POST',
+            headers: {
+              Accept: 'application/json', 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1',
+              Origin: 'https://windsurf.com', Referer: 'https://windsurf.com/profile',
+              'x-auth-token': session.session, 'x-devin-session-token': session.session,
+              'x-devin-auth1-token': session.auth1, 'x-devin-account-id': session.account, 'x-devin-primary-org-id': session.org,
+            },
+            body: JSON.stringify({ authToken: session.session, includeTopUpStatus: true }),
+            signal: timeoutSignal(HTTP_TIMEOUT_MS),
+          });
+          if (res.status === 401 || res.status === 403) return subscriptionProviderError('auth', 'Windsurf', 'WINDSURF_SESSION');
+          if (res.ok) {
+            const parsed = parseWindsurfPlan(await res.json());
+            if (parsed) return sessionData('windsurf', parsed);
+          }
+        } catch (err) {
+          return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+        }
+      }
+      const cached = readWindsurfCachedPlan();
+      if (cached) return sessionData('windsurf', cached);
+      if (!session) return subscriptionProviderError('no-key', 'Windsurf', 'WINDSURF_SESSION');
+      return subscriptionProviderError('unrecognized', 'Windsurf', 'WINDSURF_SESSION');
+    }
+    async function fetchAugmentUsage() {
+      const pasted = await resolveProviderKey(['AUGMENT_SESSION_COOKIE']);
+      const local = pasted ? null : readAugmentSession();
+      const secret = pasted || local || '';
+      if (!secret) return subscriptionProviderError('no-key', 'Augment', 'AUGMENT_SESSION_COOKIE');
+      try {
+        const headers = { Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' };
+        if (secret.indexOf('=') >= 0) headers.Cookie = cookieHeader(secret);
+        else headers.Authorization = 'Bearer ' + secret;
+        const res = await fetch('https://app.augmentcode.com/api/credits', { headers: headers, redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS) });
+        if (res.status === 401 || res.status === 403 || (res.status >= 300 && res.status < 400)) return subscriptionProviderError('auth', 'Augment', 'AUGMENT_SESSION_COOKIE');
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        const parsed = parseAugmentCredits(await res.json());
+        if (!parsed) return subscriptionProviderError('unrecognized', 'Augment', 'AUGMENT_SESSION_COOKIE');
+        return sessionData('augment', parsed);
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+    async function fetchAntigravityUsage() {
+      const parsed = parseAgyUsage(readAgyUsageJson());
+      if (!parsed) return subscriptionProviderError('no-key', 'Antigravity', 'agy usage --json');
+      return sessionData('antigravity', parsed);
+    }
+    function perplexityCookie(raw) {
+      if (!raw) return null;
+      if (raw.indexOf('=') >= 0) return cookieHeader(raw);
+      return '__Secure-next-auth.session-token=' + raw + '; next-auth.session-token=' + raw + '; __Secure-authjs.session-token=' + raw + '; authjs.session-token=' + raw;
+    }
+    async function fetchPerplexityUsage() {
+      const cookie = perplexityCookie(await resolveProviderKey(['PERPLEXITY_SESSION_TOKEN']));
+      if (!cookie) return subscriptionProviderError('no-key', 'Perplexity', 'PERPLEXITY_SESSION_TOKEN');
+      try {
+        const res = await fetch('https://www.perplexity.ai/rest/billing/credits?version=2.18&source=default', {
+          headers: { Cookie: cookie, Accept: 'application/json', Origin: 'https://www.perplexity.ai', Referer: 'https://www.perplexity.ai/account/usage', 'Cache-Control': 'no-cache, no-store' },
+          redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403 || (res.status >= 300 && res.status < 400)) return subscriptionProviderError('auth', 'Perplexity', 'PERPLEXITY_SESSION_TOKEN');
+        if (res.status === 404) return subscriptionProviderError('no-plan', 'Perplexity', 'PERPLEXITY_SESSION_TOKEN');
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        const parsed = parsePerplexityCredits(await res.json());
+        if (!parsed) return subscriptionProviderError('unrecognized', 'Perplexity', 'PERPLEXITY_SESSION_TOKEN');
+        return sessionData('perplexity', parsed);
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+    async function fetchSiliconflowCnBalance() {
+      const raw = await resolveProviderKey(['SILICONFLOW_CN_SESSION_COOKIE']);
+      const cookie = cookieHeader(raw, '__SF_auth.session-token');
+      if (!cookie) return balanceNoKey('SILICONFLOW_CN_SESSION_COOKIE');
+      try {
+        const bill = await fetch('https://cloud.siliconflow.cn/me/expensebill', {
+          headers: { Cookie: cookie, Accept: 'text/html,application/json', 'Cache-Control': 'no-cache, no-store' },
+          redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (bill.status === 401 || bill.status === 403 || (bill.status >= 300 && bill.status < 400)) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: bill.status }), params: { status: bill.status } } };
+        const subject = headerValue(bill, 'x-subject-id');
+        if (!subject) return balanceParseError();
+        const res = await fetch('https://cloud.siliconflow.cn/walletd-server/api/v1/subject/profile/peek', {
+          headers: { Cookie: cookie, Accept: 'application/json', 'x-subject-id': subject, 'Cache-Control': 'no-cache, no-store' },
+          redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (!res.ok) return balanceHttpError(res.status);
+        const parsed = parseSiliconflowWallet(await res.json(), 'CNY');
+        if (!parsed) return balanceParseError();
+        return { data: parsed };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    async function fetchTypesafeBalance() {
+      const raw = await resolveProviderKey(['TYPESAFE_SESSION_COOKIE']);
+      const cookie = cookieHeader(raw);
+      if (!cookie) return balanceNoKey('TYPESAFE_SESSION_COOKIE');
+      try {
+        const res = await fetch('https://console.typesafe.ai/api/billing/overview', {
+          headers: {
+            Cookie: cookie, Accept: 'application/json', Origin: 'https://console.typesafe.ai',
+            Referer: 'https://console.typesafe.ai/billing', 'Sec-Fetch-Site': 'same-origin',
+            'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty',
+            'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+            'Cache-Control': 'no-cache, no-store',
+          },
+          redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403 || (res.status >= 300 && res.status < 400)) return balanceHttpError(res.status);
+        if (!res.ok) return balanceHttpError(res.status);
+        const parsed = parseTypesafeBilling(await res.json());
+        if (!parsed) return balanceParseError();
+        return { data: parsed };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    async function fetchLovableBalance() {
+      const key = await resolveProviderApiKey('lovable', ['LOVABLE_API_KEY']);
+      if (!key) return balanceNoKey('LOVABLE_API_KEY');
+      const headers = { 'Lovable-API-Key': key, 'Lovable-Version': '2026-09-11', Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' };
+      try {
+        const listed = await fetch('https://api.lovable.dev/v1/workspaces', { headers: headers, signal: timeoutSignal(HTTP_TIMEOUT_MS) });
+        if (!listed.ok) return balanceHttpError(listed.status);
+        const workspaceId = lovableWorkspaceId(await listed.json());
+        if (!workspaceId) return balanceParseError();
+        const res = await fetch('https://api.lovable.dev/v1/workspaces/' + encodeURIComponent(workspaceId) + '/credits/balance', {
+          headers: headers, signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (!res.ok) return balanceHttpError(res.status);
+        const parsed = parseLovableCredits(await res.json());
+        if (!parsed) return balanceParseError();
+        return { data: parsed };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    async function fetchQianfanUsage() {
+      const cookie = cookieHeader(await resolveProviderKey(['QIANFAN_CONSOLE_COOKIE']));
+      if (!cookie) return subscriptionProviderError('no-key', 'Baidu Qianfan', 'QIANFAN_CONSOLE_COOKIE');
+      try {
+        const res = await fetch('https://console.bce.baidu.com/api/qianfan/charge/tokenPlanPersonal/resource', {
+          headers: {
+            Cookie: cookie, Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest',
+            Referer: 'https://console.bce.baidu.com/qianfan/resource/token-plan',
+            'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+            'Cache-Control': 'no-cache, no-store',
+          },
+          redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403 || (res.status >= 300 && res.status < 400)) return subscriptionProviderError('auth', 'Baidu Qianfan', 'QIANFAN_CONSOLE_COOKIE');
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        const parsed = parseQianfanPlan(await res.json());
+        if (!parsed) return subscriptionProviderError('no-plan', 'Baidu Qianfan', 'QIANFAN_CONSOLE_COOKIE');
+        return sessionData('qianfan', parsed);
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+    let sensenovaAccess = '';
+    let sensenovaAccessUntil = 0;
+    let sensenovaRefreshMem = '';
+    async function sensenovaAccessToken() {
+      const stored = await resolveProviderKey(['SENSENOVA_REFRESH_TOKEN']);
+      const refresh = sensenovaRefreshMem || stored;
+      if (!refresh) return null;
+      if (sensenovaAccess && Date.now() < sensenovaAccessUntil - 60000 && (!stored || stored === sensenovaRefreshMem || !sensenovaRefreshMem)) {
+        return sensenovaAccess;
+      }
+      const body = 'grant_type=refresh_token&client_id=nova&refresh_token=' + encodeURIComponent(refresh);
+      const res = await fetch('https://signin.sensecore.cn/oauth2/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+        body: body, signal: timeoutSignal(HTTP_TIMEOUT_MS),
+      });
+      if (res.status === 400 || res.status === 401 || res.status === 403) return { auth: true };
+      if (!res.ok) return { http: res.status };
+      const json = await res.json();
+      const access = json && typeof json.access_token === 'string' ? json.access_token : '';
+      if (!access) return { parse: true };
+      const nextRefresh = json && typeof json.refresh_token === 'string' ? json.refresh_token : '';
+      const expires = json && typeof json.expires_in === 'number' && json.expires_in > 0 ? json.expires_in : 10800;
+      sensenovaAccess = access;
+      sensenovaAccessUntil = Date.now() + expires * 1000;
+      if (nextRefresh) {
+        sensenovaRefreshMem = nextRefresh;
+        if (nextRefresh !== stored && typeof ctx.credentials.set === 'function') {
+          try { await ctx.credentials.set('SENSENOVA_REFRESH_TOKEN', nextRefresh); } catch (err) { /* 本进程仍用内存里的新令牌 */ }
+        }
+      } else {
+        sensenovaRefreshMem = refresh;
+      }
+      return access;
+    }
+    async function fetchSensenovaUsage() {
+      try {
+        const token = await sensenovaAccessToken();
+        if (!token) return subscriptionProviderError('no-key', 'SenseNova', 'SENSENOVA_REFRESH_TOKEN');
+        if (token && token.auth) return subscriptionProviderError('auth', 'SenseNova', 'SENSENOVA_REFRESH_TOKEN');
+        if (token && token.http) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: token.http }), params: { status: token.http } } };
+        if (token && token.parse) return subscriptionProviderError('unrecognized', 'SenseNova', 'SENSENOVA_REFRESH_TOKEN');
+        const res = await fetch('https://platform.sensenova.cn/lite/console/v1/tokenplan/pool-usage', {
+          headers: { Authorization: 'Bearer ' + token, Accept: 'application/json', Referer: 'https://platform.sensenova.cn/console', 'Cache-Control': 'no-cache, no-store' },
+          redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403) {
+          sensenovaAccess = '';
+          return subscriptionProviderError('auth', 'SenseNova', 'SENSENOVA_REFRESH_TOKEN');
+        }
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        const parsed = parseSensenovaPools(await res.json());
+        if (!parsed) return subscriptionProviderError('unrecognized', 'SenseNova', 'SENSENOVA_REFRESH_TOKEN');
+        return sessionData('sensenova', parsed);
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+    async function geminiAccessToken() {
+      const creds = readGeminiOauthCreds();
+      if (!creds) return null;
+      const fresh = creds.accessToken && (creds.expiryMs == null || creds.expiryMs > Date.now() + 60000);
+      if (fresh) return creds.accessToken;
+      if (!creds.refreshToken) return creds.accessToken || null;
+      const client = readGeminiOauthClient();
+      if (!client) return creds.accessToken ? { auth: true } : null;
+      const body = 'client_id=' + encodeURIComponent(client.clientId)
+        + '&client_secret=' + encodeURIComponent(client.clientSecret)
+        + '&refresh_token=' + encodeURIComponent(creds.refreshToken)
+        + '&grant_type=refresh_token';
+      const res = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+        body: body, signal: timeoutSignal(HTTP_TIMEOUT_MS),
+      });
+      if (!res.ok) return { auth: true };
+      const json = await res.json();
+      return json && typeof json.access_token === 'string' && json.access_token ? json.access_token : { auth: true };
+    }
+    async function fetchGoogleUsage() {
+      try {
+        const token = await geminiAccessToken();
+        if (!token) return subscriptionProviderError('no-key', 'Google', 'gemini');
+        if (token && token.auth) return subscriptionProviderError('auth', 'Google', 'gemini');
+        const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' };
+        const loaded = await fetch('https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist', {
+          method: 'POST', headers: headers, body: '{}', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (loaded.status === 401 || loaded.status === 403) return subscriptionProviderError('auth', 'Google', 'gemini');
+        if (!loaded.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: loaded.status }), params: { status: loaded.status } } };
+        const project = geminiProjectId(await loaded.json());
+        if (!project) return subscriptionProviderError('unrecognized', 'Google', 'gemini');
+        const res = await fetch('https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota', {
+          method: 'POST', headers: headers, body: JSON.stringify({ project: project }), signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403) return subscriptionProviderError('auth', 'Google', 'gemini');
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        const parsed = parseGeminiQuota(await res.json());
+        if (!parsed) return subscriptionProviderError('unrecognized', 'Google', 'gemini');
+        return sessionData('google', parsed);
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+    async function fetchRightcodeBalance() {
+      const key = await resolveProviderApiKey('rightcode', ['RIGHTCODE_API_KEY']);
+      if (!key) return balanceNoKey('RIGHTCODE_API_KEY');
+      const headers = { Authorization: 'Bearer ' + key, Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' };
+      try {
+        let res = await fetch('https://www.rightapi.ai/account/summary', { headers: headers, redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS) });
+        if (res.status === 404) res = await fetch('https://www.right.codes/account/summary', { headers: headers, redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS) });
+        if (!res.ok) return balanceHttpError(res.status);
+        const parsed = parseRightcodeSummary(await res.json());
+        if (!parsed) return balanceParseError();
+        return { data: parsed };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    async function fetchAicodemirrorBalance() {
+      const cookie = cookieHeader(await resolveProviderKey(['AICODEMIRROR_SESSION_COOKIE']));
+      if (!cookie) return balanceNoKey('AICODEMIRROR_SESSION_COOKIE');
+      try {
+        const res = await fetch('https://www.aicodemirror.com/api/wallet', {
+          headers: {
+            Cookie: cookie, Accept: 'application/json',
+            'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+            'Cache-Control': 'no-cache, no-store',
+          },
+          redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403 || (res.status >= 300 && res.status < 400)) return balanceHttpError(res.status);
+        if (!res.ok) return balanceHttpError(res.status);
+        const parsed = parseAicodemirrorWallet(await res.json());
+        if (!parsed) return balanceParseError();
+        return { data: parsed };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    async function fetchSiliconflowBalance() {
+      const raw = await resolveProviderKey(['SILICONFLOW_SESSION_COOKIE']);
+      const cookie = cookieHeader(raw, '__SF_auth.session-token');
+      if (!cookie) return balanceNoKey('SILICONFLOW_SESSION_COOKIE');
+      try {
+        const res = await fetch('https://cloud.siliconflow.com/biz-server/api/v1/user/info', {
+          headers: { Cookie: cookie, Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403 || (res.status >= 300 && res.status < 400)) return balanceHttpError(res.status);
+        if (!res.ok) return balanceHttpError(res.status);
+        const parsed = parseSiliconflowConsoleBalance(await res.json(), 'USD');
+        if (!parsed) return balanceParseError();
+        return { data: parsed };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    async function fetchDoubaoBalance() {
+      const keys = await resolveVolcengineKeys();
+      if (!keys) return balanceNoKey('DOUBAO_ACCESS_KEY');
+      try {
+        const signed = volcengineBillingSignedRequest(keys.ak, keys.sk, new Date());
+        const res = await fetch(signed.url, {
+          method: 'GET',
+          headers: signed.headers,
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        let body = null;
+        try { body = await res.json(); } catch (err) { body = null; }
+        const apiError = volcengineResponseError(body);
+        if (apiError && volcengineIsAuthError(apiError.code, res.status)) return balanceHttpError(401);
+        if (!res.ok) return balanceHttpError(res.status);
+        if (apiError || !body) return balanceParseError();
+        const parsed = parseVolcengineBalance(body);
+        if (!parsed) return balanceParseError();
+        return { data: parsed };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    async function resolveNamedPair(akNames, skNames) {
+      let ak = await resolveProviderKey(akNames);
+      let sk = await resolveProviderKey(skNames);
+      return ak && sk ? { ak: ak, sk: sk } : null;
+    }
+    async function fetchHuaweiCloudBalance() {
+      const keys = await resolveNamedPair(['HUAWEICLOUD_ACCESS_KEY'], ['HUAWEICLOUD_SECRET_KEY']);
+      if (!keys) return balanceNoKey('HUAWEICLOUD_ACCESS_KEY');
+      try {
+        const signed = huaweiCloudSignedRequest(keys.ak, keys.sk, new Date());
+        const res = await fetch(signed.url, {
+          method: 'GET',
+          headers: signed.headers,
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        let body = null;
+        try { body = await res.json(); } catch (err) { body = null; }
+        const code = body && typeof body.error_code === 'string' ? body.error_code : '';
+        if (res.status === 401 || res.status === 403 || code === 'APIGW.0301' || code === 'CBC.0151') return balanceHttpError(401);
+        if (!res.ok) return balanceHttpError(res.status);
+        const parsed = parseHuaweiCloudBalance(body);
+        if (!parsed) return balanceParseError();
+        return { data: parsed };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    async function fetchUcloudBalance() {
+      const keys = await resolveNamedPair(['UCLOUD_PUBLIC_KEY'], ['UCLOUD_PRIVATE_KEY']);
+      if (!keys) return balanceNoKey('UCLOUD_PUBLIC_KEY');
+      try {
+        const res = await fetch(ucloudSignedBalanceUrl(keys.ak, keys.sk), {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        let body = null;
+        try { body = await res.json(); } catch (err) { body = null; }
+        const ret = body && typeof body.RetCode === 'number' ? body.RetCode : null;
+        if (ret === 170 || ret === 171 || ret === 172 || ret === 174 || ret === 299) return balanceHttpError(401);
+        if (!res.ok) return balanceHttpError(res.status);
+        const parsed = parseUcloudBalance(body);
+        if (!parsed) return balanceParseError();
+        return { data: parsed };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    let ai302Access = '';
+    let ai302RefreshMem = '';
+    async function ai302RefreshAccess(host) {
+      const stored = await resolveProviderKey(['AI302_REFRESH_TOKEN']);
+      const refresh = ai302RefreshMem || stored;
+      if (!refresh) return null;
+      const res = await fetch(host + '/api/v1/auth/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ refresh_token: refresh }),
+        signal: timeoutSignal(HTTP_TIMEOUT_MS),
+      });
+      let body = null;
+      try { body = await res.json(); } catch (err) { body = null; }
+      if (res.status === 401 || res.status === 403) return { auth: true };
+      if (!res.ok) return { http: res.status };
+      const parsed = parseAi302Refresh(body);
+      if (!parsed) return { auth: true };
+      ai302Access = parsed.access.indexOf('Bearer ') === 0 ? parsed.access : 'Bearer ' + parsed.access;
+      if (parsed.refresh !== stored && typeof ctx.credentials.set === 'function') {
+        ai302RefreshMem = parsed.refresh;
+        try { await ctx.credentials.set('AI302_REFRESH_TOKEN', parsed.refresh); } catch (err) { /* 本进程仍用内存里的新令牌 */ }
+      } else {
+        ai302RefreshMem = parsed.refresh;
+      }
+      return { access: ai302Access };
+    }
+    async function fetchAi302Balance() {
+      const stored = await resolveProviderKey(['AI302_REFRESH_TOKEN']);
+      if (!stored && !ai302RefreshMem) return balanceNoKey('AI302_REFRESH_TOKEN');
+      const hosts = ['https://api.302.ai', 'https://api.302ai.cn'];
+      let lastAuth = false;
+      try {
+        for (const host of hosts) {
+          const token = await ai302RefreshAccess(host);
+          if (!token) return balanceNoKey('AI302_REFRESH_TOKEN');
+          if (token.auth) { lastAuth = true; continue; }
+          if (token.http) return balanceHttpError(token.http);
+          const res = await fetch(host + '/user/info', {
+            headers: { Authorization: token.access, Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' },
+            signal: timeoutSignal(HTTP_TIMEOUT_MS),
+          });
+          let body = null;
+          try { body = await res.json(); } catch (err) { body = null; }
+          const code = body && typeof body.code === 'number' ? body.code : null;
+          if (res.status === 401 || res.status === 403 || code === -1 || code === 2004) { lastAuth = true; ai302Access = ''; continue; }
+          if (!res.ok) return balanceHttpError(res.status);
+          const parsed = parseAi302UserBalance(body);
+          if (!parsed) return balanceParseError();
+          return { data: parsed };
+        }
+        return lastAuth ? balanceHttpError(401) : balanceParseError();
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    async function fetchStreamlakeBalance() {
+      const cookie = cookieHeader(await resolveProviderKey(['STREAMLAKE_SESSION_COOKIE']));
+      const csrf = cookie ? cookieValue(cookie, 'sl-csrf') : null;
+      if (!cookie || !csrf) return balanceNoKey('STREAMLAKE_SESSION_COOKIE');
+      const sites = [
+        { host: 'https://console.streamlake.ai', currency: 'USD' },
+        { host: 'https://console.streamlake.com', currency: 'CNY' },
+      ];
+      let sawAuth = false;
+      try {
+        for (const site of sites) {
+          const res = await fetch(site.host + '/api/console/open-api/proxy?action=DescribeWalletBalance', {
+            method: 'POST',
+            headers: {
+              Cookie: cookie,
+              'X-CSRF-Token': csrf,
+              'Open-Api-Product': 'default',
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+              'Cache-Control': 'no-cache, no-store',
+            },
+            body: '{}',
+            redirect: 'manual',
+            signal: timeoutSignal(HTTP_TIMEOUT_MS),
+          });
+          if (res.status === 401 || res.status === 403 || (res.status >= 300 && res.status < 400)) { sawAuth = true; continue; }
+          if (!res.ok) return balanceHttpError(res.status);
+          let body = null;
+          try { body = await res.json(); } catch (err) { body = null; }
+          const parsed = parseStreamlakeWallet(body, site.currency);
+          if (!parsed) return balanceParseError();
+          return { data: parsed };
+        }
+        return sawAuth ? balanceHttpError(401) : balanceParseError();
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    function youdaoAuthHeaders(cookie) {
+      const headers = {
+        Cookie: cookie,
+        Accept: 'application/json',
+        Referer: 'https://tokenplan.youdao.com/console',
+        'Cache-Control': 'no-cache, no-store',
+      };
+      const token = cookieValue(cookie, 'thinkflow-session-token');
+      const headerKey = cookieValue(cookie, 'thinkflow-session-auth-header-key');
+      if (token && headerKey) headers[headerKey] = token;
+      return headers;
+    }
+    async function fetchYoudaoJson(path, cookie) {
+      const res = await fetch('https://tokenplan.youdao.com/consoleApi/thinkflow' + path, {
+        headers: youdaoAuthHeaders(cookie),
+        redirect: 'manual',
+        signal: timeoutSignal(HTTP_TIMEOUT_MS),
+      });
+      let body = null;
+      try { body = await res.json(); } catch (err) { body = null; }
+      return { res: res, body: body };
+    }
+    async function fetchYoudaoBalance() {
+      const cookie = cookieHeader(await resolveProviderKey(['YOUDAO_SESSION_COOKIE']));
+      if (!cookie || !cookieValue(cookie, 'thinkflow-session-token')) return balanceNoKey('YOUDAO_SESSION_COOKIE');
+      try {
+        const sub = await fetchYoudaoJson('/subscription/current', cookie);
+        const overview = await fetchYoudaoJson('/account/overview', cookie);
+        if (sub.res.status === 401 || sub.res.status === 403 || overview.res.status === 401 || overview.res.status === 403) return balanceHttpError(401);
+        if (sub.res.status >= 300 && sub.res.status < 400) return balanceHttpError(401);
+        if (overview.res.status >= 300 && overview.res.status < 400) return balanceHttpError(401);
+        if (!sub.res.ok) return balanceHttpError(sub.res.status);
+        if (!overview.res.ok) return balanceHttpError(overview.res.status);
+        const parsed = parseYoudaoRemaining(sub.body, overview.body);
+        if (!parsed) return balanceParseError();
+        return { data: parsed };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    async function fetchAntLingBalance() {
+      const cookie = cookieHeader(await resolveProviderKey(['ANTLING_SESSION_COOKIE']));
+      if (!cookie || cookie.indexOf('=') < 0) return balanceNoKey('ANTLING_SESSION_COOKIE');
+      try {
+        const res = await fetch('https://chat.ant-ling.com/api/recharge/balance', {
+          headers: {
+            Cookie: cookie, Accept: 'application/json', Referer: 'https://chat.ant-ling.com/platform/finance/recharge',
+            'Cache-Control': 'no-cache, no-store',
+          },
+          redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403 || (res.status >= 300 && res.status < 400)) return balanceHttpError(401);
+        if (!res.ok) return balanceHttpError(res.status);
+        let body = null;
+        try { body = await res.json(); } catch (err) { body = null; }
+        if (body && body.errorCode === 'USER_NOT_LOGIN') return balanceHttpError(401);
+        const parsed = parseAntLingBalance(body);
+        if (!parsed) return balanceParseError();
+        return { data: parsed };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    // Cerebras 控制台：会话 Cookie 先 ListMyOrganizations 取唯一的 PERSONAL 组织，
+    // 再 getBillingSnapshot 取 customerId，最后 getCreditBalanceSummary。
+    // available 是美分。控制台自己在缺字段时显示 0，插件不这样做。
+    let cerebrasActions = null;
+    function cerebrasCookie(raw) {
+      const text = cookieHeader(raw);
+      if (!text) return null;
+      if (text.indexOf('authjs.session-token') >= 0) return text;
+      if (text.indexOf('=') < 0) return 'authjs.session-token=' + text + '; __Secure-authjs.session-token=' + text;
+      return null;
+    }
+    async function cerebrasDiscoverActions(cookie) {
+      if (cerebrasActions && cerebrasActions.snapshot && cerebrasActions.summary) return cerebrasActions;
+      const page = await fetch('https://cloud.cerebras.ai/platform/org/billing', {
+        headers: { Cookie: cookie, Accept: 'text/html', 'Cache-Control': 'no-cache, no-store' },
+        redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+      });
+      if (page.status === 401 || page.status === 403 || (page.status >= 300 && page.status < 400)) return null;
+      if (!page.ok) return null;
+      const html = await page.text();
+      const chunks = [];
+      const foundChunks = html.match(/\/_next\/static\/chunks\/[^"'\\\s]+\.js/g) || [];
+      for (const chunkPath of foundChunks) {
+        if (chunks.indexOf(chunkPath) < 0) chunks.push(chunkPath);
+      }
+      const found = { snapshot: null, summary: null };
+      for (const chunk of chunks) {
+        if (found.snapshot && found.summary) break;
+        const res = await fetch('https://cloud.cerebras.ai' + chunk, {
+          headers: { Accept: 'application/javascript', 'Cache-Control': 'no-cache, no-store' },
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (!res.ok) continue;
+        const js = await res.text();
+        if (!found.snapshot) found.snapshot = cerebrasActionId(js, 'getBillingSnapshot');
+        if (!found.summary) found.summary = cerebrasActionId(js, 'getCreditBalanceSummary');
+      }
+      if (!found.snapshot || !found.summary) return null;
+      cerebrasActions = found;
+      return found;
+    }
+    async function cerebrasAction(cookie, actionId, args) {
+      const res = await fetch('https://cloud.cerebras.ai/platform/org/billing', {
+        method: 'POST',
+        headers: {
+          Cookie: cookie, Accept: 'text/x-component', 'Next-Action': actionId,
+          'Content-Type': 'text/plain;charset=UTF-8', Referer: 'https://cloud.cerebras.ai/platform/org/billing',
+          'Cache-Control': 'no-cache, no-store',
+        },
+        body: JSON.stringify(args),
+        redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+      });
+      const text = await res.text();
+      return { status: res.status, flight: parseCerebrasFlight(text) };
+    }
+    async function fetchCerebrasBalance() {
+      const cookie = cerebrasCookie(await resolveProviderKey(['CEREBRAS_SESSION_COOKIE']));
+      if (!cookie) return balanceNoKey('CEREBRAS_SESSION_COOKIE');
+      try {
+        const orgRes = await fetch('https://cloud.cerebras.ai/api/graphql', {
+          method: 'POST',
+          headers: {
+            Cookie: cookie, Accept: 'application/json', 'Content-Type': 'application/json',
+            Origin: 'https://cloud.cerebras.ai', Referer: 'https://cloud.cerebras.ai/platform',
+            'Cache-Control': 'no-cache, no-store',
+          },
+          body: JSON.stringify({
+            operationName: 'ListMyOrganizations',
+            query: 'query ListMyOrganizations { ListMyOrganizations { id name organizationType state awsCustomerId } }',
+            variables: {},
+          }),
+          redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (orgRes.status === 401 || orgRes.status === 403 || (orgRes.status >= 300 && orgRes.status < 400)) return balanceHttpError(401);
+        if (!orgRes.ok) return balanceHttpError(orgRes.status);
+        let orgBody = null;
+        try { orgBody = await orgRes.json(); } catch (err) { orgBody = null; }
+        if (cerebrasLoginRequired(orgBody)) return balanceHttpError(401);
+        const orgId = parseCerebrasPersonalOrg(orgBody);
+        if (!orgId) return balanceParseError();
+        const actions = await cerebrasDiscoverActions(cookie);
+        if (!actions) return balanceParseError();
+        const snap = await cerebrasAction(cookie, actions.snapshot, [orgId]);
+        if (snap.status === 401 || snap.status === 403) return balanceHttpError(401);
+        if (snap.flight && snap.flight.ok === false && snap.flight.error === 'Unauthenticated') return balanceHttpError(401);
+        const customerId = parseCerebrasCustomerId(snap.flight);
+        if (!customerId) return balanceHttpError(401);
+        const summary = await cerebrasAction(cookie, actions.summary, [customerId]);
+        if (summary.flight && summary.flight.ok === false && summary.flight.error === 'Unauthenticated') return balanceHttpError(401);
+        const parsed = parseCerebrasCreditBalance(summary.flight);
+        if (!parsed) return balanceParseError();
+        return { data: parsed };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    async function fetchCtyunUsage() {
+      const cookie = cookieHeader(await resolveProviderKey(['CTYUN_SESSION_COOKIE']));
+      if (!cookie || cookie.indexOf('=') < 0) return subscriptionProviderError('no-key', 'CTYun', 'CTYUN_SESSION_COOKIE');
+      try {
+        const res = await fetch('https://ctxirang.ctyun.cn/maas/modelService/programming/plan/order/list', {
+          headers: {
+            Cookie: cookie, Accept: 'application/json', Referer: 'https://ctxirang.ctyun.cn/maas/',
+            'Cache-Control': 'no-cache, no-store',
+          },
+          redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403 || (res.status >= 300 && res.status < 400)) return subscriptionProviderError('auth', 'CTYun', 'CTYUN_SESSION_COOKIE');
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        let body = null;
+        try { body = await res.json(); } catch (err) { body = null; }
+        const code = body && typeof body.code === 'number' ? body.code : null;
+        const login = body && body.data && typeof body.data === 'object' ? body.data.loginStatus : null;
+        if (code === 401 || login === false) return subscriptionProviderError('auth', 'CTYun', 'CTYUN_SESSION_COOKIE');
+        const parsed = parseCtyunPlanUsage(body);
+        if (!parsed) return subscriptionProviderError('no-plan', 'CTYun', 'CTYUN_SESSION_COOKIE');
+        return sessionData('ctyun', parsed);
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+    async function fetchComateUsage() {
+      const cookie = cookieHeader(await resolveProviderKey(['COMATE_CONSOLE_COOKIE']));
+      if (!cookie || cookie.indexOf('BDUSS=') < 0) return subscriptionProviderError('no-key', 'Baidu Comate', 'COMATE_CONSOLE_COOKIE');
+      try {
+        const res = await fetch('https://comate.baidu.com/api/user/agent/balance', {
+          headers: {
+            Cookie: cookie, Accept: 'application/json', Referer: 'https://comate.baidu.com/zh/user',
+            'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+            'Cache-Control': 'no-cache, no-store',
+          },
+          redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403 || (res.status >= 300 && res.status < 400)) return subscriptionProviderError('auth', 'Baidu Comate', 'COMATE_CONSOLE_COOKIE');
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        const body = await res.json();
+        const status = body && typeof body.status === 'string' ? body.status.toUpperCase() : '';
+        if (status === 'UNAUTHORIZED' || status === 'FORBIDDEN') return subscriptionProviderError('auth', 'Baidu Comate', 'COMATE_CONSOLE_COOKIE');
+        const parsed = parseComateBalance(body);
+        if (!parsed) return subscriptionProviderError('no-plan', 'Baidu Comate', 'COMATE_CONSOLE_COOKIE');
+        return sessionData('comate', parsed);
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+    async function readMetaRecordToken() {
+      try {
+        if (typeof ctx.credentials.readRecord !== 'function') return null;
+        const record = await ctx.credentials.readRecord('llm-pi-ai/meta');
+        if (!record || typeof record !== 'object') return null;
+        const payload = record.payload && typeof record.payload === 'object' ? record.payload : record;
+        const access = typeof payload.access === 'string' && payload.access.length > 0 ? payload.access
+          : (typeof payload.access_token === 'string' && payload.access_token.length > 0 ? payload.access_token : null);
+        if (!access) return null;
+        const expires = typeof payload.expires === 'number' ? payload.expires : null;
+        if (expires != null && expires <= Date.now()) return null;
+        return access;
+      } catch (err) { return null; }
+    }
+    async function fetchMetaUsage() {
+      const cli = parseMuseCliUsage(readMuseUsageJson());
+      if (cli) return sessionData('meta', cli);
+      const token = readMuseAccessToken() || await readMetaRecordToken();
+      if (!token) return subscriptionProviderError('no-key', 'Meta', 'muse login');
+      try {
+        const res = await fetch('https://api.meta.ai/muse-code/key', {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json',
+            'x-api-version': '1.0.0', 'Cache-Control': 'no-cache, no-store',
+          },
+          body: '{"onboard":false}',
+          redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403) return subscriptionProviderError('auth', 'Meta', 'muse login');
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        const parsed = parseMuseKeyUsage(await res.json());
+        if (!parsed) return subscriptionProviderError('unrecognized', 'Meta', 'muse login');
+        return sessionData('meta', parsed);
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+    async function fetchReplitBilling() {
+      const key = await resolveProviderKey(['REPLIT_ADMIN_KEY']);
+      if (!key) return { error: { kind: 'no-key', code: 'billing.replit-not-configured', message: t('error.billing.replit-not-configured') } };
+      try {
+        const res = await fetch('https://api.replit.com/v1/usage', {
+          headers: { Authorization: 'Bearer ' + key, Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          redirect: 'manual', signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        const parsed = parseReplitUsage(await res.json());
+        if (!parsed) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+        return { data: { kind: 'billing', spend: parsed.spend, currency: 'USD', note: t('host.actualMonthlyBillFromReplit') } };
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+    // Azure OpenAI：官方 Cost Management Query。服务主体换管理令牌后，按 ServiceTier / MeterSubCategory
+    // 汇总本月 Azure OpenAI 花费。模型 Key 读不了。对不上标签、没有行、缺币种都不显示 0。
+    function azureGuid(value) {
+      return typeof value === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(value.trim());
+    }
+    function azureTenant(value) {
+      if (typeof value !== 'string') return null;
+      const text = value.trim();
+      if (azureGuid(text)) return text;
+      if (/^[A-Za-z0-9][A-Za-z0-9.-]{0,126}[A-Za-z0-9]$/.test(text) && text.indexOf('..') < 0) return text;
+      return null;
+    }
+    async function fetchAzureOpenAiBilling() {
+      const tenant = azureTenant(await resolveProviderKey(['AZURE_TENANT_ID']));
+      const clientId = await resolveProviderKey(['AZURE_CLIENT_ID']);
+      const clientSecret = await resolveProviderKey(['AZURE_CLIENT_SECRET']);
+      const subscription = await resolveProviderKey(['AZURE_SUBSCRIPTION_ID']);
+      if (!tenant || !clientId || !clientSecret || !subscription) {
+        return { error: { kind: 'no-key', code: 'billing.azure-not-configured', message: t('error.billing.azure-not-configured') } };
+      }
+      if (!azureGuid(clientId) || !azureGuid(subscription)) {
+        return { error: { kind: 'no-key', code: 'billing.azure-not-configured', message: t('error.billing.azure-not-configured') } };
+      }
+      try {
+        const tokenRes = await fetch('https://login.microsoftonline.com/' + encodeURIComponent(tenant) + '/oauth2/v2.0/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+          body: 'grant_type=client_credentials&client_id=' + encodeURIComponent(clientId.trim()) + '&client_secret=' + encodeURIComponent(clientSecret) + '&scope=' + encodeURIComponent('https://management.azure.com/.default'),
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (tokenRes.status === 400 || tokenRes.status === 401 || tokenRes.status === 403) {
+          return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: tokenRes.status }), params: { status: tokenRes.status } } };
+        }
+        if (!tokenRes.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: tokenRes.status }), params: { status: tokenRes.status } } };
+        const tokenBody = await tokenRes.json();
+        const access = tokenBody && typeof tokenBody.access_token === 'string' ? tokenBody.access_token : '';
+        if (!access) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+        const query = {
+          type: 'ActualCost',
+          timeframe: 'MonthToDate',
+          dataset: {
+            granularity: 'None',
+            aggregation: { totalCost: { name: 'PreTaxCost', function: 'Sum' } },
+            grouping: [
+              { type: 'Dimension', name: 'ServiceTier' },
+              { type: 'Dimension', name: 'MeterSubCategory' },
+            ],
+          },
+        };
+        let url = 'https://management.azure.com/subscriptions/' + encodeURIComponent(subscription.trim()) + '/providers/Microsoft.CostManagement/query?api-version=2023-11-01';
+        const merged = { properties: { columns: null, rows: [] } };
+        for (let page = 0; page < 5; page++) {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify(query),
+            signal: timeoutSignal(HTTP_TIMEOUT_MS),
+          });
+          if (res.status === 204) return { error: { kind: 'parse', code: 'billing.azure-no-rows', message: t('error.billing.azure-no-rows') } };
+          if (res.status === 401 || res.status === 403) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+          if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+          const body = await res.json();
+          const props = body && body.properties ? body.properties : body;
+          if (!props || !Array.isArray(props.rows) || !Array.isArray(props.columns)) {
+            return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+          }
+          if (!merged.properties.columns) merged.properties.columns = props.columns;
+          merged.properties.rows = merged.properties.rows.concat(props.rows);
+          const next = typeof props.nextLink === 'string' ? props.nextLink : '';
+          if (!next) {
+            const parsed = parseAzureOpenAiSpend(merged);
+            if (!parsed) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+            if (parsed.empty) return { error: { kind: 'parse', code: 'billing.azure-no-rows', message: t('error.billing.azure-no-rows') } };
+            if (parsed.unmatched) return { error: { kind: 'parse', code: 'billing.azure-unmatched', message: t('error.billing.azure-unmatched') } };
+            return { data: { kind: 'billing', spend: parsed.spend, currency: parsed.currency, note: t('host.actualMonthlyBillFromAzure') } };
+          }
+          let nextUrl;
+          try { nextUrl = new URL(next); } catch (err) {
+            return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+          }
+          if (nextUrl.protocol !== 'https:' || nextUrl.hostname !== 'management.azure.com') {
+            return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+          }
+          url = nextUrl.toString();
+        }
+        return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+    async function fetchGroqBilling() {
+      const raw = await resolveProviderKey(['GROQ_SESSION_TOKEN']);
+      if (!raw) return { error: { kind: 'no-key', code: 'billing.groq-not-configured', message: t('error.billing.groq-not-configured') } };
+      const session = raw.indexOf('stytch_session=') >= 0 ? (raw.match(/stytch_session=([^;]+)/) || [])[1] : raw.trim();
+      if (!session) return { error: { kind: 'no-key', code: 'billing.groq-not-configured', message: t('error.billing.groq-not-configured') } };
+      try {
+        const publicToken = 'public-token-live-58df57a9-a1f5-4066-bc0c-2ff942db684f';
+        const sdk = Buffer.from('{"app":{"identifier":"console.groq.com"},"sdk":{"identifier":"Stytch.js Javascript SDK","version":"5.43.0"}}').toString('base64');
+        const auth = await fetch('https://api.stytchb2b.groq.com/sdk/v1/b2b/sessions/authenticate', {
+          method: 'POST',
+          headers: {
+            Authorization: 'Basic ' + Buffer.from(publicToken + ':' + session).toString('base64'),
+            'Content-Type': 'application/json', Origin: 'https://console.groq.com',
+            'X-SDK-Parent-Host': 'https://console.groq.com', 'X-SDK-Client': sdk,
+          },
+          body: JSON.stringify({ session_token: session, session_duration_minutes: 30 }),
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (auth.status === 401 || auth.status === 403) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: auth.status }), params: { status: auth.status } } };
+        if (!auth.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: auth.status }), params: { status: auth.status } } };
+        const authBody = await auth.json();
+        const jwt = (authBody && authBody.data && typeof authBody.data.session_jwt === 'string' && authBody.data.session_jwt) || cookieJwt(auth);
+        if (!jwt) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+        const org = groqOrganizationId(jwt);
+        if (!org) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+        const now = Date.now();
+        const start = Math.floor(Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), 1) / 1000);
+        const end = Math.floor(now / 1000);
+        const activity = await fetch('https://api.groq.com/platform/v1/organizations/' + encodeURIComponent(org) + '/activity?start_date=' + start + '&end_date=' + end, {
+          headers: { Authorization: 'Bearer ' + jwt, Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (!activity.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: activity.status }), params: { status: activity.status } } };
+        const spend = sumGroqMonthCost(await activity.json(), now);
+        if (spend == null) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+        return { data: { kind: 'billing', spend: spend, currency: 'USD', note: t('host.actualMonthlyBillFromGroq') } };
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+
     // 订阅 no-key 错误统一补「引导参数」（2026-11-12）：client 据此在信息栏显示配置引导。
     // setup:'plugin' = 该服务商在 CREDENTIAL_CATALOG 里有 inline 专属凭据 → 引导到插件设置 → 额度凭据，
     //                    凭据名以字典键列表下发（client 翻译，品牌/术语不硬编码）；
@@ -5585,7 +7301,7 @@ export default {
       let entry = null;
       for (let i = 0; i < CREDENTIAL_CATALOG.length; i++) {
         const e = CREDENTIAL_CATALOG[i];
-        if (e && Array.isArray(e.providers) && e.providers.indexOf(providerId) >= 0) { entry = e; break; }
+        if (e && (e.id === providerId || (Array.isArray(e.providers) && e.providers.indexOf(providerId) >= 0))) { entry = e; break; }
       }
       const inline = entry && Array.isArray(entry.credentials) ? entry.credentials.filter(function (c) { return c && c.inline === true; }) : [];
       const params = Object.assign({}, result.error.params);
@@ -5631,6 +7347,27 @@ export default {
       'vercel-ai-gateway': 'vercel-ai-gateway',
       'fireworks-nexus': 'fireworks-nexus',
       mistral: 'mistral',
+      'github-copilot': 'github-copilot',
+      v0: 'v0',
+      qoder: 'qoder',
+      'qoder-cn': 'qoder-cn',
+      cursor: 'cursor',
+      trae: 'trae',
+      codebuddy: 'codebuddy',
+      workbuddy: 'workbuddy',
+      'workbuddy-global': 'workbuddy-global',
+      'scnet-token-plan': 'scnet-token-plan',
+      longcat: 'longcat',
+      'jetbrains-ai': 'jetbrains-ai',
+      zed: 'zed',
+      windsurf: 'windsurf',
+      augment: 'augment',
+      antigravity: 'antigravity',
+      perplexity: 'perplexity',
+      google: 'google',
+      qianfan: 'qianfan',
+      sensenova: 'sensenova-token-plan',
+      ctyun: 'ctyun',
     }
     const SUBSCRIPTION_SOURCES = {
       codex: { fetch: function () { return fetchCodexUsage().then(function (r) { return annotateSubscriptionNoKey('codex', r); }); } },
@@ -5669,6 +7406,29 @@ export default {
       'vercel-ai-gateway': { fetch: function () { return fetchVercelAiGatewayUsage().then(function (r) { return annotateSubscriptionNoKey('vercel-ai-gateway', r); }); } },
       'fireworks-nexus': { fetch: function () { return fetchFireworksNexusUsage().then(function (r) { return annotateSubscriptionNoKey('fireworks-nexus', r); }); } },
       mistral: { fetch: function () { return fetchMistralUsage().then(function (r) { return annotateSubscriptionNoKey('mistral', r); }); } },
+      'github-copilot': { fetch: function () { return fetchGitHubCopilotUsage().then(function (r) { return annotateSubscriptionNoKey('github-copilot', r); }); } },
+      v0: { fetch: function () { return fetchV0Usage().then(function (r) { return annotateSubscriptionNoKey('v0', r); }); } },
+      qoder: { fetch: function () { return fetchQoderUsage('intl').then(function (r) { return annotateSubscriptionNoKey('qoder', r); }); } },
+      'qoder-cn': { fetch: function () { return fetchQoderUsage('cn').then(function (r) { return annotateSubscriptionNoKey('qoder-cn', r); }); } },
+      cursor: { fetch: function () { return fetchCursorUsage().then(function (r) { return annotateSubscriptionNoKey('cursor', r); }); } },
+      trae: { fetch: function () { return fetchTraeUsage().then(function (r) { return annotateSubscriptionNoKey('trae', r); }); } },
+      codebuddy: { fetch: function () { return fetchWorkbuddyUsage('codebuddy').then(function (r) { return annotateSubscriptionNoKey('codebuddy', r); }); } },
+      workbuddy: { fetch: function () { return fetchWorkbuddyUsage('cn').then(function (r) { return annotateSubscriptionNoKey('workbuddy', r); }); } },
+      'workbuddy-global': { fetch: function () { return fetchWorkbuddyUsage('global').then(function (r) { return annotateSubscriptionNoKey('workbuddy-global', r); }); } },
+      'scnet-token-plan': { fetch: function () { return fetchScnetUsage().then(function (r) { return annotateSubscriptionNoKey('scnet-token-plan', r); }); } },
+      longcat: { fetch: function () { return fetchLongcatUsage().then(function (r) { return annotateSubscriptionNoKey('longcat', r); }); } },
+      'jetbrains-ai': { fetch: function () { return fetchJetbrainsUsage().then(function (r) { return annotateSubscriptionNoKey('jetbrains-ai', r); }); } },
+      zed: { fetch: function () { return fetchZedUsage().then(function (r) { return annotateSubscriptionNoKey('zed', r); }); } },
+      windsurf: { fetch: function () { return fetchWindsurfUsage().then(function (r) { return annotateSubscriptionNoKey('windsurf', r); }); } },
+      augment: { fetch: function () { return fetchAugmentUsage().then(function (r) { return annotateSubscriptionNoKey('augment', r); }); } },
+      antigravity: { fetch: function () { return fetchAntigravityUsage().then(function (r) { return annotateSubscriptionNoKey('antigravity', r); }); } },
+      perplexity: { fetch: function () { return fetchPerplexityUsage().then(function (r) { return annotateSubscriptionNoKey('perplexity', r); }); } },
+      google: { fetch: function () { return fetchGoogleUsage().then(function (r) { return annotateSubscriptionNoKey('google', r); }); } },
+      qianfan: { fetch: function () { return fetchQianfanUsage().then(function (r) { return annotateSubscriptionNoKey('qianfan', r); }); } },
+      sensenova: { fetch: function () { return fetchSensenovaUsage().then(function (r) { return annotateSubscriptionNoKey('sensenova-token-plan', r); }); } },
+      comate: { fetch: function () { return fetchComateUsage().then(function (r) { return annotateSubscriptionNoKey('comate', r); }); } },
+      meta: { fetch: function () { return fetchMetaUsage().then(function (r) { return annotateSubscriptionNoKey('meta', r); }); } },
+      ctyun: { fetch: function () { return fetchCtyunUsage().then(function (r) { return annotateSubscriptionNoKey('ctyun', r); }); } },
     };
 
 
@@ -5727,6 +7487,13 @@ export default {
       huggingface: { fetch: fetchHuggingFaceBilling },
       // Admin Key 是插件设置页专属凭据：缺失时按目录注入 setup:'plugin'，信息栏直接给填写路径。
       openai: { fetch: function () { return fetchOpenAIBilling().then(function (r) { return annotateSubscriptionNoKey('openai', r); }); } },
+      anthropic: { fetch: function () { return fetchAnthropicBilling().then(function (r) { return annotateSubscriptionNoKey('anthropic', r); }); } },
+      xai: { fetch: function () { return fetchXaiBilling().then(function (r) { return annotateSubscriptionNoKey('xai', r); }); } },
+      baseten: { fetch: function () { return fetchBasetenBilling().then(function (r) { return annotateSubscriptionNoKey('baseten', r); }); } },
+      qiniu: { fetch: function () { return fetchQiniuBilling().then(function (r) { return annotateSubscriptionNoKey('qiniu', r); }); } },
+      groq: { fetch: function () { return fetchGroqBilling().then(function (r) { return annotateSubscriptionNoKey('groq', r); }); } },
+      replit: { fetch: function () { return fetchReplitBilling().then(function (r) { return annotateSubscriptionNoKey('replit', r); }); } },
+      'azure-openai-responses': { fetch: function () { return fetchAzureOpenAiBilling().then(function (r) { return annotateSubscriptionNoKey('azure-openai-responses', r); }); } },
     };
 
     // 两套快照引擎实例：订阅制与账单制各一个，状态完全隔离（地区隔离、互不串扰的语义不变），
@@ -5937,7 +7704,7 @@ export default {
       workbuddy: 'WorkBuddy',
       'workbuddy-global': 'WorkBuddy',
       qoder: 'Qoder',
-      'qoder-cn': 'Qoder',
+      'qoder-cn': 'Qoder CN',
       comate: 'Baidu Comate',
       cubence: 'Cubence',
       rightcode: 'RightCode',
@@ -6185,6 +7952,10 @@ export default {
       if (subscriptionSourceFor(pid)) return null;
       // Recognize Ark without changing the historical ledger account bucket.
       if (pid === 'volcengine-ark') return '';
+      // Compshare Agent Plan 和 KwaiKAT Coding Plan 的剩余额度不是现金余额。
+      // 花费仍记在原来的账户键上，余额读取单独拆开，避免把现金余额显示成套餐余量。
+      if (pid === 'compshare') return 'compshare';
+      if (pid === 'kwaikat') return 'kwaikat';
       return balanceAccountForProvider(pid);
     }
 
@@ -6219,7 +7990,7 @@ export default {
       }
       const snap = balances[pid] || { data: null, fetchedAt: null, error: null };
       let alert = null;
-      if (snap.data && snap.data.total != null) {
+      if (snap.data && snap.data.total != null && !snap.data.unit) {
         const threshold = config.alertThreshold;
         const total = snap.data.total;
         alert = {
@@ -6615,6 +8386,7 @@ export default {
       const key = balanceProviderKey(sel.provider);
       if (key !== null) {
         const snap = balances[key];
+        if (snap && snap.data && snap.data.unit) return modelCurrency(sel.provider, sel.model);
         if (snap && snap.data && snap.data.currency) return snap.data.currency;
         if (Object.hasOwn(PROVIDERS, key)) return modelCurrency(sel.provider, sel.model);
       }
@@ -6640,6 +8412,8 @@ export default {
       const balanceKey = balanceProviderKey(sel.provider);
       if (balanceKey === null) return null;
       const snap = balances[balanceKey] || { data: null };
+      // 魔粒这类非货币额度不能拿来和人民币/美元花费比，剩余天数估算直接跳过
+      if (snap.data && snap.data.unit) return null;
       const balance = snap.data ? snap.data.total : null;
       const cur = activeCurrency(sel);
       if (!cur) return null;

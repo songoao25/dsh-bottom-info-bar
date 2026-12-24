@@ -61,6 +61,7 @@ const cases = [
   ['test-display-currency（Issue #317 显示货币：auto + 7 币种换算 / 设置落盘 / 13 语文案 / 构建注入）', ['tests/test-display-currency.cjs'], join(root), process.execPath],
   ['test-minimax-e2e（独立装置：真实 apply + 桩 ctx + 拦截 fetch 的双站点路由/错误码/快照降级）', ['tests/test-minimax-e2e.mjs'], join(root), process.execPath],
   ['test-openai-costs（OpenAI 本月花费：官方 Costs API + Admin Key / 续翻 / 错误矩阵 / 不再估算余额）', ['tests/test-openai-costs.mjs'], join(root), process.execPath],
+  ['test-provider-account-data（新接余额/账单/Copilot 窗口：请求形态、单位、无 Key、失败不编数）', ['tests/test-provider-account-data.mjs'], join(root), process.execPath],
   ['test-credential-config（设置页额度凭据目录：目录契约/值校验/ROUTES 读写/Kimi OAuth 复用/客户端渲染）', ['tests/test-credential-config.cjs'], join(root), process.execPath],
   ['test-credential-card-render（凭据折叠卡真实 React 渲染：#310 场景四轮渲染/bound 排前/ErrorBoundary 收敛/老宿主 fallback）', ['tests/test-credential-card-render.mjs'], join(root), process.execPath],
   ['test-usage-sanitize（host.js 记账数值清洗）', ['tests/test-usage-sanitize.cjs'], join(root), process.execPath],

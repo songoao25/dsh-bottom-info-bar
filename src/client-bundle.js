@@ -2942,7 +2942,14 @@ function bibCredentialsCard(props) {
             type: 'password',
             autoComplete: 'new-password',
             spellCheck: false,
-            maxLength: 512,
+            maxLength: (function () {
+              for (let i = 0; i < CREDENTIAL_CATALOG.length; i++) {
+                const list = CREDENTIAL_CATALOG[i] && CREDENTIAL_CATALOG[i].credentials;
+                if (!Array.isArray(list)) continue;
+                for (let j = 0; j < list.length; j++) if (list[j] && list[j].ref === row.ref && list[j].session === true) return 8192;
+              }
+              return 512;
+            })(),
             placeholder: t('ui.credentialPlaceholder'),
             value: draft,
             disabled: !canWrite || busy,
@@ -5212,6 +5219,28 @@ module.exports = {
         if (provider === 'vercel-ai-gateway') return 'Vercel AI Gateway';
         if (provider === 'fireworks-nexus' || provider === 'nexus') return 'Fireworks Nexus';
         if (provider === 'mistral') return 'Mistral Vibe';
+        if (provider === 'github-copilot') return 'GitHub Copilot';
+        if (provider === 'v0') return 'v0';
+        if (provider === 'qoder') return 'Qoder';
+        if (provider === 'qoder-cn') return 'Qoder CN';
+        if (provider === 'cursor') return 'Cursor';
+        if (provider === 'trae') return 'Trae';
+        if (provider === 'codebuddy') return 'CodeBuddy';
+        if (provider === 'workbuddy') return 'WorkBuddy';
+        if (provider === 'workbuddy-global') return 'WorkBuddy Global';
+        if (provider === 'scnet' || provider === 'scnet-token-plan') return 'SCNet Token Plan';
+        if (provider === 'longcat') return 'LongCat';
+        if (provider === 'jetbrains-ai') return 'JetBrains AI';
+        if (provider === 'zed') return 'Zed';
+        if (provider === 'windsurf' || provider === 'devin') return 'Windsurf';
+        if (provider === 'augment') return 'Augment';
+        if (provider === 'antigravity') return 'Antigravity';
+        if (provider === 'perplexity') return 'Perplexity';
+        if (provider === 'google') return 'Google';
+        if (provider === 'qianfan' || provider === 'baidu-qianfan') return 'Baidu Qianfan';
+        if (provider === 'sensenova-token-plan') return 'SenseNova';
+        if (provider === 'comate') return 'Baidu Comate';
+        if (provider === 'meta') return 'Meta';
         return t('ui.subscription');
       }
 
@@ -5223,6 +5252,13 @@ module.exports = {
         if (provider === 'cloudflare-ai-gateway' || provider === 'cloudflare-workers-ai') return 'Cloudflare';
         if (provider === 'huggingface') return 'Hugging Face';
         if (provider === 'openai') return 'OpenAI';
+        if (provider === 'anthropic') return 'Anthropic';
+        if (provider === 'xai') return 'xAI';
+        if (provider === 'baseten') return 'Baseten';
+        if (provider === 'qiniu') return 'Qiniu';
+        if (provider === 'groq') return 'Groq';
+        if (provider === 'replit') return 'Replit';
+        if (provider === 'azure-openai-responses') return 'Azure OpenAI';
         return t('ui.cloudBilling');
       }
 
@@ -5312,6 +5348,15 @@ module.exports = {
         const credName = (error.params && error.params.credential)
           ? String(error.params.credential)
           : (error.message ? String(hostText(error.message)).replace(/(?:未配置 |Not configured: )/, '') : 'API_KEY');
+        if (error.params && error.params.setup === 'plugin') {
+          const keys = Array.isArray(error.params.credentialKeys) ? error.params.credentialKeys : [];
+          const credential = keys.length > 0 ? keys.map(function (k) { return t(k); }).join(' / ') : credName;
+          const serviceName = (renderedState.balance && renderedState.balance.displayName) || credName;
+          return {
+            title: t('ui.quotaCredentialSetupTitle', { serviceName: serviceName, credential: credential }),
+            text: t('ui.quotaCredentialSetupText', { serviceName: serviceName, credential: credential }),
+          };
+        }
         return {
           title: t('ui.notConfiguredConfigureItIn', { credName: credName }),
           text: t('ui.notConfiguredSettingsModels', { credName: credName }),
@@ -5347,9 +5392,10 @@ module.exports = {
           // 显示货币：余额块与本会话花费走同一套 displayMoneyParts 落屏换算（余额是
           // 最后一个原生币种直出的金额点）；'auto' 下与今天逐字一致（千分位除外，
           // 与会话花费一致），换算过的金额带 ~。
-          const balParts = displayMoneyParts(bal.currency, bal.data.total, null);
+          const unitBalance = typeof bal.data.unit === 'string' && bal.data.unit.length > 0;
+          const balParts = unitBalance ? { symbol: '', text: fmt(bal.data.total, 2) + ' ' + bal.data.unit } : displayMoneyParts(bal.currency, bal.data.total, null);
           const symbol = balParts.symbol;
-          const balTitle = t('ui.balance', { symbol: symbol, value: balParts.text });
+          const balTitle = unitBalance ? balParts.text : t('ui.balance', { symbol: symbol, value: balParts.text });
           // 悬停明细：赠金为正时在总计下面补「充值余额 / 赠金余额」两行（2026-10-07 拍板）。
           // 原生 title 里的换行符由浏览器渲染成多行；不展开时与老版本逐字一致。
           // 明细行与总计用同一换算口径，避免总计已换算、明细仍是原生币种。
@@ -5722,6 +5768,7 @@ module.exports = {
             .concat(d.note ? [hostText(d.note)] : [])
             .concat(d.currentPeriodSpend != null ? [t('ui.thisMonthSSpend', { symbol: symbol, value: spendParts.text })] : [])
             .concat(d.budgetPercent != null ? [t('ui.budgetUsed', { value: fmt(d.budgetPercent, 0) })] : [])
+            .concat(typeof d.prepaidBalance === 'number' ? [t('ui.billingPrepaidBalance', { value: displayMoneyParts(d.currency, d.prepaidBalance, 2).symbol + displayMoneyParts(d.currency, d.prepaidBalance, 2).text })] : [])
             .concat(d.freeRemaining != null ? [t('ui.dailyFreeQuotaRemaining', { value: fmt(d.freeRemaining, 0) })] : []);
           // v1.9.0 PR2：本月/预算/免费额度三片段各自显隐，分隔符只在可见片段之间
           const nodes = [];
@@ -5903,7 +5950,8 @@ module.exports = {
         } else {
           const bal = renderedState.balance;
           if (bal && bal.data && fieldVisible('balance')) {
-            goPushMoney('balance', t('ui.balance.pushBalanceGroups'), bal.currency, bal.data.total);
+            if (typeof bal.data.unit === 'string' && bal.data.unit) goSlots.push({ key: 'balance', caption: t('ui.balance.pushBalanceGroups'), value: fmt(bal.data.total, 2) + ' ' + bal.data.unit });
+            else goPushMoney('balance', t('ui.balance.pushBalanceGroups'), bal.currency, bal.data.total);
             if (bal.alert && bal.alert.active) goSlots[goSlots.length - 1].low = true;
           } else if (bal && bal.error) {
             goSlots.push({ key: 'unbound', caption: t('ui.account'), value: t('ui.accountSignedOut') });

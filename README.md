@@ -47,14 +47,14 @@ Then restart DSH. Refreshing the page is not enough, because plugins load when t
 
 ## Supported providers
 
-Search this page for your provider (Ctrl/Cmd+F). The list comes from the provider registry in `src/constants.js` and [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md): **85 providers**, of which 21 show plan quota, 5 show a balance, 6 show a cloud bill, and 53 have no public account data.
+Search this page for your provider (Ctrl/Cmd+F). The list comes from the provider registry in `src/constants.js` and [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md): **89 providers**, of which 43 show plan quota, 28 show a balance, 13 show a cloud bill, and 5 have no public account data.
 
 The credential column is the variable name the plugin reads. Most of them are the model key you already set in **DSH → Settings → Models**. Keys marked † are extra: put them in **Plugins → bottom-info-bar → Quota credentials**, in DSH's credentials, or in an environment variable with the same name.
 
-### Plan quota (21)
+### Plan quota (43)
 
 <details>
-<summary>Show all 21</summary>
+<summary>Show all 43</summary>
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -79,14 +79,51 @@ The credential column is the variable name the plugin reads. Most of them are th
 | Fireworks Nexus | 5-hour, monthly (no reset time) | `NEXUS_DSH_FIREWORKS_API_KEY` or `FIREWORKS_API_KEY` |
 | Mistral Vibe | 5-hour, weekly, monthly | `MISTRAL_API_KEY` |
 | New API / One API / Sub2API gateways | Whatever quota your site reports | `CUSTOM_GATEWAY_BASE_URL` + `CUSTOM_GATEWAY_API_KEY` † |
+| GitHub Copilot | Monthly premium-request quota | `COPILOT_GITHUB_TOKEN` |
+| v0 | Monthly included credits | `V0_API_KEY` |
+| Qoder | Monthly plan usage | `QODER_PERSONAL_ACCESS_TOKEN` † |
+| Qoder CN | Monthly plan usage | `QODERCN_PERSONAL_ACCESS_TOKEN` † |
+| Cursor | Monthly included usage | Cursor sign-in on this machine, or `CURSOR_SESSION_TOKEN` † |
+| Trae | Monthly credits | Trae CLI sign-in, or `TRAE_SESSION` † |
+| CodeBuddy | Monthly credits | Local sign-in, or `CODEBUDDY_ACCESS_TOKEN` † |
+| WorkBuddy (CN / global) | Monthly credits | Local sign-in, or `WORKBUDDY_ACCESS_TOKEN` / `WORKBUDDY_GLOBAL_ACCESS_TOKEN` † |
+| SCNet Token Plan | Monthly credits | `SCNET_CONSOLE_COOKIE` † |
+| Meituan LongCat | Current token pack | `LONGCAT_SESSION_COOKIE` † |
+| JetBrains AI | Monthly AI credits | JetBrains IDE sign-in on this machine |
+| Zed | Edit-prediction quota for the current cycle | `ZED_CREDENTIALS` † |
+| Devin / Windsurf | Daily and weekly quota | `WINDSURF_SESSION` †, or the local Windsurf cache |
+| Augment | Monthly credits | Local Augment session, or `AUGMENT_SESSION_COOKIE` † |
+| Antigravity | 5-hour and weekly | `agy usage --json` after `agy` sign-in |
+| Perplexity | Monthly recurring credits | `PERPLEXITY_SESSION_TOKEN` † |
+| Google | Tightest Gemini CLI model quota | Gemini CLI sign-in on this machine |
+| Baidu Qianfan | Token Plan personal usage | `QIANFAN_CONSOLE_COOKIE` † |
+| SenseNova | 5-hour and 7-day credit pools | `SENSENOVA_REFRESH_TOKEN` † |
+| Baidu Comate | Monthly points | `COMATE_CONSOLE_COOKIE` † |
+| Meta | 5-hour and weekly Muse Code allowance | Muse Code login, or `muse usage --json` |
+| CTYun | Current Token Plan used share | `CTYUN_SESSION_COOKIE` † |
 
 - **Codex** windows come from an undocumented endpoint that OpenAI's own Codex client uses, and OpenAI could change or close it. If you'd rather not rely on that, sign out of Codex CLI (or delete `~/.codex/auth.json`) and the bar shows only your plan.
+- **GitHub Copilot** remaining premium requests come from an undocumented endpoint that the official VS Code Copilot client uses. GitHub could change or close it.
+- **v0** reads `GET https://api.v0.dev/v1/user/billing`. When the monthly total is missing, or the carried balance is above that total, the bar shows the remaining credits. v0 prices those credits in dollars.
+- **Qoder** and **Qoder CN** use the official CLI flow: exchange a personal access token for a job token, then read quota usage. The two sites do not share accounts. The model key cannot read this.
 - **Fireworks Nexus** shows up under provider id `fireworks-nexus`. The default `fireworks` id shares the same key and shows the platform bill instead.
 - **Gateways** include PackyCode, AnyRouter, AgentRouter and self-hosted sites. Your key is only sent to the site URL you enter.
+- **TypeSafe** reads `GET https://console.typesafe.ai/api/billing/overview` with the console Cookie and shows `billing.balance` in dollars. A model key cannot read it. Without a session the endpoint returns 401.
+- **Lovable** uses the official workspace API. A Business or Enterprise key with `workspaces:read` lists the workspace, then `GET /v1/workspaces/{id}/credits/balance` returns `available_credits`. The bar shows those credits. Daily free credits and dollar wallets are not included. If the key can see more than one workspace, the bar does not guess.
+- **Cursor, Trae, CodeBuddy, WorkBuddy, SCNet, LongCat, Zed, Windsurf, Augment and Perplexity** read a signed-in session. A model API key cannot read these numbers. The plugin re-reads a local app login on each refresh when that login is still plain text. Otherwise paste the session under Quota credentials. The value stays in DSH credentials. When the session expires, the bar keeps the last reading and asks you to sign in again. These endpoints are the ones the official apps or consoles use. They are not public API docs, and the vendor can change them.
+- **JetBrains AI** reads the quota file the IDE writes after AI Assistant runs. **Antigravity** runs the official `agy usage --json` command. Neither one uses a pasted cookie.
+- **Google** reads the Gemini CLI login in `~/.gemini/oauth_creds.json`, renews the access token with the OAuth client from the Gemini CLI installed on this machine, and shows the tightest model quota from `retrieveUserQuota`. The plugin does not ship that client. A Gemini API key cannot read this. Vertex stays separate.
+- **Baidu Qianfan** reads Token Plan personal usage from the console with `QIANFAN_CONSOLE_COOKIE`. The model key is redirected to the login page. The response can include the plan API key; the plugin drops it.
+- **SenseNova** exchanges `SENSENOVA_REFRESH_TOKEN` for a short-lived console token, then reads the default pool's 5-hour and 7-day windows. The refresh token rotates, so the plugin saves the new one. A 3-hour access token is not enough.
+- **Baidu Comate** reads `GET https://comate.baidu.com/api/user/agent/balance` with a Cookie that includes `BDUSS`. The bar adds seat, addon, gift, and standalone points. A License alone cannot read this. Without a Cookie the endpoint returns `UNAUTHORIZED`.
+- **Meta** is the Muse Code subscription in DSH. The plugin runs `muse usage --json` when that command exists. Otherwise it uses the local Muse login and `POST https://api.meta.ai/muse-code/key`, and reads `subs_usage` only when Meta returns it. A missing window is left blank. It does not send a model prompt.
+- **SiliconFlow international** reads `GET https://cloud.siliconflow.com/biz-server/api/v1/user/info` with the console Cookie and shows `totalBalance` in dollars. `GET https://api.siliconflow.com/v1/user/info` returns 410. Without a session the console redirects to the login page.
+- **Doubao** reads the Volcengine account balance with `QueryBalanceAcct`. The model key cannot do this. The number is the cloud account's available balance, which also pays for other Volcengine products.
+- **CTYun** reads `GET https://ctxirang.ctyun.cn/maas/modelService/programming/plan/order/list` with the console Cookie and shows `selfDevUsage.usagePercentage`. Without a session the endpoint returns login timeout. A model key cannot read this.
 
 </details>
 
-### Balance (5)
+### Balance (28)
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -95,8 +132,31 @@ The credential column is the variable name the plugin reads. Most of them are th
 | OpenRouter | Credits left | `OPENROUTER_API_KEY` |
 | StepFun (pay-as-you-go) | Balance | `STEPFUN_API_KEY` |
 | Xiaomi MiMo (pay-as-you-go) | Balance | `XIAOMI_API_KEY` |
+| PPIO | Balance | `PPIO_API_KEY` |
+| Venice | USD balance | `VENICE_API_KEY` |
+| Cubence | USD balance | `CUBENCE_API_KEY` |
+| Radius | Available USD balance | `RADIUS_API_KEY` |
+| YesCode | Balance, or the daily remainder on an organization key | `YESCODE_API_KEY` |
+| Kilo Code | Balance | `KILO_API_KEY` |
+| ModelScope | Remaining 魔粒, not yuan | `MODELSCOPE_API_KEY` |
+| Amp | Remaining dollar balance from the usage text | `AMP_API_KEY` |
+| iFLYTEK Astron | Balance in yuan | `XFYUN_CLI_TOKEN` † |
+| SiliconFlow CN | Balance in yuan from the China console | `SILICONFLOW_CN_SESSION_COOKIE` † |
+| TypeSafe | USD balance from the console billing page | `TYPESAFE_SESSION_COOKIE` † |
+| Lovable | Remaining workspace credits, not dollars | `LOVABLE_API_KEY` † |
+| RightCode | USD account balance | `RIGHTCODE_API_KEY` |
+| AICodeMirror | Subscription plus pay-as-you-go balance, in yuan | `AICODEMIRROR_SESSION_COOKIE` † |
+| SiliconFlow international | USD balance from the international console | `SILICONFLOW_SESSION_COOKIE` † |
+| Doubao | Volcengine account available balance, in yuan | `DOUBAO_ACCESS_KEY` + `DOUBAO_SECRET_KEY` †, or the Ark AK/SK |
+| Huawei Cloud MaaS | Cash balance minus arrears, in yuan. Not Token Plan remaining tokens | `HUAWEICLOUD_ACCESS_KEY` + `HUAWEICLOUD_SECRET_KEY` † |
+| UCloud | Account available balance, in yuan | `UCLOUD_PUBLIC_KEY` + `UCLOUD_PRIVATE_KEY` † |
+| 302.AI | Account balance in dollars | `AI302_REFRESH_TOKEN` † |
+| StreamLake | Pay-as-you-go wallet balance | `STREAMLAKE_SESSION_COOKIE` † |
+| Youdao Zhiyun | This period's remaining plan quota plus booster balance, in yuan | `YOUDAO_SESSION_COOKIE` † |
+| Ant Ling | Available balance, in yuan | `ANTLING_SESSION_COOKIE` † |
+| Cerebras | Prepaid credit balance, in dollars | `CEREBRAS_SESSION_COOKIE` † |
 
-### Cloud bill (6)
+### Cloud bill (13)
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -106,69 +166,28 @@ The credential column is the variable name the plugin reads. Most of them are th
 | Hugging Face | This month's spend | `HF_TOKEN` |
 | AWS Bedrock | This month's spend | `AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY` |
 | OpenAI | This month's spend for the organization, from OpenAI's Costs API. Needs an Admin key (`sk-admin-…`); a normal API key can't read costs | `OPENAI_ADMIN_KEY` † |
+| Anthropic | This month's spend. Needs an Admin key (`sk-ant-admin01-…`). Today's UTC day is added after the day ends | `ANTHROPIC_ADMIN_KEY` † |
+| xAI | This billing period's amount due, with the prepaid balance on hover. Needs a Management key | `XAI_MANAGEMENT_KEY` † |
+| Baseten | This month's Model APIs spend | `BASETEN_API_KEY` |
+| Qiniu | This month's spend for this key, at list price | `QINIU_API_KEY` |
+| Groq | This month's spend from the console activity log | `GROQ_SESSION_TOKEN` † |
+| Replit | This billing period's usage cost, before credits. Needs an Enterprise Admin `rpl_` key | `REPLIT_ADMIN_KEY` † |
+| Azure OpenAI | This month's Azure OpenAI spend from Cost Management. Needs an Entra service principal with Cost Management Reader | `AZURE_TENANT_ID` + `AZURE_CLIENT_ID` + `AZURE_CLIENT_SECRET` + `AZURE_SUBSCRIPTION_ID` † |
 
-### No public account data (53)
+### No public account data (5)
 
-The plugin recognizes these, but they have no usage or balance API that a normal key can read. The bar shows the model and your local spend, and says "no public account data". It never shows a made-up 0%. If one of them publishes a read-only usage API, it moves up into the tables above.
+The plugin recognizes these, but they have no usage or balance path that can be read stably. The bar shows the model and your local spend, and says "no public account data". It never shows a made-up 0%. If one of them publishes a read-only usage API, it moves up into the tables above.
 
 <details>
-<summary>Show all 53</summary>
+<summary>Show all 5</summary>
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
-| Anthropic | Model + local spend (usage API may need a separate admin key) | — |
-| xAI | Model + local spend (usage API may need a separate admin key) | — |
-| Google | Model + local spend | — |
 | Google Vertex AI | Model + local spend | — |
-| Azure OpenAI | Model + local spend | — |
-| GitHub Copilot | Model + local spend | — |
-| Groq | Model + local spend | — |
-| Cerebras | Model + local spend | — |
-| Baseten | Model + local spend | — |
 | NVIDIA NIM | Model + local spend | — |
-| Ant Ling | Model + local spend | — |
-| Meta | Model + local spend | — |
-| Baidu Qianfan | Model + local spend | — |
-| Baidu Comate | Model + local spend | — |
-| iFLYTEK Astron | Model + local spend | — |
-| SenseNova | Model + local spend | — |
 | JD Cloud Token Plan | Model + local spend | — |
-| Huawei Cloud MaaS | Model + local spend | — |
-| CTYun | Model + local spend | — |
-| Qiniu | Model + local spend | — |
-| Youdao Zhiyun | Model + local spend | — |
-| UCloud / Compshare | Model + local spend | — |
-| Doubao | Model + local spend | — |
-| Trae | Model + local spend | — |
-| CodeBuddy | Model + local spend | — |
-| WorkBuddy (CN / global) | Model + local spend | — |
-| Qoder / Qoder CN | Model + local spend | — |
-| SiliconFlow (intl / CN) | Model + local spend | — |
-| PPIO | Model + local spend | — |
-| 302.AI | Model + local spend | — |
-| SCNet Token Plan | Model + local spend (quota is only visible in the web console) | — |
-| Meituan LongCat | Model + local spend (quota is only visible in the web console) | — |
-| KwaiKAT / StreamLake | Model + local spend | — |
-| ModelScope | Model + local spend (free quota only, no paid plan) | — |
-| Cubence | Model + local spend | — |
-| RightCode | Model + local spend | — |
-| YesCode | Model + local spend | — |
-| AICodeMirror | Model + local spend | — |
-| Cursor | Model + local spend | — |
-| Antigravity | Model + local spend | — |
-| Devin / Windsurf | Model + local spend | — |
-| Augment | Model + local spend | — |
-| JetBrains AI | Model + local spend | — |
-| Zed | Model + local spend | — |
-| Replit | Model + local spend | — |
-| Lovable | Model + local spend | — |
-| v0 | Model + local spend | — |
-| Perplexity | Model + local spend | — |
-| Amp | Model + local spend | — |
-| Kilo Code | Model + local spend | — |
-| Venice | Model + local spend | — |
-| Radius | Model + local spend | — |
-| TypeSafe | Model + local spend | — |
+| Compshare | Model + local spend | — |
+| KwaiKAT | Model + local spend | — |
 
 </details>
 

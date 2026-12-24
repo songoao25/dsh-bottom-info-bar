@@ -93,7 +93,7 @@ dsh --profile web --dump-config | grep -A2 dsh-bottom-info-bar
 
 ## 配置订阅额度（可选，v1.1.0）
 
-**最省事的方式**：插件设置页里有「额度凭据」区（默认折叠），只收录需要单独额度凭据的服务商——目前是阿里云、火山引擎、腾讯云、ZenMux、自建 New API / One API / Sub2API 网关与 OpenAI：阿里云 AccessKey ID / Secret、火山引擎 AccessKey ID / Secret、腾讯云 SecretId / SecretKey、ZenMux Management API Key、网关站点地址与 API Key、OpenAI Admin Key。其余服务商直接复用 DSH「设置 → 模型」里配的推理 Key，不用在插件页重复填写，也没在用的套餐不会出现在信息栏；切换过去时信息栏会提示去哪里配。粘贴后点保存即可——值会写进 DSH 凭据存储（本机 `.credentials.yaml`，权限 0600），不写插件配置文件，也不用重启 DSH，保存后信息栏会立即重查一次。下面也保留环境变量的配置方式，适合不想在界面里填的人。
+**最省事的方式**：插件设置页里有「额度凭据」区（默认折叠），只收录需要单独额度凭据的服务商——目前是阿里云、火山引擎、腾讯云、ZenMux、自建 New API / One API / Sub2API 网关、OpenAI、Anthropic、xAI、Qoder、Qoder CN 与讯飞星辰：阿里云 AccessKey ID / Secret、火山引擎 AccessKey ID / Secret、腾讯云 SecretId / SecretKey、ZenMux Management API Key、网关站点地址与 API Key、OpenAI Admin Key、Anthropic Admin Key、xAI Management Key、Qoder / Qoder CN 个人访问令牌、讯飞 CLI 令牌。其余服务商直接复用 DSH「设置 → 模型」里配的推理 Key，不用在插件页重复填写，也没在用的套餐不会出现在信息栏；切换过去时信息栏会提示去哪里配。粘贴后点保存即可——值会写进 DSH 凭据存储（本机 `.credentials.yaml`，权限 0600），不写插件配置文件，也不用重启 DSH，保存后信息栏会立即重查一次。下面也保留环境变量的配置方式，适合不想在界面里填的人。
 
 信息栏按当前服务商自动选择三种口径之一（互斥，无需手动切换）：**余额制**（DeepSeek 等）显示官方接口的真实余额，**订阅制**（Codex、OpenCode、小米 Token Plan、Command Code、MiniMax、智谱、阿里 Token Plan、Kimi For Coding、OpenKodo、火山方舟 Agent/Coding Plan、ClinePass、腾讯云 Token Plan、阶跃星辰 Step Plan、ZenMux、NanoGPT、Synthetic、Ollama Cloud、Vercel Token Pass、自建 New API / One API / Sub2API 网关）显示各额度窗口剩余额度与重置倒计时，**云账单制**（Together、Fireworks、OpenAI 等）显示官方账单的本月真实花费；OpenAI 的费用接口只认组织 Admin Key（`sk-admin-…`，`OPENAI_ADMIN_KEY`），普通推理 Key 读不了。订阅额度数据源：
 
@@ -112,7 +112,16 @@ dsh --profile web --dump-config | grep -A2 dsh-bottom-info-bar
 - **Ollama Cloud**：在 **设置 → 模型** 配置 `OLLAMA_API_KEY`（也可以设同名环境变量）。信息栏调官方 `GET https://ollama.com/api/balance`：旧套餐显示 session（按 5 小时位）与周窗口，新套餐显示月度 credits 已用百分比与周期倒计时。
 - **自建 New API / One API / Sub2API 网关（含 PackyCode / PackyAPI / AnyRouter / AgentRouter 等同类站）**：插件拿不到 DSH 自定义 provider 的站点地址，所以在插件设置页「额度凭据」填站点地址（`CUSTOM_GATEWAY_BASE_URL`，如 `https://www.packyapi.com`，不要带 `/v1`）与该站 API Key（`CUSTOM_GATEWAY_API_KEY`），也可以设同名环境变量。Key 只发往你填的站点，依次识别 Sub2API `GET /v1/usage`、New API `GET /api/usage/token`、New API 计费兼容接口，显示 5 小时/周/月窗口或单额度池百分比；401/403 立即停探并提示凭据问题。地址只接受 http/https 且不接受内嵌账号密码。
 - **Vercel AI Gateway**：在 **设置 → 模型** 配置 `AI_GATEWAY_API_KEY`（推理 Key 本身即可，也可以设同名环境变量）。信息栏调官方 `GET https://ai-gateway.vercel.sh/v1/credits`：订了 Token Pass 时显示 5 小时与月度窗口已用百分比和重置倒计时，剩余额度与独立的预付 credits 余额在悬停明细里分开显示；Token Pass Plus 无 5 小时窗，只显示剩余额度；没订 Token Pass 时显示预付 credits 余额。剩余额度暂时读不到时保留上一份快照，不把预付余额冒充套餐额度。
-- **已识别但暂无公开用量接口**：百度千帆 Token Plan、科大讯飞 Astron、商汤 SenseNova、京东云 / 华为云 / 天翼云 Token Plan、CodeBuddy、Qoder、Cursor、Antigravity、Devin/Windsurf、Augment、JetBrains AI、Perplexity、Kilo、Venice、硅基流动、PPIO、302.AI 等已登记显示名与账本币种，信息栏明确提示无公开账户数据；等官方放出可核对的只读用量接口后再适配，不猜接口、不编数。
+- **v0**：在 **设置 → 模型** 配置 `V0_API_KEY`（也可以设同名环境变量）。信息栏调官方 `GET https://api.v0.dev/v1/user/billing`。有月度总额且剩余不超过总额时显示月窗口已用百分比和周期结束倒计时；否则显示剩余 credits。官方定价把这些 credits 按美元计。
+- **Qoder / Qoder CN**：模型 Key 查不了套餐用量。在插件设置页「额度凭据」分别填 `QODER_PERSONAL_ACCESS_TOKEN` 或 `QODERCN_PERSONAL_ACCESS_TOKEN`，也可以设同名环境变量。信息栏按官方 CLI 先换 job token，再读 `/api/v2/quota/usage`，显示一个月窗口已用百分比和到期倒计时。两站令牌不能混用。
+- **Amp**：在 **设置 → 模型** 配置 `AMP_API_KEY`。信息栏按官方 CLI 调 `POST https://ampcode.com/api/internal` 的 `userDisplayBalanceInfo`，只显示返回文本里的美元余额。只有百分比、没有金额时不显示数字。这条路径没有公开文档。
+- **科大讯飞 Astron**：MaaS 推理 Key 查不了余额。在插件设置页「额度凭据」填讯飞 CLI 令牌 `XFYUN_CLI_TOKEN`。信息栏按官方 CLI 读余额，金额从分换成元。
+- **会话或本机登录**：Cursor、Trae、CodeBuddy、WorkBuddy、SCNet Token Plan、LongCat、Zed、Windsurf、Augment、Perplexity、硅基流动中国站、Groq、TypeSafe、百度千帆和 AICodeMirror，要在插件设置页「额度凭据」粘贴仍有效的会话，或先在本机对应应用里登录。JetBrains AI 读本机 IDE 额度文件，Antigravity 调用官方 `agy usage --json`，Google 读本机 Gemini CLI 登录，续期时读取本机已安装的 Gemini CLI。会话过期后保留上一份读数，并提示重新登录，不显示 0。
+- **Lovable**：Business 或 Enterprise 工作区的 `LOVABLE_API_KEY`（`lov_…`，需要 `workspaces:read`）填在「额度凭据」。信息栏显示官方接口返回的剩余 credits，不换算成美元。
+- **商汤 SenseNova**：在「额度凭据」填控制台 refresh token `SENSENOVA_REFRESH_TOKEN`，不要填大约 3 小时就过期的 access token。插件换短期令牌，并把轮换后的 refresh token 写回凭据。
+- **RightCode**：复用模型 Key，或同名 `RIGHTCODE_API_KEY`。信息栏读账户美元余额。
+- **Azure OpenAI**：在「额度凭据」填 Entra 服务主体的 `AZURE_TENANT_ID`、`AZURE_CLIENT_ID`、`AZURE_CLIENT_SECRET` 和 `AZURE_SUBSCRIPTION_ID`。服务主体需要该订阅的 Cost Management Reader。信息栏显示 Cost Management 里本月 Azure OpenAI 花费。对不上 Azure OpenAI 标签、或本月还没有花费行时，不显示 0。模型 Key 读不了。
+- **已识别但暂无公开用量接口**：京东云 Token Plan、Compshare、KwaiKAT、NVIDIA、Vertex 已登记显示名与账本币种，信息栏明确提示无公开账户数据；等有能稳定读到的只读路径后再适配，不猜接口、不编数。华为云、UCloud、302.AI、StreamLake、有道、天翼云、蚂蚁百灵、Cerebras、Azure OpenAI 的读法见 README。
 
 不习惯在设置页填的话，也可以用同名环境变量（示例值换成自己的凭据，别提交到仓库）：
 
@@ -122,7 +131,7 @@ export ALIBABA_CLOUD_ACCESS_KEY_SECRET="<your-access-key-secret>"
 export KIMI_API_KEY="sk-..."
 ```
 
-火山方舟同理可用 `VOLC_ACCESS_KEY` / `VOLC_SECRET_KEY` 环境变量，腾讯云同理可用 `TENCENTCLOUD_SECRET_ID` / `TENCENTCLOUD_SECRET_KEY` 环境变量。这些都不需要额外插件，也不需要网页 Cookie；凭据只用于只读查询额度，不参与推理请求。
+火山方舟同理可用 `VOLC_ACCESS_KEY` / `VOLC_SECRET_KEY` 环境变量，腾讯云同理可用 `TENCENTCLOUD_SECRET_ID` / `TENCENTCLOUD_SECRET_KEY` 环境变量。这些都不需要额外插件。会话类凭据也可以用同名环境变量。凭据只用于只读查询额度，不参与推理请求，也不会写进日志。
 
 ## 更新版本
 

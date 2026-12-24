@@ -15,16 +15,23 @@
 | `moonshotai-cn` | 是 | 真实余额 | 中国站，人民币账户桶；不与国际站串账 |
 | `openrouter`、`stepfun`、`xiaomi` | 是 | 真实余额 | 已核验的服务商账户端点 |
 | `openai-codex`、`opencode`、`opencode-go`、`dsh-opencode-go`、`zai`、`zai-coding-cn`、`xiaomi-token-plan-*`、`minimax`、`minimax-cn`、`qwen-token-plan`、`qwen-token-plan-cn`、`qwen-token-plan-individual`、`qwen-token-plan-individual-cn`、`qwen-token-plan-team`、`qwen-token-plan-team-cn`、`kimi-coding`、`vercel-ai-gateway`、`mistral` | 是 | 真实订阅/套餐数据 | 走各自已适配的额度来源；`dsh-opencode-go` 复用 `opencode-go` 订阅源并优先读取该插件的 `opencodeGoUsage` 服务；阿里 Token Plan 与 Kimi For Coding 的验证边界见文末小节 |
-| `together`、`fireworks`、`amazon-bedrock`、`cloudflare-ai-gateway`、`cloudflare-workers-ai`、`huggingface`、`openai` | 是 | 真实本月账单 | 走服务商/云账户账单接口；OpenAI 需另配 Admin Key，见文末小节 |
-| `ant-ling`、`anthropic`、`azure-openai-responses`、`baseten`、`cerebras`、`github-copilot`、`google`、`google-vertex`、`groq`、`nvidia`、`xai` | 是 | 明确降级 | 当前没有可由 DSH 常规推理凭据安全、稳定读取的统一余额/配额接口；仍显示模型并保持本地账本 |
+| `together`、`fireworks`、`amazon-bedrock`、`cloudflare-ai-gateway`、`cloudflare-workers-ai`、`huggingface`、`openai`、`anthropic`、`xai`、`baseten` | 是 | 真实本月账单 | 走服务商账单接口；OpenAI、Anthropic、xAI 需另配管理密钥，见文末小节 |
+| `github-copilot` | 是 | 真实订阅/套餐数据 | 月度高级请求剩余比例；接口来自 VS Code Copilot 官方客户端，没有公开文档 |
+| `groq` | 是 | 真实本月账单 | 控制台长效会话 `stytch_session` 换成短期 JWT 后，读本月活动花费 |
+| `google` | 是 | 真实订阅/套餐数据 | 读本机 Gemini CLI 登录，显示最紧的模型额度；Gemini API Key 不能读 |
+| `meta` | 是 | 真实订阅/套餐数据 | Muse Code 的 5 小时和周额度。优先 `muse usage --json`，否则用本机登录调 `/muse-code/key`，只在返回 `subs_usage` 时显示 |
+| `ant-ling` | 是 | 真实余额 | 控制台 Cookie 读 `GET /api/recharge/balance` 的可用余额，人民币 |
+| `cerebras` | 是 | 真实余额 | 控制台会话读预付余额，美元。模型 Key 不能读 |
+| `azure-openai-responses` | 是 | 真实本月账单 | Entra 服务主体读 Cost Management，按 Service tier / MeterSubCategory 汇总 Azure OpenAI 花费。模型 Key 读不了 |
+| `google-vertex`、`nvidia` | 是 | 明确降级 | 当前没有可由 DSH 常规推理凭据安全、稳定读取的统一余额/配额接口；仍显示模型并保持本地账本 |
 
 非 DSH 预置、但已适配订阅额度的自定义 provider：`openkodo`、`volcengine-ark` / `ark-agent-plan` / `ark-coding-plan`、`clinebot` / `clinepass` / `cline-pass`、`tokenhub-plan` / `tencent-tokenplan` / `tencent-token-plan`、`stepfun-plan` / `step-plan` / `stepfun-plan-intl`、`zenmux`、`nanogpt`、`synthetic`、`ollama-cloud` / `ollama`、`fireworks-nexus` / `nexus`，以及通用网关 `new-api` / `one-api` / `sub2api` / `packycode` / `packyapi` / `anyrouter` / `agentrouter`（站点地址与 Key 在插件设置页「额度凭据」填）。
 
-已登记身份、明确降级（官方暂无可核对的公开用量接口，不猜接口、不编数）的订阅/额度类 provider 还包括：百度千帆、科大讯飞 Astron、商汤 SenseNova、京东云 / 华为云 / 天翼云 Token Plan、七牛云、网易有道智云、优刻得、豆包/Trae、CodeBuddy/WorkBuddy、Qoder/Qoder CN、百度 Comate、Cubence（月订阅已停售，只剩存量）、RightCode、YesCode、AICodeMirror、Cursor、Antigravity、Devin/Windsurf、Augment、JetBrains AI、Zed、Replit、Lovable、v0、Perplexity、Amp、Kilo、Venice、硅基流动、PPIO、302.AI、Radius、TypeSafe、Meta、国家超算互联网 SCNet Token Plan（余量只在网页会话可读）、美团 LongCat（资源包余量只在网页会话可读）、快手 KwaiKAT Coding Plan / StreamLake、ModelScope 魔搭（只有免费魔方额度）等；完整登记见 `src/constants.js` 的 `PROVIDER_IDENTITY`。
+已登记身份、明确降级（没有能稳定读到的账户数据，不猜接口、不编数）的 provider 还包括：京东云 Token Plan、Compshare、快手 KwaiKAT Coding Plan 等。已接上账户数据的自定义 provider：PPIO、Venice、Cubence、Radius、YesCode、Kilo、ModelScope（魔粒）、七牛云、v0、Qoder、Qoder CN、Amp、科大讯飞 Astron、Cursor、Trae、CodeBuddy、WorkBuddy、SCNet Token Plan、LongCat、JetBrains AI、Zed、Devin/Windsurf、Augment、Antigravity、Perplexity、硅基流动中国站、硅基流动国际站、Groq、TypeSafe、Lovable、百度千帆、商汤 SenseNova、RightCode、AICodeMirror、百度 Comate、豆包、Replit、华为云 MaaS、优刻得、302.AI、StreamLake、网易有道智云、天翼云 Token Plan、蚂蚁百灵、Cerebras、Azure OpenAI。完整登记见 `src/constants.js` 的 `PROVIDER_IDENTITY`。
 
 ## 为什么不直接把所有管理接口都接上
 
-“有一个管理 API”不等于“可拿当前模型 API Key 去读”。例如 Anthropic 和 xAI 的用量/账单 API 都可能要求单独的组织管理员或管理密钥，有的还要求 team/workspace id；把普通推理密钥发送到这些端点既会失败，也会误导用户配置凭据。插件目前不自动猜测团队标识、不提升权限、不读取网页 Cookie，也不调用写操作。
+“有一个管理 API”不等于“可拿当前模型 API Key 去读”。Anthropic 和 xAI 的账单接口要求单独的 Admin Key 或 Management Key；xAI 的团队 id 由 Management Key 的校验接口取得，不用用户另填。普通推理密钥不会被发到这些端点。能用本机登录或用户粘贴的长效会话稳定读到真实账户数据时，插件只读该会话，不调用写操作，也不把会话写进日志。
 
 后续为某一服务商增加账户数据适配前，必须同时满足：官方稳定文档、只读端点、明确的最小权限凭据、可测试的响应样本、币种/时间范围语义，以及失败时不覆盖旧快照。否则维持“模型与账本 + 明确降级”。
 
@@ -92,3 +99,66 @@ Provider id `mistral`（DSH 预置）。Mistral Vibe 订阅（Pro $14.99/月、M
 ### OpenAI（2026-12-24）
 
 Provider id `openai`（DSH 预置）。OpenAI 没有余额接口，旧版在余额位放的是“$20 减本地记账”的估算值，和账户真实情况无关，已删除。现在按云账单制显示组织本月真实花费：官方 Costs API `GET https://api.openai.com/v1/organization/costs?start_time=<本月 1 日 00:00 UTC>&bucket_width=1d&limit=31`，按 `data[].results[].amount.value` 求和（`currency` 必须为 `usd`），`has_more` 时按 `next_page` 续翻，最多 3 页。该接口只接受组织 Admin Key（`sk-admin-…`，在 platform.openai.com 的 Admin keys 页创建），普通推理 Key 读不了费用，所以单独登记为 `OPENAI_ADMIN_KEY`，在插件设置页「额度凭据」可填，也可以设同名环境变量；Key 只发往 `api.openai.com`、不存储到插件配置、不进错误信息。未配置时信息栏明确提示去哪里填，不显示假 0；401/403/5xx、非 usd 币种、金额非数字、响应无法识别、超出页数都给明确错误并保留上一份成功快照。Costs API 按 UTC 日分桶，月初边界以 UTC 为准，数据可能比控制台晚几分钟。验证程度：按官方 API 参考的字段实现，有端到端桩测试（请求形态、求和、续翻、错误矩阵、保留快照、密钥不泄漏），未用真实 Admin Key 实测。
+
+### 2026-12-24 新接的账户数据
+
+- **Anthropic**：`GET https://api.anthropic.com/v1/organizations/cost_report`，Admin Key，金额是美分，按 UTC 日统计，当天要等日终才出现。
+- **xAI**：Management Key 先校验并取得团队 id，再读预付余额和本周期账单预览，金额是美分。
+- **Baseten**：`GET /v1/billing/usage_summary`，显示 Model APIs 本月花费。
+- **七牛云**：`GET /v4/stat/usage/apikey/cost?type=month`，当前 `sk-` Key 的本月标准价花费，人民币。
+- **PPIO**：`GET /openapi/v1/billing/balance/detail`，`availableBalance` 单位 1/10000 元。
+- **Venice**：`GET /api/v1/api_keys/rate_limits` 的 `balances.USD`。
+- **Cubence**：`GET /api/v1/user/subscription-info` 的 `normal_balance.amount_dollar`。
+- **Radius**：先列组织，再读 `billing/balance` 的 `available`，美元。Key 需要 Billing 权限。
+- **YesCode**：官方安装脚本使用的 `X-API-Key` 余额接口；组织 Key 读当日剩余。
+- **Kilo Code**：官方客户端使用的 `/api/profile/balance`，界面按美元显示。该路径没有单独的公开文档。
+- **ModelScope**：官方 OpenAPI 魔粒余额，信息栏显示魔粒，不换算成人民币。
+- **GitHub Copilot**：VS Code Copilot 客户端使用的 `copilot_internal/user`，显示高级请求月窗口。没有公开文档。
+- **v0**：`GET https://api.v0.dev/v1/user/billing`，复用 `V0_API_KEY`。官方定价把包含的 credits 按美元计。有月度总额且剩余不超过总额时显示月窗口；否则显示剩余 credits。
+- **Qoder / Qoder CN**：官方 CLI 先 `POST /api/v1/jobToken/exchange`，再 `GET /api/v2/quota/usage`。国际站 `openapi.qoder.sh`，中国站 `openapi.qoder.com.cn`。要另配个人访问令牌。`totalUsagePercentage` 按官方 CLI 的规则：0–1 先乘 100。
+- **Amp**：官方 CLI 的 `POST https://ampcode.com/api/internal`，method `userDisplayBalanceInfo`。只认返回文本里的美元余额；只有百分比、没有金额时不显示。这条路径没有公开文档。
+- **科大讯飞 Astron**：官方 CLI `GET https://maas.xfyun.cn/api/v1/gpt-finetune/cli/v1/maas/balance`，CLI 令牌。上游金额单位是分，按 CLI 除以 100 显示为元。推理 Key 读不了。
+
+- **Cursor**：本机 Cursor 登录仍是明文 JWT 时读取；否则用粘贴的 `WorkosCursorSessionToken`。`GET https://cursor.com/api/usage-summary` 显示本月已用百分比。加密后的本地令牌读不了。
+- **Trae**：本机 CLI 登录，或粘贴 Cookie 后先换短期令牌，再读 credits 用量。
+- **CodeBuddy / WorkBuddy**：本机仍是明文的登录文件，或粘贴令牌 / Cookie。国内站和国际站分开。
+- **SCNet Token Plan / LongCat**：粘贴控制台 Cookie，读套餐余量。
+- **JetBrains AI**：读本机 IDE 的额度文件，不联网。
+- **Zed**：粘贴用户 id 和访问令牌，读编辑预测额度。不读系统钥匙串。
+- **Devin / Windsurf**：粘贴会话 JSON；没有会话时才读本机缓存，缓存可能滞后。
+- **Augment**：本机 `~/.augment/session.json`，或粘贴 Cookie / 令牌。
+- **Antigravity**：官方 `agy usage --json`。API Key 登录读不到这份用量。
+- **Perplexity**：粘贴会话 Cookie。部分网络会被网站防护拦住。
+- **硅基流动中国站**：粘贴控制台 Cookie，余额按 10^-12 元换算。
+- **硅基流动国际站**：粘贴 `cloud.siliconflow.com` 的 Cookie，读 `GET /biz-server/api/v1/user/info` 的 `totalBalance`，美元。公开接口 `GET https://api.siliconflow.com/v1/user/info` 现查返回 410。无会话时控制台 307 到登录页。
+- **百度 Comate**：粘贴含 `BDUSS` 的 Cookie，读 `GET https://comate.baidu.com/api/user/agent/balance` 的四桶积分。无 Cookie 时返回 `UNAUTHORIZED`。License 不能读积分。
+- **豆包**：火山引擎 AK/SK 签名调用 `QueryBalanceAcct`，显示 `AvailableBalance`，人民币。这是火山引擎账户余额。
+- **Meta**：`muse usage --json`，或本机 `~/.config/muse/auth.json` 的登录去调 `POST https://api.meta.ai/muse-code/key`。没有 `subs_usage` 时不显示额度。
+- **Replit**：Enterprise Admin 的 `rpl_` Key 读 `GET https://api.replit.com/v1/usage` 的 `totalCostUsd`。这是当前账期的用量成本，不是剩余 credits。无 Key 时该接口返回 401。
+- **华为云 MaaS**：AK/SK 签名读 `GET https://bss.myhuaweicloud.com/v2/accounts/customer-accounts/balances`。显示现金账户金额减去欠费，人民币。这是按量账户余额，不是 Token Plan 剩余 token。没有现金账户时不显示 0。
+- **优刻得**：PublicKey/PrivateKey 签名读 `GetBalance`。优先 `AmountAvailable`，没有该字段时才用 `Amount`。Compshare 的套餐次数不走这个余额。
+- **302.AI**：粘贴 refresh token，先 `POST /api/v1/auth/refresh`，再读 `GET /user/info` 的 `data.balance`，美元。官方文档里的 `/dashboard/balance` 现查返回 404。刷新失败不显示 0。
+- **StreamLake**：粘贴含 `sl-csrf` 的控制台 Cookie，读 `DescribeWalletBalance` 的 `available`。国际站美元，中国站人民币。KwaiKAT 套餐余量不走这个钱包。
+- **网易有道智云**：粘贴含 `thinkflow-session-token` 的 Cookie，读 `/subscription/current` 的 `remainAmount` 和 `/account/overview` 的 `walletBalance`，两者相加，人民币。无会话时返回 403。
+- **天翼云**：粘贴控制台 Cookie，读 `GET /maas/modelService/programming/plan/order/list` 的 `selfDevUsage.usagePercentage`。无会话时返回登录超时。
+- **蚂蚁百灵**：粘贴 `chat.ant-ling.com` 的控制台 Cookie，读 `GET /api/recharge/balance`。优先 `availableBalance`，没有该字段时才用 `balance`，人民币。无会话时返回 `USER_NOT_LOGIN`。模型 Key 读不了。
+- **Cerebras**：粘贴含 `authjs.session-token` 的 Cookie，或只粘贴该 token。先 `ListMyOrganizations` 取唯一的 `PERSONAL` 组织，再读控制台 `getCreditBalanceSummary` 的 `data.available`。这个字段是美分，显示时换成美元。无会话时 GraphQL 返回必须登录。缺 `available` 不显示 0。模型 Key 读不了。
+- **Azure OpenAI**：Entra 服务主体换管理令牌，再 `POST` Cost Management Query，按 `ServiceTier` 和 `MeterSubCategory` 分组。官方文档写明门户用 Service tier = Azure OpenAI 隔离这项花费。只合计这两列里带 Azure OpenAI / Azure Open AI 的行，金额用 `PreTaxCost`，币种用返回的 `Currency`。只写模型名的行（例如 `gpt-5`）不计入，避免把别的 Foundry 模型算进来。204、没有行、或有行但对不上标签时，不显示 0。模型 Key 读不了。
+- **Groq**：粘贴约 30 天有效的 `stytch_session`，每次刷新换成短期 JWT，再合计本月活动花费。不要贴 5 分钟就过期的 JWT。
+- **TypeSafe**：粘贴 `console.typesafe.ai` 的 Cookie，读 `GET /api/billing/overview` 的 `billing.balance`，美元。无会话时该接口返回 401。
+- **Lovable**：官方 `GET /v1/workspaces` 与 `GET /v1/workspaces/{id}/credits/balance`。Key 需要 Business 或 Enterprise，以及 `workspaces:read`。显示 `available_credits`，单位是 credits，不是美元。
+- **Google**：读 `~/.gemini/oauth_creds.json`，必要时用本机已安装的 Gemini CLI 里的 OAuth 客户端和 refresh token 换 access token，再调 `loadCodeAssist` 与 `retrieveUserQuota`。显示剩余比例最低的模型额度。插件源码不保存这份客户端。
+- **百度千帆**：控制台 Cookie 读 `GET https://console.bce.baidu.com/api/qianfan/charge/tokenPlanPersonal/resource`。无会话时该接口 302 到登录页。
+- **商汤 SenseNova**：`POST https://signin.sensecore.cn/oauth2/token` 用 refresh token 换短期令牌，再读 `GET https://platform.sensenova.cn/lite/console/v1/tokenplan/pool-usage`。无令牌时该接口返回 401。
+- **RightCode**：模型 Key 读 `GET https://www.rightapi.ai/account/summary` 的 `balance`，美元。无效 Key 现查返回 401。
+- **AICodeMirror**：控制台 Cookie 读 `GET https://www.aicodemirror.com/api/wallet`。`balance` 与 `bonusBalance` 单位是厘。无会话时返回 401。
+
+以上都有桩测试。没有用真实账号逐家实测。302.AI 官方文档里的 `/dashboard/balance` 现查返回 404，改读控制台 refresh token 和 `/user/info`。Replit 个人账号的 GraphQL 要求 persisted query，没有核对到可用的查询，所以个人账号不接；Enterprise Admin API 已接。DashScope 的配额路径存在，但官方文档没有给出可用普通 Key 读取的余额样本，所以不接。华为云 Token Plan 的剩余 token 仍只在控制台，已接的是按量现金余额。
+
+仍降级的五家，这次按官方文档、控制台前端和同类工具又核了一遍：
+
+- **Google Vertex AI**：促销额度只在控制台 Credits 页。Cloud Billing 的 credits 路径现查返回 404。`generateInsights` 要登录，而且是自然语言分析，不是稳定的花费字段。Cloud Monitoring 的配额是速率上限，不是余额。
+- **NVIDIA NIM**：官方已说明 build.nvidia.com 不再使用 credits，试用按未公开的速率限制。NVCF OpenAPI 没有剩余额度接口。
+- **京东云 Token Plan**：官方写明剩余 Credits 只在控制台「用量统计」。`DescribeAccountAmount` 是云账户现金，不是 Token Plan 剩余额度。JoyBuilder SDK 的接口列表里没有 Token Plan 余量接口。控制台未登录会跳到登录页，前端包拿不到。
+- **Compshare**：官方写明剩余调用次数只在控制台「套餐管理」。UCompShare API 索引没有套餐余量 Action。`cp.compshare.cn` 上任意 `/v1/` 路径在无效 Key 时都返回 401，不能据此认定存在用量接口。MiniMax 积分包不是 Agent Plan 调用次数。
+- **KwaiKAT**：控制台前端能确认的是钱包 `DescribeWalletBalance` 和 `FetchBillingMode`，用量接口给的是 token 明细，不是 Coding Plan 剩余额度。钱包现金不显示成套餐余量。

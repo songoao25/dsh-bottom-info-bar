@@ -179,7 +179,8 @@ checkContains('会话成本走换算口', clientSrc, 'displayMoneyParts(costNati
 checkContains('汇总行走换算口', clientSrc, 'displayMoneyParts(hoverNative,');
 checkContains('账单本月花费走换算口', clientSrc, 'displayMoneyParts(d.currency,');
 checkContains('余额明细走换算口', clientSrc, 'displayMoneyParts(bal.currency,');
-checkContains('余额块总计走换算口', clientSrc, 'const balParts = displayMoneyParts(bal.currency, bal.data.total, null);');
+checkContains('余额块总计走换算口', clientSrc, 'displayMoneyParts(bal.currency, bal.data.total, null)');
+check('魔粒等非货币余额不走货币换算', clientSrc.includes("bal.data.unit") && clientSrc.includes("fmt(bal.data.total, 2) + ' ' + bal.data.unit"), true);
 check('余额块不再用原生符号二选一直出', clientSrc.indexOf("const symbol = bal.currency === 'USD' ? '$' : '¥';") === -1, true);
 checkContains('余额悬停明细与总计同一换算口径', clientSrc, 'return displayMoneyParts(bal.currency, n, null).text;');
 checkContains('订阅余额走换算口（币种随快照，智谱回退 CNY / Vercel USD）', clientSrc, 'displayMoneyParts(subBalCurrency, sub.balance, null)');
