@@ -6608,7 +6608,7 @@ export default {
     }
 
     function activeCurrency(selection) {
-      // 币种跟随活跃模型服务商（与余额账户同源）：deepseek → CNY、openai → USD（估算快照）；
+      // 币种跟随活跃模型服务商（与余额账户同源）：deepseek → CNY、openrouter → USD；
       // 余额快照未就绪时回退已确认模型的定价币种；未确认时返回 null，避免显示错币种
       const sel = selection || modelSelection();
       if (!selectionIsResolved(sel)) return null;

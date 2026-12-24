@@ -47,7 +47,7 @@ Then restart DSH. Refreshing the page is not enough, because plugins load when t
 
 ## Supported providers
 
-Search this page for your provider (Ctrl/Cmd+F). The list comes from the provider registry in `src/constants.js` and [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md) as of v1.41.0: **85 providers**, of which 21 show plan quota, 6 show a balance, 5 show a cloud bill, and 53 have no public account data.
+Search this page for your provider (Ctrl/Cmd+F). The list comes from the provider registry in `src/constants.js` and [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md): **85 providers**, of which 21 show plan quota, 5 show a balance, 6 show a cloud bill, and 53 have no public account data.
 
 The credential column is the variable name the plugin reads. Most of them are the model key you already set in **DSH → Settings → Models**. Keys marked † are extra: put them in **Plugins → bottom-info-bar → Quota credentials**, in DSH's credentials, or in an environment variable with the same name.
 
@@ -86,7 +86,7 @@ The credential column is the variable name the plugin reads. Most of them are th
 
 </details>
 
-### Balance (6)
+### Balance (5)
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -95,9 +95,8 @@ The credential column is the variable name the plugin reads. Most of them are th
 | OpenRouter | Credits left | `OPENROUTER_API_KEY` |
 | StepFun (pay-as-you-go) | Balance | `STEPFUN_API_KEY` |
 | Xiaomi MiMo (pay-as-you-go) | Balance | `XIAOMI_API_KEY` |
-| OpenAI | Estimate, marked as one. OpenAI has no balance API, so this is $20 minus the spend the plugin logged | `OPENAI_API_KEY` |
 
-### Cloud bill (5)
+### Cloud bill (6)
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -106,6 +105,7 @@ The credential column is the variable name the plugin reads. Most of them are th
 | Cloudflare AI Gateway / Workers AI | This month's spend | `CLOUDFLARE_API_KEY` + `CLOUDFLARE_ACCOUNT_ID` |
 | Hugging Face | This month's spend | `HF_TOKEN` |
 | AWS Bedrock | This month's spend | `AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY` |
+| OpenAI | This month's spend for the organization, from OpenAI's Costs API. Needs an Admin key (`sk-admin-…`); a normal API key can't read costs | `OPENAI_ADMIN_KEY` † |
 
 ### No public account data (53)
 
