@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.42.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.41.0...v1.42.0) (2026-12-24)
+
+
+### Features
+
+* show OpenAI's real monthly spend from the Costs API ([#403](https://github.com/songoao25/dsh-bottom-info-bar/issues/403)) ([95a1c3c](https://github.com/songoao25/dsh-bottom-info-bar/commit/95a1c3c0766168a368fab612dc03fb9dd3c579eb))
+
 ## [1.41.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.40.0...v1.41.0) (2026-12-24)
 
 
