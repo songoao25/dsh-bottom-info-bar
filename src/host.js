@@ -2328,6 +2328,31 @@ function parseHuggingFaceBilling(body) {
   if (used == null || included == null) return null
   return Math.round(Math.max(0, used - included) / 1e7) / 100
 }
+// OpenAI Costs API 一页：{ object:'page', data:[{ start_time, end_time, results:[{ amount:{ value, currency } }] }], has_more, next_page }。
+// 只认 usd（组织账单币种）；出现别的币种或坏金额整页判失败，不拿混币种数字相加。
+// 某天无花费时 results 为空数组，按 0 计。
+function parseOpenAICostsPage(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body) || !Array.isArray(body.data)) return null
+  let spend = 0
+  for (const bucket of body.data) {
+    if (!bucket || typeof bucket !== 'object' || !Array.isArray(bucket.results)) return null
+    for (const result of bucket.results) {
+      const amount = result && result.amount
+      if (!amount || typeof amount !== 'object') return null
+      if (typeof amount.currency !== 'string' || amount.currency.toLowerCase() !== 'usd') return null
+      const value = typeof amount.value === 'number' ? amount.value : (typeof amount.value === 'string' && amount.value.trim() !== '' ? Number(amount.value) : NaN)
+      if (!isFinite(value)) return null
+      spend += value
+    }
+  }
+  const nextPage = body.has_more === true && typeof body.next_page === 'string' && body.next_page.length > 0 ? body.next_page : null
+  return { spend: spend, nextPage: nextPage }
+}
+// 本月第一天 00:00 UTC（Unix 秒）：OpenAI 账单按 UTC 自然月结算
+function utcMonthStartSeconds(nowMs) {
+  const d = new Date(typeof nowMs === 'number' ? nowMs : Date.now())
+  return Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1, 0, 0, 0, 0) / 1000)
+}
 // 每日免费额度零点重置时刻（UTC 午夜；Cloudflare 免费额度按 UTC 日重置）
 function nextUtcMidnightMs(nowMs) {
   const d = new Date(typeof nowMs === 'number' ? nowMs : Date.now())
@@ -3612,12 +3637,11 @@ export default {
       };
     }
 
-    // ---------- 服务商适配器（余额仅 DeepSeek 真实 API；OpenAI 为记账回退估算） ----------
+    // ---------- 服务商适配器（余额一律来自服务商真实接口或宿主账号服务，不做估算） ----------
     const PROVIDERS = {
       deepseek: {
         id: 'deepseek', displayName: 'DeepSeek', credential: 'DEEPSEEK_API_KEY',
         balanceAPI: 'https://api.deepseek.com/user/balance',
-        estimate: false,
         parseBalance: parseBalanceInfos,
       },
       // DSH 桌面端内置 DeepSeek 账号：与上面 API Key 路是同一品牌的**两条通道**，账户键刻意分开 ——
@@ -3626,33 +3650,23 @@ export default {
       'deepseek-account': {
         id: 'deepseek-account', displayName: 'DeepSeek', credential: null, currency: 'CNY',
         balanceAPI: null,
-        estimate: false,
         platformBalance: function () { return fetchDeepSeekAccountBalance(); },
-      },
-      openai: {
-        id: 'openai', displayName: 'OpenAI', credential: 'OPENAI_API_KEY',
-        balanceAPI: null, // 无公开余额 API → 记账回退
-        estimate: true,
-        initialTopUp: 20, // USD 起始充值额（内存态）
       },
       // v1.6 T3：moonshotai（Kimi）余额适配器
       moonshotai: {
         id: 'moonshotai', displayName: 'Moonshot AI', credential: 'MOONSHOT_API_KEY',
         balanceAPI: 'https://api.moonshot.ai/v1/users/me/balance',
-        estimate: false,
         parseBalance: function (body) { return parseBalanceInfos(body, ['USD', 'CNY']); },
       },
       'moonshotai-cn': {
         id: 'moonshotai-cn', displayName: 'Moonshot AI CN', credential: 'MOONSHOT_API_KEY',
         balanceAPI: 'https://api.moonshot.cn/v1/users/me/balance',
-        estimate: false,
         parseBalance: function (body) { return parseBalanceInfos(body, ['CNY', 'USD']); },
       },
       // v1.6 T4：openrouter 余额适配器
       openrouter: {
         id: 'openrouter', displayName: 'OpenRouter', credential: 'OPENROUTER_API_KEY',
         balanceAPI: 'https://openrouter.ai/api/v1/credits',
-        estimate: false,
         parseBalance: function (body) {
           // 官方 GET /api/v1/credits：data.total_credits / data.total_usage，
           // 余额 = 两者之差（旧 data.credits 形态保留兜底）。
@@ -3675,7 +3689,6 @@ export default {
       stepfun: {
         id: 'stepfun', displayName: 'StepFun', credential: 'STEPFUN_API_KEY',
         balanceAPI: 'https://api.stepfun.com/v1/accounts',
-        estimate: false,
         parseBalance: function (body) {
           // 官方文档：balance 为可用余额（CNY），total_cash_balance/total_voucher_balance/type
           // 注意：官方文档无 token_plan 字段，不要解析
@@ -3699,7 +3712,6 @@ export default {
       xiaomi: {
         id: 'xiaomi', displayName: t('ui.xiaomiMiMo'), credential: 'XIAOMI_API_KEY', currency: 'CNY',
         balanceAPI: 'https://api.xiaomimimo.com/v1/platform/balance',
-        estimate: false,
         parseBalance: parseXiaomiPaygBalance,
       },
     };
@@ -3753,19 +3765,6 @@ export default {
       return accountForProvider(r.provider);
     }
 
-    // v1.6：providerSpend 改为按 recordAccount === pid 过滤（修复 deepseek-official 记录不计入 deepseek 的旧问题）
-    // Account totals are queried from the disk index; no history scan for balance refresh.
-    // 异步实现（issue #260）：账本在 worker 线程里，主线程不再同步查询 sqlite。
-    async function providerSpend(providerId) {
-      if (!ledger && !(await waitForLedger(3000))) return 0;
-      try {
-        const total = await ledger.providerSpend(providerId);
-        return typeof total === 'number' ? total : 0;
-      } catch (err) {
-        return 0;
-      }
-    }
-
     const balanceSeq = Object.create(null); // 每 provider 刷新序号：仅最新一次请求可写入快照，防慢请求覆盖新数据
     const balanceInFlight = Object.create(null); // 普通周期刷新并发去重；force 刷新可主动 supersede 旧请求
 
@@ -3788,13 +3787,11 @@ export default {
       }
     }
 
-    // 取余额有且只有三种互斥方式，判定只写在这一处（refreshProviderBalance 只负责分发）：
+    // 取余额有且只有两种互斥方式，判定只写在这一处（refreshProviderBalance 只负责分发）：
     //   platform  宿主账号服务：既没有凭据也没有 HTTP（桌面端内置账号）
-    //   estimate  记账回退：估算余额 = 起始充值额 - 累计花费（无公开余额接口的服务商）
     //   http      凭据 + HTTP：本文件里最常规的一路
     function balanceSourceKind(prov) {
       if (typeof prov.platformBalance === 'function') return 'platform';
-      if (!prov.balanceAPI) return 'estimate';
       return 'http';
     }
 
@@ -3807,22 +3804,6 @@ export default {
       const seq = (balanceSeq[pid] || 0) + 1;
       balanceSeq[pid] = seq;
       const source = balanceSourceKind(prov);
-      if (source === 'estimate') {
-        // 记账回退：估算余额 = 起始充值额 - 累计花费（账本在 worker 里，等异步结果）
-        const estimateTask = (async function () {
-          const spend = await providerSpend(pid);
-          if (balanceSeq[pid] !== seq) return;
-          const total = Math.max(0, prov.initialTopUp - spend);
-          balances[pid] = { data: { currency: 'USD', total: total, granted: 0, toppedUp: prov.initialTopUp }, fetchedAt: Date.now(), error: null };
-        })();
-        balanceInFlight[pid] = estimateTask;
-        estimateTask.then(function () {
-          if (balanceInFlight[pid] === estimateTask) balanceInFlight[pid] = null;
-        }, function () {
-          if (balanceInFlight[pid] === estimateTask) balanceInFlight[pid] = null;
-        });
-        return estimateTask;
-      }
       // 返回本次刷新 Promise：强制刷新路径（客户端打开页面）需等待最新结果落快照后再返回
       const task = (async function () {
         if (source === 'platform') {
@@ -5565,6 +5546,35 @@ export default {
       }
     }
 
+    // OpenAI 本月真实花费：官方 Costs API，只接受 Admin API Key（推理 Key 会 401/403）。
+    // 一天一个桶，limit=31 一页就能盖住整月；has_more 时按 next_page 续翻，最多 3 页防失控。
+    const OPENAI_COSTS_MAX_PAGES = 3;
+    async function fetchOpenAIBilling() {
+      const key = await resolveCredentialValue('OPENAI_ADMIN_KEY');
+      if (!key) return { error: { kind: 'no-key', code: 'billing.openai-not-configured', message: t('error.billing.openai-not-configured') } };
+      try {
+        const base = 'https://api.openai.com/v1/organization/costs?start_time=' + utcMonthStartSeconds() + '&bucket_width=1d&limit=31';
+        let spend = 0;
+        let page = null;
+        for (let i = 0; i < OPENAI_COSTS_MAX_PAGES; i++) {
+          const res = await fetch(page ? base + '&page=' + encodeURIComponent(page) : base, {
+            headers: { Authorization: 'Bearer ' + key },
+            signal: timeoutSignal(HTTP_TIMEOUT_MS),
+          });
+          if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+          const parsed = parseOpenAICostsPage(await res.json());
+          if (!parsed) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+          spend += parsed.spend;
+          page = parsed.nextPage;
+          if (!page) break;
+        }
+        if (page) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+        return { data: { kind: 'billing', spend: Math.round(Math.max(0, spend) * 100) / 100, currency: 'USD', note: t('host.actualMonthlyBillFromOpenAI') } };
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+
     // 订阅 no-key 错误统一补「引导参数」（2026-11-12）：client 据此在信息栏显示配置引导。
     // setup:'plugin' = 该服务商在 CREDENTIAL_CATALOG 里有 inline 专属凭据 → 引导到插件设置 → 额度凭据，
     //                    凭据名以字典键列表下发（client 翻译，品牌/术语不硬编码）；
@@ -5715,6 +5725,8 @@ export default {
       'amazon-bedrock': { fetch: fetchBedrockBilling },
       cloudflare: { fetch: fetchCloudflareBilling }, // cloudflare-ai-gateway / cloudflare-workers-ai 共用
       huggingface: { fetch: fetchHuggingFaceBilling },
+      // Admin Key 是插件设置页专属凭据：缺失时按目录注入 setup:'plugin'，信息栏直接给填写路径。
+      openai: { fetch: function () { return fetchOpenAIBilling().then(function (r) { return annotateSubscriptionNoKey('openai', r); }); } },
     };
 
     // 两套快照引擎实例：订阅制与账单制各一个，状态完全隔离（地区隔离、互不串扰的语义不变），
@@ -6220,7 +6232,6 @@ export default {
       return {
         provider: prov.id,
         displayName: prov.displayName,
-        estimate: !!prov.estimate,
         currency: snap.data ? snap.data.currency : (prov.currency || (prov.id === 'deepseek' ? 'CNY' : 'USD')),
         data: snap.data,
         fetchedAt: snap.fetchedAt,

@@ -97,7 +97,7 @@ check('订阅源映射：openai-codex → codex', subscriptionSourceFor('openai-
 check('订阅源映射：chatgpt → codex', subscriptionSourceFor('chatgpt'), 'codex');
 check('订阅源映射：deepseek → null', subscriptionSourceFor('deepseek'), null);
 check('provider=deepseek → balance', detectBillingMode('deepseek', 'auto').mode, 'balance');
-check('provider=openai → balance', detectBillingMode('openai', 'auto').mode, 'balance');
+check('provider=openai → billing（无余额接口，走官方 Costs API 本月花费）', detectBillingMode('openai', 'auto').mode, 'billing');
 check('provider=openrouter → balance', detectBillingMode('openrouter', 'auto').mode, 'balance');
 check('provider=xiaomi（按量）→ balance', detectBillingMode('xiaomi', 'auto').mode, 'balance');
 // v1.7 FR-14：云账单型 provider → billing（互斥第三态）
@@ -150,7 +150,7 @@ check('订阅 provider 集合配置正确', JSON.stringify(SUBSCRIPTION_PROVIDER
   // 2026-12-19 全量清仓：ZenMux/NanoGPT/Synthetic/Ollama Cloud/通用网关
   'zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'ollama',
   'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter', 'vercel-ai-gateway', 'fireworks-nexus', 'nexus', 'mistral']));
-check('账单 provider 集合配置正确', JSON.stringify(BILLING_PROVIDERS), JSON.stringify(['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface']));
+check('账单 provider 集合配置正确', JSON.stringify(BILLING_PROVIDERS), JSON.stringify(['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface', 'openai']));
 check('provider=huggingface → billing', detectBillingMode('huggingface', 'auto').mode, 'billing');
 
 check('窗口标签表配置正确', JSON.stringify(WINDOW_LABELS), JSON.stringify({ five_hour: '5 小时', seven_day: '周', monthly: '月' }));

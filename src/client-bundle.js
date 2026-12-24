@@ -5222,6 +5222,7 @@ module.exports = {
         if (provider === 'amazon-bedrock') return 'AWS Bedrock';
         if (provider === 'cloudflare-ai-gateway' || provider === 'cloudflare-workers-ai') return 'Cloudflare';
         if (provider === 'huggingface') return 'Hugging Face';
+        if (provider === 'openai') return 'OpenAI';
         return t('ui.cloudBilling');
       }
 
@@ -5348,9 +5349,7 @@ module.exports = {
           // 与会话花费一致），换算过的金额带 ~。
           const balParts = displayMoneyParts(bal.currency, bal.data.total, null);
           const symbol = balParts.symbol;
-          const balTitle = bal.estimate
-            ? t('ui.estimatedBalance', { symbol: symbol, value: balParts.text })
-            : t('ui.balance', { symbol: symbol, value: balParts.text });
+          const balTitle = t('ui.balance', { symbol: symbol, value: balParts.text });
           // 悬停明细：赠金为正时在总计下面补「充值余额 / 赠金余额」两行（2026-10-07 拍板）。
           // 原生 title 里的换行符由浏览器渲染成多行；不展开时与老版本逐字一致。
           // 明细行与总计用同一换算口径，避免总计已换算、明细仍是原生币种。
@@ -5361,7 +5360,6 @@ module.exports = {
             groups.push(fieldSpan('balance', 'bal', React.createElement('span', { title: balHoverTitle },
               metric(t('ui.balance.pushBalanceGroups'), symbol + balParts.text, alertActive ? 'bi-alert-num' : ''),
               alertActive ? React.createElement('span', { className: 'bi-low-status' }, t('ui.low')) : null,
-              bal.estimate ? React.createElement('span', { className: 'bi-muted' }, t('ui.estimated')) : null,
             )));
           }
           // host 快照失败（bal.error）或本次 RPC 失败（errors.balance）→ 均保留旧数据 + 降级标记
@@ -5675,6 +5673,21 @@ module.exports = {
         return t('ui.billingIsTemporarilyUnavailableCheck', { serviceName: serviceName });
       }
 
+      // 账单制「配置引导」：与订阅制同一套 host 注入参数（params.setup / credentialKeys），
+      // 只有需要插件页专属凭据的账单源（OpenAI Admin Key）才有；其余仍走原"刷新失败"降级。
+      function billingSetupHint(error) {
+        if (!error || error.kind !== 'no-key') return null;
+        const params = error.params || {};
+        if (params.setup !== 'plugin') return null;
+        const keys = Array.isArray(params.credentialKeys) ? params.credentialKeys.filter(function (k) { return typeof k === 'string' && k.length > 0; }) : [];
+        const serviceName = billingServiceName(visibleBillingMode && visibleBillingMode.provider);
+        const credential = keys.length > 0 ? keys.map(function (k) { return t(k); }).join(' / ') : serviceName;
+        return {
+          title: t('ui.billingCredentialSetupTitle', { serviceName: serviceName, credential: credential }),
+          text: t('ui.billingCredentialSetupText', { serviceName: serviceName, credential: credential }),
+        };
+      }
+
       function pushBillingGroups(groups, trailingErrorGroups) {
         pushIdentityGroups(groups, 'billingServiceGroup', billingProviderGroup);
         const bill = renderedState.billing;
@@ -5689,6 +5702,12 @@ module.exports = {
         const d = bill.data;
         const hasSpend = !!(d && (d.currentPeriodSpend != null || d.usage != null));
         if (bill.error && !hasSpend) {
+          const setupHint = billingSetupHint(bill.error);
+          if (setupHint) {
+            trailingErrorGroups.push(fieldSpan('noKeyHint', 'nokey',
+              React.createElement('span', { className: 'bi-err', title: setupHint.title }, setupHint.text)));
+            return;
+          }
           trailingErrorGroups.push(fieldSpan('refreshFailure', 'billstale',
             React.createElement('span', { className: 'bi-stale', title: billingFailureHint(bill.error, bill.type || (visibleBillingMode && visibleBillingMode.provider)) }, t('ui.refreshFailed'))));
           return;

@@ -94,8 +94,7 @@ check('状态语义色变量保持三套成对（零回归基线不动）', clie
   && clientSrc.includes('--bi-state-alert: #ff6961')
   && clientSrc.includes('--bi-state-price-low: #087f5b')
   && clientSrc.includes('--bi-state-price-low: #86efac'), true);
-check('文字标签保留（低/估算），颜色永不是唯一信息载体', clientSrc.includes("className: 'bi-low-status' }, t('ui.low')")
-  && clientSrc.includes("t('ui.estimated')"), true);
+check('文字标签保留（低），颜色永不是唯一信息载体', clientSrc.includes("className: 'bi-low-status' }, t('ui.low')"), true);
 
 // ---------- ④ 字段注册表一致性（宿主白名单 = 客户端渲染 = 设置页） ----------
 check('注册表非空且 id 稳定唯一', Array.isArray(FIELD_REGISTRY) && FIELD_REGISTRY.length >= 25
