@@ -67,7 +67,7 @@ globalThis.fetch = async function (url, options) {
     status: desc.status,
     headers: { get: (name) => headers[String(name).toLowerCase()] || headers[name] || null },
     json: async () => { if (desc.badJson) throw new SyntaxError('bad'); return desc.body },
-    text: async () => JSON.stringify(desc.body),
+    text: async () => (typeof desc.rawText === 'string' ? desc.rawText : JSON.stringify(desc.body)),
   }
 }
 
@@ -779,6 +779,56 @@ await withPlugin({ ANTLING_SESSION_COOKIE: 'sid=antling-TESTONLY' }, async (h) =
 await withPlugin({}, async (h) => {
   const r = await rpc(h, 'getBalanceSnapshot', sel('ant-ling'))
   check('蚂蚁百灵无 Cookie 不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+
+const cerebrasChunk = 'createServerReference)("408e90ab64b4d16f7d5c6886a1b6fd7d91d18ba753",o.callServer,void 0,o.findSourceMapURL,"getBillingSnapshot");createServerReference)("40d090d5915a4f48eefcbf8cd24008eb3f53cb8846",t.callServer,void 0,t.findSourceMapURL,"getCreditBalanceSummary");'
+function cerebrasFlight(payload) {
+  return '0:{"a":"$@1"}\n1:' + JSON.stringify(payload) + '\n'
+}
+handler = (e) => {
+  if (e.hostname !== 'cloud.cerebras.ai') return { status: 404, body: {} }
+  if (e.url.indexOf('/api/graphql') >= 0) {
+    return { status: 200, body: { data: { ListMyOrganizations: [{ id: 'org_personal', name: 'Personal', organizationType: 'PERSONAL' }] } } }
+  }
+  if (e.url.indexOf('/_next/static/chunks/') >= 0) return { status: 200, body: {}, rawText: cerebrasChunk }
+  if ((e.options.method || 'GET') === 'POST') {
+    const action = e.options.headers && (e.options.headers['Next-Action'] || e.options.headers['next-action'])
+    if (action === '408e90ab64b4d16f7d5c6886a1b6fd7d91d18ba753') return { status: 200, body: {}, rawText: cerebrasFlight({ ok: true, customerId: 'cus_test' }) }
+    if (action === '40d090d5915a4f48eefcbf8cd24008eb3f53cb8846') return { status: 200, body: {}, rawText: cerebrasFlight({ ok: true, data: { available: 1250 } }) }
+  }
+  return { status: 200, body: {}, rawText: '<html><script src="/_next/static/chunks/billing.js"></script></html>' }
+}
+await withPlugin({ CEREBRAS_SESSION_COOKIE: 'authjs.session-token=cerebras-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('cerebras'))
+  check('Cerebras 显示预付余额 12.5 美元', r && r.data && r.data.total === 12.5 && r.data.currency === 'USD', r && r.data)
+})
+handler = (e) => e.hostname === 'cloud.cerebras.ai' && e.url.indexOf('/api/graphql') >= 0
+  ? { status: 200, body: { errors: [{ message: 'You must be logged in to access this API.' }], data: null } }
+  : { status: 404, body: {} }
+await withPlugin({ CEREBRAS_SESSION_COOKIE: 'authjs.session-token=cerebras-expired-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('cerebras'))
+  check('Cerebras 未登录不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+handler = (e) => {
+  if (e.hostname !== 'cloud.cerebras.ai') return { status: 404, body: {} }
+  if (e.url.indexOf('/api/graphql') >= 0) {
+    return { status: 200, body: { data: { ListMyOrganizations: [{ id: 'org_personal', name: 'Personal', organizationType: 'PERSONAL' }] } } }
+  }
+  if (e.url.indexOf('/_next/static/chunks/') >= 0) return { status: 200, body: {}, rawText: cerebrasChunk }
+  if ((e.options.method || 'GET') === 'POST') {
+    const action = e.options.headers && (e.options.headers['Next-Action'] || e.options.headers['next-action'])
+    if (action === '408e90ab64b4d16f7d5c6886a1b6fd7d91d18ba753') return { status: 200, body: {}, rawText: cerebrasFlight({ ok: true, customerId: 'cus_test' }) }
+    if (action === '40d090d5915a4f48eefcbf8cd24008eb3f53cb8846') return { status: 200, body: {}, rawText: cerebrasFlight({ ok: true, data: {} }) }
+  }
+  return { status: 200, body: {}, rawText: '<html><script src="/_next/static/chunks/billing.js"></script></html>' }
+}
+await withPlugin({ CEREBRAS_SESSION_COOKIE: 'authjs.session-token=cerebras-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('cerebras'))
+  check('Cerebras 缺 available 不编 0', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('cerebras'))
+  check('Cerebras 无 Cookie 不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
 })
 
 check('客户端账单品牌名已接上', clientSrc.includes("if (provider === 'anthropic') return 'Anthropic';") && clientSrc.includes("if (provider === 'github-copilot') return 'GitHub Copilot';") && clientSrc.includes("if (provider === 'v0') return 'v0';") && clientSrc.includes("if (provider === 'qoder-cn') return 'Qoder CN';") && clientSrc.includes("if (provider === 'cursor') return 'Cursor';") && clientSrc.includes("if (provider === 'groq') return 'Groq';") && clientSrc.includes("if (provider === 'replit') return 'Replit';"))

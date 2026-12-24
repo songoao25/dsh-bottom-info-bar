@@ -973,6 +973,17 @@ export const CREDENTIAL_CATALOG = [
     ],
   },
   {
+    id: 'cerebras',
+    label: 'Cerebras',
+    mode: 'balance',
+    providers: ['cerebras'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'CEREBRAS_SESSION_COOKIE', labelKey: 'ui.credentialCerebrasCookieLabel', hintKey: 'ui.credentialCerebrasCookieHint', inline: true, session: true },
+    ],
+  },
+  {
     id: 'amazon-bedrock',
     label: 'AWS Bedrock',
     mode: 'billing',

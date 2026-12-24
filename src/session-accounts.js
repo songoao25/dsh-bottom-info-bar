@@ -1188,6 +1188,70 @@ export function parseAntLingBalance(body) {
   return { currency: 'CNY', total: total }
 }
 
+// Cerebras 控制台 Next.js flight 响应。成功结果在 `1:` 这一行。解析失败返回 null。
+export function parseCerebrasFlight(text) {
+  if (typeof text !== 'string' || text.length === 0) return null
+  const lines = text.split(/\r?\n/)
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (trimmed.indexOf('1:') !== 0) continue
+    try { return JSON.parse(trimmed.slice(2)) } catch (err) { return null }
+  }
+  return null
+}
+
+// ListMyOrganizations。只接受恰好一个 PERSONAL 组织，多个或没有都不猜。
+export function parseCerebrasPersonalOrg(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  if (Array.isArray(body.errors) && body.errors.length > 0) return null
+  const list = body.data && Array.isArray(body.data.ListMyOrganizations) ? body.data.ListMyOrganizations : null
+  if (!list) return null
+  const personal = []
+  for (const org of list) {
+    if (!org || typeof org !== 'object') continue
+    if (org.organizationType !== 'PERSONAL') continue
+    if (typeof org.id !== 'string' || org.id.length === 0) continue
+    personal.push(org.id)
+  }
+  if (personal.length !== 1) return null
+  return personal[0]
+}
+
+export function cerebrasLoginRequired(body) {
+  if (!body || !Array.isArray(body.errors)) return false
+  return body.errors.some(function (err) {
+    return err && typeof err.message === 'string' && err.message.indexOf('logged in') >= 0
+  })
+}
+
+// getBillingSnapshot 的 customerId。没有这个字段时返回 null，不编造。
+export function parseCerebrasCustomerId(flight) {
+  if (!flight || typeof flight !== 'object' || Array.isArray(flight)) return null
+  if (flight.ok === false) return null
+  return typeof flight.customerId === 'string' && flight.customerId.length > 0 ? flight.customerId : null
+}
+
+// getCreditBalanceSummary。控制台把 data.available 按美分显示，这里换成美元。
+// 缺 available 时返回 null，不写成 0。字段存在且为 0 时才显示 0。
+export function parseCerebrasCreditBalance(flight) {
+  if (!flight || typeof flight !== 'object' || Array.isArray(flight)) return null
+  if (flight.ok !== true || !flight.data || typeof flight.data !== 'object' || Array.isArray(flight.data)) return null
+  if (!Object.prototype.hasOwnProperty.call(flight.data, 'available')) return null
+  const cents = signedAmount(flight.data.available)
+  if (cents == null) return null
+  return { currency: 'USD', total: cents / 100 }
+}
+
+export function cerebrasActionId(source, name) {
+  if (typeof source !== 'string' || typeof name !== 'string' || name.length === 0) return null
+  const needle = 'findSourceMapURL,"' + name + '"'
+  const at = source.indexOf(needle)
+  if (at < 0) return null
+  const head = source.slice(Math.max(0, at - 180), at)
+  const match = /createServerReference\)\("([0-9a-f]{40,})"[^"]*$/.exec(head)
+  return match ? match[1] : null
+}
+
 export function cookieValue(cookie, name) {
   if (typeof cookie !== 'string' || typeof name !== 'string' || name.length === 0) return null
   const parts = cookie.split(';')

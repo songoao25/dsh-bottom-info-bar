@@ -47,14 +47,14 @@ dsh plugin --profile web add dsh-bottom-info-bar
 
 ## 支持的服务商
 
-按 Ctrl/Cmd+F 搜你的服务商。名单取自 `src/constants.js` 里的服务商登记表和 [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md)：**共 89 家**，套餐额度 43 家、余额 27 家、云账单 12 家、无公开账户数据 7 家。
+按 Ctrl/Cmd+F 搜你的服务商。名单取自 `src/constants.js` 里的服务商登记表和 [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md)：**共 89 家**，套餐额度 43 家、余额 28 家、云账单 12 家、无公开账户数据 6 家。
 
 「凭据」一列是插件读取的变量名，大多就是你在 **DSH → 设置 → 模型** 里已经填过的模型 Key。带 † 的要另外准备：填在 **插件 → bottom-info-bar → 额度凭据**，或 DSH 凭据、同名环境变量里。
 
 ### 套餐额度（43）
 
 <details>
-<summary>展开全部 42 家</summary>
+<summary>展开全部 43 家</summary>
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
@@ -123,7 +123,7 @@ dsh plugin --profile web add dsh-bottom-info-bar
 
 </details>
 
-### 余额（27）
+### 余额（28）
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
@@ -154,6 +154,7 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | StreamLake | 按量钱包余额 | `STREAMLAKE_SESSION_COOKIE` † |
 | 网易有道智云 | 本期套餐剩余额度加加油包余额，人民币 | `YOUDAO_SESSION_COOKIE` † |
 | 蚂蚁百灵 | 可用余额，人民币 | `ANTLING_SESSION_COOKIE` † |
+| Cerebras | 预付余额，美元 | `CEREBRAS_SESSION_COOKIE` † |
 
 ### 云账单（12）
 
@@ -172,18 +173,17 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | Groq | 控制台活动记录里的本月花费 | `GROQ_SESSION_TOKEN` † |
 | Replit | 本账期用量成本，未扣 credits。要用 Enterprise Admin 的 `rpl_` Key | `REPLIT_ADMIN_KEY` † |
 
-### 无公开账户数据（7）
+### 无公开账户数据（6）
 
 这些服务商插件认得，但没有能稳定读到的用量或余额路径。信息栏显示模型和本地记的花费，并写明「无公开账户数据」，不会显示编出来的 0%。哪家放出只读用量接口，就挪到上面的表里。
 
 <details>
-<summary>展开全部 7 家</summary>
+<summary>展开全部 6 家</summary>
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
 | Google Vertex AI | 模型 + 本地花费 | — |
 | Azure OpenAI | 模型 + 本地花费 | — |
-| Cerebras | 模型 + 本地花费 | — |
 | NVIDIA NIM | 模型 + 本地花费 | — |
 | 京东云 Token Plan | 模型 + 本地花费 | — |
 | Compshare | 模型 + 本地花费 | — |
