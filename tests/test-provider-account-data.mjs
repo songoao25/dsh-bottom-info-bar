@@ -755,6 +755,32 @@ await withPlugin({}, async (h) => {
   check('天翼云无 Cookie 不编额度', r && !(r.windows && r.windows.length) && r.error, r)
 })
 
+handler = (e) => e.hostname === 'chat.ant-ling.com'
+  ? { status: 200, body: { success: true, data: { balance: '8.00', availableBalance: '12.50' } } }
+  : { status: 404, body: {} }
+await withPlugin({ ANTLING_SESSION_COOKIE: 'sid=antling-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('ant-ling'))
+  check('蚂蚁百灵显示可用余额 12.5 元', r && r.data && r.data.total === 12.5 && r.data.currency === 'CNY', r && r.data)
+})
+handler = (e) => e.hostname === 'chat.ant-ling.com'
+  ? { status: 200, body: { success: false, errorCode: 'USER_NOT_LOGIN' } }
+  : { status: 404, body: {} }
+await withPlugin({ ANTLING_SESSION_COOKIE: 'sid=antling-expired-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('ant-ling'))
+  check('蚂蚁百灵未登录不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+handler = (e) => e.hostname === 'chat.ant-ling.com'
+  ? { status: 200, body: { success: true, data: { giftBalance: '3.00' } } }
+  : { status: 404, body: {} }
+await withPlugin({ ANTLING_SESSION_COOKIE: 'sid=antling-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('ant-ling'))
+  check('蚂蚁百灵缺余额字段不编 0', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('ant-ling'))
+  check('蚂蚁百灵无 Cookie 不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+
 check('客户端账单品牌名已接上', clientSrc.includes("if (provider === 'anthropic') return 'Anthropic';") && clientSrc.includes("if (provider === 'github-copilot') return 'GitHub Copilot';") && clientSrc.includes("if (provider === 'v0') return 'v0';") && clientSrc.includes("if (provider === 'qoder-cn') return 'Qoder CN';") && clientSrc.includes("if (provider === 'cursor') return 'Cursor';") && clientSrc.includes("if (provider === 'groq') return 'Groq';") && clientSrc.includes("if (provider === 'replit') return 'Replit';"))
 check('客户端能显示魔粒单位', clientSrc.includes('bal.data.unit'))
 

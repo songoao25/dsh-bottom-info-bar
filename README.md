@@ -47,7 +47,7 @@ Then restart DSH. Refreshing the page is not enough, because plugins load when t
 
 ## Supported providers
 
-Search this page for your provider (Ctrl/Cmd+F). The list comes from the provider registry in `src/constants.js` and [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md): **89 providers**, of which 43 show plan quota, 26 show a balance, 12 show a cloud bill, and 8 have no public account data.
+Search this page for your provider (Ctrl/Cmd+F). The list comes from the provider registry in `src/constants.js` and [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md): **89 providers**, of which 43 show plan quota, 27 show a balance, 12 show a cloud bill, and 7 have no public account data.
 
 The credential column is the variable name the plugin reads. Most of them are the model key you already set in **DSH → Settings → Models**. Keys marked † are extra: put them in **Plugins → bottom-info-bar → Quota credentials**, in DSH's credentials, or in an environment variable with the same name.
 
@@ -123,7 +123,7 @@ The credential column is the variable name the plugin reads. Most of them are th
 
 </details>
 
-### Balance (26)
+### Balance (27)
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -153,6 +153,7 @@ The credential column is the variable name the plugin reads. Most of them are th
 | 302.AI | Account balance in dollars | `AI302_REFRESH_TOKEN` † |
 | StreamLake | Pay-as-you-go wallet balance | `STREAMLAKE_SESSION_COOKIE` † |
 | Youdao Zhiyun | This period's remaining plan quota plus booster balance, in yuan | `YOUDAO_SESSION_COOKIE` † |
+| Ant Ling | Available balance, in yuan | `ANTLING_SESSION_COOKIE` † |
 
 ### Cloud bill (12)
 
@@ -171,12 +172,12 @@ The credential column is the variable name the plugin reads. Most of them are th
 | Groq | This month's spend from the console activity log | `GROQ_SESSION_TOKEN` † |
 | Replit | This billing period's usage cost, before credits. Needs an Enterprise Admin `rpl_` key | `REPLIT_ADMIN_KEY` † |
 
-### No public account data (8)
+### No public account data (7)
 
 The plugin recognizes these, but they have no usage or balance path that can be read stably. The bar shows the model and your local spend, and says "no public account data". It never shows a made-up 0%. If one of them publishes a read-only usage API, it moves up into the tables above.
 
 <details>
-<summary>Show all 8</summary>
+<summary>Show all 7</summary>
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -184,7 +185,6 @@ The plugin recognizes these, but they have no usage or balance path that can be 
 | Azure OpenAI | Model + local spend | — |
 | Cerebras | Model + local spend | — |
 | NVIDIA NIM | Model + local spend | — |
-| Ant Ling | Model + local spend | — |
 | JD Cloud Token Plan | Model + local spend | — |
 | Compshare | Model + local spend | — |
 | KwaiKAT | Model + local spend | — |

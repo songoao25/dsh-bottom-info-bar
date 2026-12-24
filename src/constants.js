@@ -962,6 +962,17 @@ export const CREDENTIAL_CATALOG = [
     ],
   },
   {
+    id: 'ant-ling',
+    label: 'Ant Ling',
+    mode: 'balance',
+    providers: ['ant-ling'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'ANTLING_SESSION_COOKIE', labelKey: 'ui.credentialAntLingCookieLabel', hintKey: 'ui.credentialAntLingCookieHint', inline: true, session: true },
+    ],
+  },
+  {
     id: 'amazon-bedrock',
     label: 'AWS Bedrock',
     mode: 'billing',
