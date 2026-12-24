@@ -3746,6 +3746,14 @@ export default {
         id: 'modelscope', displayName: 'ModelScope', credential: 'MODELSCOPE_API_KEY',
         platformBalance: function () { return fetchModelScopeBalance(); },
       },
+      amp: {
+        id: 'amp', displayName: 'Amp', credential: 'AMP_API_KEY',
+        platformBalance: function () { return fetchAmpBalance(); },
+      },
+      xfyun: {
+        id: 'xfyun', displayName: 'iFLYTEK Astron', credential: 'XFYUN_CLI_TOKEN',
+        platformBalance: function () { return fetchXfyunBalance(); },
+      },
     };
 
     // 自定义 provider 的 Key：先试常见凭据名（DSH 凭据存储与同名环境变量），再读宿主为该 provider 存的
@@ -3907,6 +3915,66 @@ export default {
         return { data: { total: avail, unit: '魔粒' } };
       } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
     }
+    // Amp：官方 CLI 的 amp usage 调 POST https://ampcode.com/api/internal，method userDisplayBalanceInfo。
+    // 返回的是一段展示文本，不是结构化余额。只认带美元金额的行；只有百分比、没有金额时不编数字。
+    function parseAmpDisplayText(text) {
+      if (typeof text !== 'string' || text.length === 0) return null;
+      const credits = text.match(/Individual credits:\s*\$([0-9]+(?:\.[0-9]+)?)\s*remaining/i);
+      if (credits) {
+        const total = parseSignedAmount(credits[1]);
+        if (total != null) return { currency: 'USD', total: round2(total) };
+      }
+      const workspace = text.match(/Workspace [^:\n]{1,80}:\s*\$([0-9]+(?:\.[0-9]+)?)\s*remaining/i);
+      if (workspace) {
+        const total = parseSignedAmount(workspace[1]);
+        if (total != null) return { currency: 'USD', total: round2(total) };
+      }
+      const free = text.match(/Amp Free:\s*\$([0-9]+(?:\.[0-9]+)?)\s*\/\s*\$[0-9]+(?:\.[0-9]+)?\s*remaining/i);
+      if (free) {
+        const total = parseSignedAmount(free[1]);
+        if (total != null) return { currency: 'USD', total: round2(total) };
+      }
+      return null;
+    }
+    async function fetchAmpBalance() {
+      const key = await resolveProviderApiKey('amp', ['AMP_API_KEY']);
+      if (!key) return balanceNoKey('AMP_API_KEY');
+      try {
+        const res = await fetch('https://ampcode.com/api/internal', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + key, Accept: 'application/json', 'Content-Type': 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          body: JSON.stringify({ method: 'userDisplayBalanceInfo', params: {} }),
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (!res.ok) return balanceHttpError(res.status);
+        const body = await res.json();
+        const text = body && typeof body.displayText === 'string' ? body.displayText
+          : (body && body.result && typeof body.result.displayText === 'string' ? body.result.displayText : null);
+        const parsed = parseAmpDisplayText(text);
+        if (!parsed) return balanceParseError();
+        return { data: parsed };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
+    // 讯飞星辰：官方 CLI `xfyun maas account balance` 用 CLI 令牌 GET
+    // https://maas.xfyun.cn/api/v1/gpt-finetune/cli/v1/maas/balance。
+    // 上游金额单位是分，CLI 除以 100 得到元。推理 Key 读不了这个接口。
+    async function fetchXfyunBalance() {
+      const key = await resolveProviderKey(['XFYUN_CLI_TOKEN']);
+      if (!key) return balanceNoKey('XFYUN_CLI_TOKEN');
+      try {
+        const res = await fetch('https://maas.xfyun.cn/api/v1/gpt-finetune/cli/v1/maas/balance', {
+          headers: { Authorization: 'Bearer ' + key, Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        if (!res.ok) return balanceHttpError(res.status);
+        const body = await res.json();
+        if (!body || body.code !== 0 || body.failed !== false || body.succeed !== true || !body.data) return balanceParseError();
+        const fen = parseSignedAmount(body.data.balance);
+        if (fen == null) return balanceParseError();
+        return { data: { currency: 'CNY', total: round2(fen / 100) } };
+      } catch (err) { return { error: { kind: 'exception', message: String((err && err.message) || err) } }; }
+    }
 
     // ---------- 配置（内存态） ----------
     // v1.9.0 PR2：settings.json 启动加载进内存缓存；infoDensity 改为落盘持久（修复重启即丢）
@@ -4008,7 +4076,8 @@ export default {
           }
           if (balanceSeq[pid] !== seq) return
           if (result && result.error) {
-            balances[pid] = { data: balances[pid] && balances[pid].data, fetchedAt: balances[pid] && balances[pid].fetchedAt, error: result.error };
+            const annotated = annotateSubscriptionNoKey(pid, result);
+            balances[pid] = { data: balances[pid] && balances[pid].data, fetchedAt: balances[pid] && balances[pid].fetchedAt, error: annotated.error };
             return;
           }
           balances[pid] = { data: (result && result.data) || null, fetchedAt: Date.now(), error: null };
@@ -5922,6 +5991,113 @@ export default {
       }
     }
 
+    // v0：官方 GET https://api.v0.dev/v1/user/billing。定价页写明 credits 按美元计。
+    // token 形态读 balance.remaining / balance.total；legacy 形态读 remaining / limit。
+    // 结转后 remaining 可以大于 total，这时不编一个月度百分比，改显示剩余 credits。
+    function v0ResetMs(value) {
+      const ms = normalizeResetAt(value);
+      return ms;
+    }
+    async function fetchV0Usage() {
+      const key = await resolveProviderApiKey('v0', ['V0_API_KEY']);
+      if (!key) return subscriptionProviderError('no-key', 'v0', 'V0_API_KEY');
+      try {
+        const res = await fetch('https://api.v0.dev/v1/user/billing', {
+          headers: { Authorization: 'Bearer ' + key, Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403) return subscriptionProviderError('auth', 'v0', 'V0_API_KEY');
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        const body = await res.json();
+        const data = body && body.data;
+        if (!data || typeof data !== 'object') return subscriptionProviderError('unrecognized', 'v0', 'V0_API_KEY');
+        const plan = typeof data.plan === 'string' && data.plan ? data.plan : 'v0';
+        let remaining = null;
+        let total = null;
+        let reset = null;
+        let prepaid = null;
+        if (data.balance && typeof data.balance === 'object') {
+          remaining = parseSignedAmount(data.balance.remaining);
+          total = parseSignedAmount(data.balance.total);
+          reset = data.billingCycle ? v0ResetMs(data.billingCycle.end) : null;
+          prepaid = data.onDemand ? parseSignedAmount(data.onDemand.balance) : null;
+        } else if (data.remaining != null || data.limit != null) {
+          remaining = parseSignedAmount(data.remaining);
+          total = parseSignedAmount(data.limit);
+          reset = v0ResetMs(data.reset);
+        } else {
+          return subscriptionProviderError('unrecognized', 'v0', 'V0_API_KEY');
+        }
+        if (remaining == null) return subscriptionProviderError('unrecognized', 'v0', 'V0_API_KEY');
+        const windows = [];
+        if (total != null && total > 0 && remaining <= total) {
+          windows.push({ key: 'monthly', label: '月', usedPercent: Math.round(Math.max(0, Math.min(100, ((total - remaining) / total) * 100))), resetsAt: reset });
+        }
+        return { data: {
+          provider: 'v0', plan: plan, expiryAt: null, windows: windows,
+          balance: windows.length ? null : remaining, balanceUnit: windows.length ? null : 'credits', balanceCurrency: windows.length ? null : 'USD',
+          balanceResetsAt: windows.length ? null : reset, prepaidBalance: prepaid,
+        } };
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+
+    // Qoder：官方 CLI 先 POST /api/v1/jobToken/exchange（personal_token），再 GET /api/v2/quota/usage。
+    // totalUsagePercentage 是 0–1。国际站与中国站账号不通，各用各的 PAT 和域名。
+    function qoderUsedPercent(value) {
+      const n = parseSignedAmount(value);
+      if (n == null || n < 0) return null;
+      // 官方 CLI：0–1 先乘 100，再按百分数显示；超过 100 视为无法识别。
+      const pct = n <= 1 ? n * 100 : n;
+      if (pct > 100) return null;
+      return Math.round(pct);
+    }
+    async function fetchQoderUsage(region) {
+      const cn = region === 'cn';
+      const providerName = cn ? 'Qoder CN' : 'Qoder';
+      const credential = cn ? 'QODERCN_PERSONAL_ACCESS_TOKEN' : 'QODER_PERSONAL_ACCESS_TOKEN';
+      const host = cn ? 'https://openapi.qoder.com.cn' : 'https://openapi.qoder.sh';
+      const pat = await resolveProviderKey([credential]);
+      if (!pat) return subscriptionProviderError('no-key', providerName, credential);
+      try {
+        const exchanged = await fetch(host + '/api/v1/jobToken/exchange', {
+          method: 'POST',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          body: JSON.stringify({ personal_token: pat }),
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (exchanged.status === 401 || exchanged.status === 403) return subscriptionProviderError('auth', providerName, credential);
+        if (!exchanged.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: exchanged.status }), params: { status: exchanged.status } } };
+        const tokenBody = await exchanged.json();
+        const tokenSrc = tokenBody && tokenBody.data && typeof tokenBody.data === 'object' ? tokenBody.data : tokenBody;
+        const job = tokenSrc && (tokenSrc.token || tokenSrc.device_token || tokenSrc.access_token);
+        if (typeof job !== 'string' || job.length === 0) return subscriptionProviderError('unrecognized', providerName, credential);
+        const res = await fetch(host + '/api/v2/quota/usage', {
+          headers: { Authorization: 'Bearer ' + job, Accept: 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (res.status === 401 || res.status === 403) return subscriptionProviderError('auth', providerName, credential);
+        if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+        const rawUsage = await res.json();
+        const body = rawUsage && rawUsage.data && typeof rawUsage.data === 'object' && rawUsage.totalUsagePercentage == null && rawUsage.total_usage_percentage == null ? rawUsage.data : rawUsage;
+        const usageType = body && (body.usageType || body.usage_type);
+        if (usageType != null && usageType !== 'credits') return subscriptionProviderError('unrecognized', providerName, credential);
+        const pct = qoderUsedPercent(body && (body.totalUsagePercentage != null ? body.totalUsagePercentage : body.total_usage_percentage));
+        if (pct == null) return subscriptionProviderError('unrecognized', providerName, credential);
+        const expires = normalizeResetAt(body.expiresAt != null ? body.expiresAt : body.expires_at);
+        const reset = expires != null && expires < 4102444800000 ? expires : null;
+        const plan = typeof (body.userType || body.user_type) === 'string' ? (body.userType || body.user_type) : providerName;
+        return { data: {
+          provider: cn ? 'qoder-cn' : 'qoder', plan: plan, expiryAt: null,
+          windows: [{ key: 'monthly', label: '月', usedPercent: pct, resetsAt: reset }],
+          balance: null, balanceUnit: null, balanceCurrency: null, balanceResetsAt: null, prepaidBalance: null,
+        } };
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
+
     // 订阅 no-key 错误统一补「引导参数」（2026-11-12）：client 据此在信息栏显示配置引导。
     // setup:'plugin' = 该服务商在 CREDENTIAL_CATALOG 里有 inline 专属凭据 → 引导到插件设置 → 额度凭据，
     //                    凭据名以字典键列表下发（client 翻译，品牌/术语不硬编码）；
@@ -5932,7 +6108,7 @@ export default {
       let entry = null;
       for (let i = 0; i < CREDENTIAL_CATALOG.length; i++) {
         const e = CREDENTIAL_CATALOG[i];
-        if (e && Array.isArray(e.providers) && e.providers.indexOf(providerId) >= 0) { entry = e; break; }
+        if (e && (e.id === providerId || (Array.isArray(e.providers) && e.providers.indexOf(providerId) >= 0))) { entry = e; break; }
       }
       const inline = entry && Array.isArray(entry.credentials) ? entry.credentials.filter(function (c) { return c && c.inline === true; }) : [];
       const params = Object.assign({}, result.error.params);
@@ -5979,6 +6155,9 @@ export default {
       'fireworks-nexus': 'fireworks-nexus',
       mistral: 'mistral',
       'github-copilot': 'github-copilot',
+      v0: 'v0',
+      qoder: 'qoder',
+      'qoder-cn': 'qoder-cn',
     }
     const SUBSCRIPTION_SOURCES = {
       codex: { fetch: function () { return fetchCodexUsage().then(function (r) { return annotateSubscriptionNoKey('codex', r); }); } },
@@ -6018,6 +6197,9 @@ export default {
       'fireworks-nexus': { fetch: function () { return fetchFireworksNexusUsage().then(function (r) { return annotateSubscriptionNoKey('fireworks-nexus', r); }); } },
       mistral: { fetch: function () { return fetchMistralUsage().then(function (r) { return annotateSubscriptionNoKey('mistral', r); }); } },
       'github-copilot': { fetch: function () { return fetchGitHubCopilotUsage().then(function (r) { return annotateSubscriptionNoKey('github-copilot', r); }); } },
+      v0: { fetch: function () { return fetchV0Usage().then(function (r) { return annotateSubscriptionNoKey('v0', r); }); } },
+      qoder: { fetch: function () { return fetchQoderUsage('intl').then(function (r) { return annotateSubscriptionNoKey('qoder', r); }); } },
+      'qoder-cn': { fetch: function () { return fetchQoderUsage('cn').then(function (r) { return annotateSubscriptionNoKey('qoder-cn', r); }); } },
     };
 
 
@@ -6290,7 +6472,7 @@ export default {
       workbuddy: 'WorkBuddy',
       'workbuddy-global': 'WorkBuddy',
       qoder: 'Qoder',
-      'qoder-cn': 'Qoder',
+      'qoder-cn': 'Qoder CN',
       comate: 'Baidu Comate',
       cubence: 'Cubence',
       rightcode: 'RightCode',

@@ -47,14 +47,14 @@ dsh plugin --profile web add dsh-bottom-info-bar
 
 ## 支持的服务商
 
-按 Ctrl/Cmd+F 搜你的服务商。名单取自 `src/constants.js` 里的服务商登记表和 [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md)：**共 85 家**，套餐额度 22 家、余额 12 家、云账单 10 家、无公开账户数据 41 家。
+按 Ctrl/Cmd+F 搜你的服务商。名单取自 `src/constants.js` 里的服务商登记表和 [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md)：**共 86 家**，套餐额度 25 家、余额 14 家、云账单 10 家、无公开账户数据 37 家。
 
 「凭据」一列是插件读取的变量名，大多就是你在 **DSH → 设置 → 模型** 里已经填过的模型 Key。带 † 的要另外准备：填在 **插件 → bottom-info-bar → 额度凭据**，或 DSH 凭据、同名环境变量里。
 
-### 套餐额度（22）
+### 套餐额度（25）
 
 <details>
-<summary>展开全部 22 家</summary>
+<summary>展开全部 25 家</summary>
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
@@ -80,15 +80,20 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | Mistral Vibe | 5 小时、周、月 | `MISTRAL_API_KEY` |
 | New API / One API / Sub2API 网关 | 你的站点返回什么额度就显示什么 | `CUSTOM_GATEWAY_BASE_URL` + `CUSTOM_GATEWAY_API_KEY` † |
 | GitHub Copilot | 本月高级请求额度 | `COPILOT_GITHUB_TOKEN` |
+| v0 | 本月包含的 credits | `V0_API_KEY` |
+| Qoder | 本月套餐用量 | `QODER_PERSONAL_ACCESS_TOKEN` † |
+| Qoder CN | 本月套餐用量 | `QODERCN_PERSONAL_ACCESS_TOKEN` † |
 
 - **Codex** 的窗口数据来自 OpenAI 自家 Codex 客户端用的内部接口，没有公开文档，OpenAI 随时可能改或关。不想依赖它，就退出 Codex CLI 登录（或删掉 `~/.codex/auth.json`），信息栏只显示套餐名。
 - **GitHub Copilot** 的剩余高级请求来自 VS Code Copilot 官方客户端用的内部接口，没有公开文档，GitHub 随时可能改或关。
+- **v0** 读 `GET https://api.v0.dev/v1/user/billing`。没有月度总额，或结转后剩余高于月度总额时，信息栏改显示剩余 credits。官方定价把这些 credits 按美元计。
+- **Qoder** 和 **Qoder CN** 走官方 CLI 的流程：先用个人访问令牌换 job token，再读套餐用量。两站账号不通。模型 Key 读不了。
 - **Fireworks Nexus** 要把 provider id 设成 `fireworks-nexus` 才显示。默认的 `fireworks` 用同一把 Key，显示的是平台账单。
 - **网关**包括 PackyCode、AnyRouter、AgentRouter 和自建站点。Key 只发往你填的站点地址。
 
 </details>
 
-### 余额（12）
+### 余额（14）
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
@@ -104,6 +109,8 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | YesCode | 余额；组织 Key 显示当日剩余 | `YESCODE_API_KEY` |
 | Kilo Code | 余额 | `KILO_API_KEY` |
 | ModelScope 魔搭 | 剩余魔粒，不是人民币 | `MODELSCOPE_API_KEY` |
+| Amp | 用量文本里的剩余美元余额 | `AMP_API_KEY` |
+| 科大讯飞 Astron | 人民币余额 | `XFYUN_CLI_TOKEN` † |
 
 ### 云账单（10）
 
@@ -120,12 +127,12 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | Baseten | 本月 Model APIs 花费 | `BASETEN_API_KEY` |
 | 七牛云 | 当前 Key 的本月花费，按标准价 | `QINIU_API_KEY` |
 
-### 无公开账户数据（41）
+### 无公开账户数据（37）
 
 这些服务商插件认得，但官方没有能用普通 Key 读的用量或余额接口。信息栏显示模型和本地记的花费，并写明「无公开账户数据」，不会显示编出来的 0%。哪家放出只读用量接口，就挪到上面的表里。
 
 <details>
-<summary>展开全部 41 家</summary>
+<summary>展开全部 37 家</summary>
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
@@ -139,7 +146,6 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | Meta | 模型 + 本地花费 | — |
 | 百度千帆 | 模型 + 本地花费 | — |
 | 百度 Comate | 模型 + 本地花费 | — |
-| 科大讯飞 Astron | 模型 + 本地花费 | — |
 | 商汤 SenseNova | 模型 + 本地花费 | — |
 | 京东云 Token Plan | 模型 + 本地花费 | — |
 | 华为云 MaaS | 模型 + 本地花费 | — |
@@ -150,7 +156,6 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | Trae | 模型 + 本地花费 | — |
 | CodeBuddy | 模型 + 本地花费 | — |
 | WorkBuddy（国内 / 国际） | 模型 + 本地花费 | — |
-| Qoder / Qoder CN | 模型 + 本地花费 | — |
 | 硅基流动（国际 / 国内） | 模型 + 本地花费 | — |
 | 302.AI | 模型 + 本地花费 | — |
 | 国家超算互联网 SCNet Token Plan | 模型 + 本地花费（余量只能在网页控制台看） | — |
@@ -166,9 +171,7 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | Zed | 模型 + 本地花费 | — |
 | Replit | 模型 + 本地花费 | — |
 | Lovable | 模型 + 本地花费 | — |
-| v0 | 模型 + 本地花费 | — |
 | Perplexity | 模型 + 本地花费 | — |
-| Amp | 模型 + 本地花费 | — |
 | TypeSafe | 模型 + 本地花费 | — |
 
 </details>

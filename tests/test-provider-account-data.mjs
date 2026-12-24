@@ -263,7 +263,76 @@ await withPlugin({ PPIO_API_KEY: 'ppio-TESTONLY' }, async (h) => {
   check('PPIO 500 不显示余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
 })
 
-check('客户端账单品牌名已接上', clientSrc.includes("if (provider === 'anthropic') return 'Anthropic';") && clientSrc.includes("if (provider === 'github-copilot') return 'GitHub Copilot';"))
+// v0 月窗口
+handler = (e) => e.hostname === 'api.v0.dev'
+  ? { status: 200, body: { billingType: 'token', data: { plan: 'premium', balance: { remaining: 15, total: 20 }, billingCycle: { end: '2026-12-31T00:00:00.000Z' }, onDemand: { balance: 3 } } } }
+  : { status: 404, body: {} }
+await withPlugin({ V0_API_KEY: 'v0-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('v0'))
+  check('v0 月窗口已用 25%', r && r.mode === 'subscription' && r.windows && r.windows[0] && r.windows[0].usedPercent === 25, r && r.windows)
+  check('v0 按量余额单独给出', r && r.prepaidBalance === 3, r && r.prepaidBalance)
+})
+
+// Qoder：0.15 按官方 CLI 规则显示为已用 15%，且不打中国站
+fetchLog.length = 0
+handler = (e) => {
+  if (e.hostname === 'openapi.qoder.sh' && e.url.indexOf('/jobToken/exchange') >= 0) return { status: 200, body: { token: 'job-TESTONLY' } }
+  if (e.hostname === 'openapi.qoder.sh' && e.url.indexOf('/quota/usage') >= 0) return { status: 200, body: { userType: 'pro', usageType: 'credits', totalUsagePercentage: 0.15, expiresAt: '2026-12-31T00:00:00.000Z' } }
+  return { status: 404, body: {} }
+}
+await withPlugin({ QODER_PERSONAL_ACCESS_TOKEN: 'qoder-pat-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('qoder'))
+  check('Qoder 月窗口已用 15%', r && r.windows && r.windows[0] && r.windows[0].usedPercent === 15, r && r.windows)
+  check('Qoder 不请求中国站', calls('openapi.qoder.com.cn').length === 0, calls('openapi.qoder.com.cn').map((c) => c.url))
+  const usage = calls('openapi.qoder.sh').find((c) => c.url.indexOf('/quota/usage') >= 0)
+  check('Qoder 用量请求带 job token', usage && usage.options.headers && usage.options.headers.Authorization === 'Bearer job-TESTONLY', usage && usage.options.headers)
+})
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('qoder'))
+  check('Qoder 无令牌引导到插件设置', r && r.error && r.error.params && r.error.params.setup === 'plugin', r && r.error)
+})
+fetchLog.length = 0
+handler = (e) => {
+  if (e.hostname === 'openapi.qoder.com.cn' && e.url.indexOf('/jobToken/exchange') >= 0) return { status: 200, body: { device_token: 'job-cn-TESTONLY' } }
+  if (e.hostname === 'openapi.qoder.com.cn' && e.url.indexOf('/quota/usage') >= 0) return { status: 200, body: { user_type: 'pro', usage_type: 'credits', total_usage_percentage: 0.4, expires_at: 1798675200 } }
+  return { status: 404, body: {} }
+}
+await withPlugin({ QODERCN_PERSONAL_ACCESS_TOKEN: 'qoder-cn-pat-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('qoder-cn'))
+  check('Qoder CN 月窗口已用 40%', r && r.windows && r.windows[0] && r.windows[0].usedPercent === 40, r && r.windows)
+  check('Qoder CN 不请求国际站', calls('openapi.qoder.sh').length === 0, calls('openapi.qoder.sh').map((c) => c.url))
+})
+
+// Amp 美元余额
+handler = (e) => e.hostname === 'ampcode.com'
+  ? { status: 200, body: { displayText: 'Individual credits: $12.50 remaining\nAmp Free: 61% remaining today' } }
+  : { status: 404, body: {} }
+await withPlugin({ AMP_API_KEY: 'amp-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('amp'))
+  check('Amp 显示个人 credits 余额', r && r.data && r.data.total === 12.5 && r.data.currency === 'USD', r && r.data)
+  const call = calls('ampcode.com')[0]
+  check('Amp 使用官方 CLI 同款 method', call && call.options.method === 'POST' && String(call.options.body || '').indexOf('userDisplayBalanceInfo') >= 0, call && call.options)
+})
+handler = () => ({ status: 200, body: { displayText: 'Amp Free: 61% remaining today' } })
+await withPlugin({ AMP_API_KEY: 'amp-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('amp'))
+  check('Amp 只有百分比时不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+
+// 讯飞：分换成元
+handler = (e) => e.hostname === 'maas.xfyun.cn'
+  ? { status: 200, body: { code: 0, failed: false, succeed: true, data: { balance: 12345 } } }
+  : { status: 404, body: {} }
+await withPlugin({ XFYUN_CLI_TOKEN: 'xfyun-cli-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('xfyun-coding'))
+  check('讯飞余额按分换成元', r && r.data && r.data.total === 123.45 && r.data.currency === 'CNY', r && r.data)
+})
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('xfyun-token'))
+  check('讯飞无 CLI 令牌引导到插件设置', r && r.error && r.error.params && r.error.params.setup === 'plugin', r && r.error)
+})
+
+check('客户端账单品牌名已接上', clientSrc.includes("if (provider === 'anthropic') return 'Anthropic';") && clientSrc.includes("if (provider === 'github-copilot') return 'GitHub Copilot';") && clientSrc.includes("if (provider === 'v0') return 'v0';") && clientSrc.includes("if (provider === 'qoder-cn') return 'Qoder CN';"))
 check('客户端能显示魔粒单位', clientSrc.includes('bal.data.unit'))
 
 console.log(failures === 0 ? '结果：全部 PASS' : '结果：' + failures + ' 项 FAIL')

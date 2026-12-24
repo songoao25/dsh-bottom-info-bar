@@ -21,7 +21,7 @@
 
 非 DSH 预置、但已适配订阅额度的自定义 provider：`openkodo`、`volcengine-ark` / `ark-agent-plan` / `ark-coding-plan`、`clinebot` / `clinepass` / `cline-pass`、`tokenhub-plan` / `tencent-tokenplan` / `tencent-token-plan`、`stepfun-plan` / `step-plan` / `stepfun-plan-intl`、`zenmux`、`nanogpt`、`synthetic`、`ollama-cloud` / `ollama`、`fireworks-nexus` / `nexus`，以及通用网关 `new-api` / `one-api` / `sub2api` / `packycode` / `packyapi` / `anyrouter` / `agentrouter`（站点地址与 Key 在插件设置页「额度凭据」填）。
 
-已登记身份、明确降级（官方暂无可核对的公开用量接口，不猜接口、不编数）的 provider 还包括：百度千帆、科大讯飞 Astron、商汤 SenseNova、京东云 / 华为云 / 天翼云 Token Plan、网易有道智云、优刻得、豆包/Trae、CodeBuddy/WorkBuddy、Qoder/Qoder CN、百度 Comate、RightCode、AICodeMirror、Cursor、Antigravity、Devin/Windsurf、Augment、JetBrains AI、Zed、Replit、Lovable、v0、Perplexity、Amp、硅基流动、302.AI、TypeSafe、Meta、国家超算互联网 SCNet Token Plan（余量只在网页会话可读）、美团 LongCat（资源包余量只在网页会话可读）、快手 KwaiKAT Coding Plan / StreamLake 等。已接上账户数据的自定义 provider：PPIO、Venice、Cubence、Radius、YesCode、Kilo、ModelScope（魔粒）、七牛云。完整登记见 `src/constants.js` 的 `PROVIDER_IDENTITY`。
+已登记身份、明确降级（官方暂无可核对的公开用量接口，不猜接口、不编数）的 provider 还包括：百度千帆、商汤 SenseNova、京东云 / 华为云 / 天翼云 Token Plan、网易有道智云、优刻得、豆包/Trae、CodeBuddy/WorkBuddy、百度 Comate、RightCode、AICodeMirror、Cursor、Antigravity、Devin/Windsurf、Augment、JetBrains AI、Zed、Replit、Lovable、Perplexity、硅基流动、302.AI、TypeSafe、Meta、国家超算互联网 SCNet Token Plan（余量只在网页会话可读）、美团 LongCat（资源包余量只在网页会话可读）、快手 KwaiKAT Coding Plan / StreamLake 等。已接上账户数据的自定义 provider：PPIO、Venice、Cubence、Radius、YesCode、Kilo、ModelScope（魔粒）、七牛云、v0、Qoder、Qoder CN、Amp、科大讯飞 Astron。完整登记见 `src/constants.js` 的 `PROVIDER_IDENTITY`。
 
 ## 为什么不直接把所有管理接口都接上
 
@@ -108,5 +108,9 @@ Provider id `openai`（DSH 预置）。OpenAI 没有余额接口，旧版在余�
 - **Kilo Code**：官方客户端使用的 `/api/profile/balance`，界面按美元显示。该路径没有单独的公开文档。
 - **ModelScope**：官方 OpenAPI 魔粒余额，信息栏显示魔粒，不换算成人民币。
 - **GitHub Copilot**：VS Code Copilot 客户端使用的 `copilot_internal/user`，显示高级请求月窗口。没有公开文档。
+- **v0**：`GET https://api.v0.dev/v1/user/billing`，复用 `V0_API_KEY`。官方定价把包含的 credits 按美元计。有月度总额且剩余不超过总额时显示月窗口；否则显示剩余 credits。
+- **Qoder / Qoder CN**：官方 CLI 先 `POST /api/v1/jobToken/exchange`，再 `GET /api/v2/quota/usage`。国际站 `openapi.qoder.sh`，中国站 `openapi.qoder.com.cn`。要另配个人访问令牌。`totalUsagePercentage` 按官方 CLI 的规则：0–1 先乘 100。
+- **Amp**：官方 CLI 的 `POST https://ampcode.com/api/internal`，method `userDisplayBalanceInfo`。只认返回文本里的美元余额；只有百分比、没有金额时不显示。这条路径没有公开文档。
+- **科大讯飞 Astron**：官方 CLI `GET https://maas.xfyun.cn/api/v1/gpt-finetune/cli/v1/maas/balance`，CLI 令牌。上游金额单位是分，按 CLI 除以 100 显示为元。推理 Key 读不了。
 
-以上都有桩测试。没有用真实账号逐家实测。302.AI 的余额文档还在，但线上路径返回 404，且接口没写单位，所以仍保持降级。v0 的余额接口没写单位，也不显示。硅基流动 `/v1/user/info` 已按官方公告下线，国际站实测返回 410。讯飞余额要 CLI 令牌，官方 CLI 源码把接口数字再除以 100，和它自己的接口清单不一致，所以不显示。
+以上都有桩测试。没有用真实账号逐家实测。302.AI 的余额文档还在，但线上路径返回 404，且接口没写单位，所以仍保持降级。硅基流动 `/v1/user/info` 已按官方公告下线，国际站实测返回 410。DashScope 的配额路径存在，但官方文档没有给出可用普通 Key 读取的余额样本，所以不接。Groq、Cerebras、Perplexity 和 Cursor 个人套餐没有可用 API Key 读取的账户接口。

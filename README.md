@@ -47,14 +47,14 @@ Then restart DSH. Refreshing the page is not enough, because plugins load when t
 
 ## Supported providers
 
-Search this page for your provider (Ctrl/Cmd+F). The list comes from the provider registry in `src/constants.js` and [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md): **85 providers**, of which 22 show plan quota, 12 show a balance, 10 show a cloud bill, and 41 have no public account data.
+Search this page for your provider (Ctrl/Cmd+F). The list comes from the provider registry in `src/constants.js` and [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md): **86 providers**, of which 25 show plan quota, 14 show a balance, 10 show a cloud bill, and 37 have no public account data.
 
 The credential column is the variable name the plugin reads. Most of them are the model key you already set in **DSH → Settings → Models**. Keys marked † are extra: put them in **Plugins → bottom-info-bar → Quota credentials**, in DSH's credentials, or in an environment variable with the same name.
 
-### Plan quota (22)
+### Plan quota (25)
 
 <details>
-<summary>Show all 22</summary>
+<summary>Show all 25</summary>
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -80,15 +80,20 @@ The credential column is the variable name the plugin reads. Most of them are th
 | Mistral Vibe | 5-hour, weekly, monthly | `MISTRAL_API_KEY` |
 | New API / One API / Sub2API gateways | Whatever quota your site reports | `CUSTOM_GATEWAY_BASE_URL` + `CUSTOM_GATEWAY_API_KEY` † |
 | GitHub Copilot | Monthly premium-request quota | `COPILOT_GITHUB_TOKEN` |
+| v0 | Monthly included credits | `V0_API_KEY` |
+| Qoder | Monthly plan usage | `QODER_PERSONAL_ACCESS_TOKEN` † |
+| Qoder CN | Monthly plan usage | `QODERCN_PERSONAL_ACCESS_TOKEN` † |
 
 - **Codex** windows come from an undocumented endpoint that OpenAI's own Codex client uses, and OpenAI could change or close it. If you'd rather not rely on that, sign out of Codex CLI (or delete `~/.codex/auth.json`) and the bar shows only your plan.
 - **GitHub Copilot** remaining premium requests come from an undocumented endpoint that the official VS Code Copilot client uses. GitHub could change or close it.
+- **v0** reads `GET https://api.v0.dev/v1/user/billing`. When the monthly total is missing, or the carried balance is above that total, the bar shows the remaining credits. v0 prices those credits in dollars.
+- **Qoder** and **Qoder CN** use the official CLI flow: exchange a personal access token for a job token, then read quota usage. The two sites do not share accounts. The model key cannot read this.
 - **Fireworks Nexus** shows up under provider id `fireworks-nexus`. The default `fireworks` id shares the same key and shows the platform bill instead.
 - **Gateways** include PackyCode, AnyRouter, AgentRouter and self-hosted sites. Your key is only sent to the site URL you enter.
 
 </details>
 
-### Balance (12)
+### Balance (14)
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -104,6 +109,8 @@ The credential column is the variable name the plugin reads. Most of them are th
 | YesCode | Balance, or the daily remainder on an organization key | `YESCODE_API_KEY` |
 | Kilo Code | Balance | `KILO_API_KEY` |
 | ModelScope | Remaining 魔粒, not yuan | `MODELSCOPE_API_KEY` |
+| Amp | Remaining dollar balance from the usage text | `AMP_API_KEY` |
+| iFLYTEK Astron | Balance in yuan | `XFYUN_CLI_TOKEN` † |
 
 ### Cloud bill (10)
 
@@ -120,12 +127,12 @@ The credential column is the variable name the plugin reads. Most of them are th
 | Baseten | This month's Model APIs spend | `BASETEN_API_KEY` |
 | Qiniu | This month's spend for this key, at list price | `QINIU_API_KEY` |
 
-### No public account data (41)
+### No public account data (37)
 
 The plugin recognizes these, but they have no usage or balance API that a normal key can read. The bar shows the model and your local spend, and says "no public account data". It never shows a made-up 0%. If one of them publishes a read-only usage API, it moves up into the tables above.
 
 <details>
-<summary>Show all 41</summary>
+<summary>Show all 37</summary>
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -139,7 +146,6 @@ The plugin recognizes these, but they have no usage or balance API that a normal
 | Meta | Model + local spend | — |
 | Baidu Qianfan | Model + local spend | — |
 | Baidu Comate | Model + local spend | — |
-| iFLYTEK Astron | Model + local spend | — |
 | SenseNova | Model + local spend | — |
 | JD Cloud Token Plan | Model + local spend | — |
 | Huawei Cloud MaaS | Model + local spend | — |
@@ -150,7 +156,6 @@ The plugin recognizes these, but they have no usage or balance API that a normal
 | Trae | Model + local spend | — |
 | CodeBuddy | Model + local spend | — |
 | WorkBuddy (CN / global) | Model + local spend | — |
-| Qoder / Qoder CN | Model + local spend | — |
 | SiliconFlow (intl / CN) | Model + local spend | — |
 | 302.AI | Model + local spend | — |
 | SCNet Token Plan | Model + local spend (quota is only visible in the web console) | — |
@@ -166,9 +171,7 @@ The plugin recognizes these, but they have no usage or balance API that a normal
 | Zed | Model + local spend | — |
 | Replit | Model + local spend | — |
 | Lovable | Model + local spend | — |
-| v0 | Model + local spend | — |
 | Perplexity | Model + local spend | — |
-| Amp | Model + local spend | — |
 | TypeSafe | Model + local spend | — |
 
 </details>

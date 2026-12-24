@@ -3,7 +3,7 @@
 // v1.7：新增小米 MiMo Token Plan 三集群（月度 Credits 额度窗）
 // v1.16.0：新增 MiniMax（海螺）Token Plan 双站点（Global minimax / CN minimax-cn，5 小时 + 周窗口）
 // v1.22.0：新增阿里 Token Plan 中国站/国际站（百炼 Credits 订阅，月度窗口）与 Kimi For Coding（5 小时 + 周窗口）
-export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'dsh-opencode-go', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'qwen-token-plan-team', 'qwen-token-plan-team-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass', 'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl', 'zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'ollama', 'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter', 'vercel-ai-gateway', 'fireworks-nexus', 'nexus', 'mistral', 'github-copilot']
+export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'dsh-opencode-go', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'qwen-token-plan-team', 'qwen-token-plan-team-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass', 'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl', 'zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'ollama', 'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter', 'vercel-ai-gateway', 'fireworks-nexus', 'nexus', 'mistral', 'github-copilot', 'v0', 'qoder', 'qoder-cn']
 // 云账单 provider 集合：这些 provider 走"账单型"显示（本月真实花费 / 预算%），与余额型/额度型互斥（FR-14）
 export const BILLING_PROVIDERS = ['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface', 'openai', 'anthropic', 'xai', 'baseten', 'qiniu']
 
@@ -551,6 +551,59 @@ export const CREDENTIAL_CATALOG = [
     detectRefs: ['COPILOT_GITHUB_TOKEN'],
   },
   {
+    id: 'v0',
+    label: 'v0',
+    mode: 'subscription',
+    providers: ['v0'],
+    official: true,
+    verification: 'unverified',
+    credentials: [{ ref: 'V0_API_KEY', inline: false }],
+    detectRefs: ['V0_API_KEY'],
+  },
+  {
+    id: 'qoder',
+    label: 'Qoder',
+    mode: 'subscription',
+    providers: ['qoder'],
+    official: true,
+    verification: 'unverified',
+    credentials: [
+      { ref: 'QODER_PERSONAL_ACCESS_TOKEN', labelKey: 'ui.credentialQoderPatLabel', hintKey: 'ui.credentialQoderPatHint', inline: true },
+    ],
+  },
+  {
+    id: 'qoder-cn',
+    label: 'Qoder CN',
+    mode: 'subscription',
+    providers: ['qoder-cn'],
+    official: true,
+    verification: 'unverified',
+    credentials: [
+      { ref: 'QODERCN_PERSONAL_ACCESS_TOKEN', labelKey: 'ui.credentialQoderCnPatLabel', hintKey: 'ui.credentialQoderCnPatHint', inline: true },
+    ],
+  },
+  {
+    id: 'amp',
+    label: 'Amp',
+    mode: 'balance',
+    providers: ['amp'],
+    official: false,
+    verification: 'third-party',
+    credentials: [{ ref: 'AMP_API_KEY', inline: false }],
+    detectRefs: ['AMP_API_KEY'],
+  },
+  {
+    id: 'xfyun',
+    label: 'iFLYTEK Astron',
+    mode: 'balance',
+    providers: ['xfyun-coding', 'xfyun-token'],
+    official: true,
+    verification: 'unverified',
+    credentials: [
+      { ref: 'XFYUN_CLI_TOKEN', labelKey: 'ui.credentialXfyunCliLabel', hintKey: 'ui.credentialXfyunCliHint', inline: true },
+    ],
+  },
+  {
     id: 'amazon-bedrock',
     label: 'AWS Bedrock',
     mode: 'billing',
@@ -769,8 +822,8 @@ export const PROVIDER_IDENTITY = {
   'codebuddy': { account: 'codebuddy', subscription: null, billing: null },
   'workbuddy': { account: 'workbuddy', subscription: null, billing: null },
   'workbuddy-global': { account: 'workbuddy-global', subscription: null, billing: null },
-  'qoder': { account: 'qoder', subscription: null, billing: null },
-  'qoder-cn': { account: 'qoder-cn', subscription: null, billing: null },
+  'qoder': { account: 'qoder', subscription: 'qoder', billing: null },
+  'qoder-cn': { account: 'qoder-cn', subscription: 'qoder-cn', billing: null },
   'comate': { account: 'comate', subscription: null, billing: null },
   'cubence': { account: 'cubence', subscription: null, billing: null },
   'rightcode': { account: 'rightcode', subscription: null, billing: null },
@@ -785,7 +838,7 @@ export const PROVIDER_IDENTITY = {
   'zed': { account: 'zed', subscription: null, billing: null },
   'replit': { account: 'replit', subscription: null, billing: null },
   'lovable': { account: 'lovable', subscription: null, billing: null },
-  'v0': { account: 'v0', subscription: null, billing: null },
+  'v0': { account: 'v0', subscription: 'v0', billing: null },
   'perplexity': { account: 'perplexity', subscription: null, billing: null },
   'amp': { account: 'amp', subscription: null, billing: null },
   'kilo': { account: 'kilo', subscription: null, billing: null },

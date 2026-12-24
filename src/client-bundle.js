@@ -5213,6 +5213,9 @@ module.exports = {
         if (provider === 'fireworks-nexus' || provider === 'nexus') return 'Fireworks Nexus';
         if (provider === 'mistral') return 'Mistral Vibe';
         if (provider === 'github-copilot') return 'GitHub Copilot';
+        if (provider === 'v0') return 'v0';
+        if (provider === 'qoder') return 'Qoder';
+        if (provider === 'qoder-cn') return 'Qoder CN';
         return t('ui.subscription');
       }
 
@@ -5317,6 +5320,15 @@ module.exports = {
         const credName = (error.params && error.params.credential)
           ? String(error.params.credential)
           : (error.message ? String(hostText(error.message)).replace(/(?:未配置 |Not configured: )/, '') : 'API_KEY');
+        if (error.params && error.params.setup === 'plugin') {
+          const keys = Array.isArray(error.params.credentialKeys) ? error.params.credentialKeys : [];
+          const credential = keys.length > 0 ? keys.map(function (k) { return t(k); }).join(' / ') : credName;
+          const serviceName = (renderedState.balance && renderedState.balance.displayName) || credName;
+          return {
+            title: t('ui.quotaCredentialSetupTitle', { serviceName: serviceName, credential: credential }),
+            text: t('ui.quotaCredentialSetupText', { serviceName: serviceName, credential: credential }),
+          };
+        }
         return {
           title: t('ui.notConfiguredConfigureItIn', { credName: credName }),
           text: t('ui.notConfiguredSettingsModels', { credName: credName }),
