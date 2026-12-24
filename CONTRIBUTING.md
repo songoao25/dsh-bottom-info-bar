@@ -125,4 +125,4 @@ Any deviation from the standard belongs in this section with a reason and a date
 
 ## Conduct and license
 
-Follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Contributions are licensed under [MIT](LICENSE).
+Follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Contributions are licensed under [MITNC-1.0](LICENSE).
