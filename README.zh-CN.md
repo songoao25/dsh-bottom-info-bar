@@ -47,14 +47,14 @@ dsh plugin --profile web add dsh-bottom-info-bar
 
 ## 支持的服务商
 
-按 Ctrl/Cmd+F 搜你的服务商。名单取自 `src/constants.js` 里的服务商登记表和 [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md)：**共 85 家**，套餐额度 21 家、余额 5 家、云账单 6 家、无公开账户数据 53 家。
+按 Ctrl/Cmd+F 搜你的服务商。名单取自 `src/constants.js` 里的服务商登记表和 [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md)：**共 85 家**，套餐额度 22 家、余额 12 家、云账单 10 家、无公开账户数据 41 家。
 
 「凭据」一列是插件读取的变量名，大多就是你在 **DSH → 设置 → 模型** 里已经填过的模型 Key。带 † 的要另外准备：填在 **插件 → bottom-info-bar → 额度凭据**，或 DSH 凭据、同名环境变量里。
 
-### 套餐额度（21）
+### 套餐额度（22）
 
 <details>
-<summary>展开全部 21 家</summary>
+<summary>展开全部 22 家</summary>
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
@@ -79,14 +79,16 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | Fireworks Nexus | 5 小时、月（无重置时间） | `NEXUS_DSH_FIREWORKS_API_KEY` 或 `FIREWORKS_API_KEY` |
 | Mistral Vibe | 5 小时、周、月 | `MISTRAL_API_KEY` |
 | New API / One API / Sub2API 网关 | 你的站点返回什么额度就显示什么 | `CUSTOM_GATEWAY_BASE_URL` + `CUSTOM_GATEWAY_API_KEY` † |
+| GitHub Copilot | 本月高级请求额度 | `COPILOT_GITHUB_TOKEN` |
 
 - **Codex** 的窗口数据来自 OpenAI 自家 Codex 客户端用的内部接口，没有公开文档，OpenAI 随时可能改或关。不想依赖它，就退出 Codex CLI 登录（或删掉 `~/.codex/auth.json`），信息栏只显示套餐名。
+- **GitHub Copilot** 的剩余高级请求来自 VS Code Copilot 官方客户端用的内部接口，没有公开文档，GitHub 随时可能改或关。
 - **Fireworks Nexus** 要把 provider id 设成 `fireworks-nexus` 才显示。默认的 `fireworks` 用同一把 Key，显示的是平台账单。
 - **网关**包括 PackyCode、AnyRouter、AgentRouter 和自建站点。Key 只发往你填的站点地址。
 
 </details>
 
-### 余额（5）
+### 余额（12）
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
@@ -95,8 +97,15 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | OpenRouter | 剩余 Credits | `OPENROUTER_API_KEY` |
 | 阶跃星辰（按量） | 余额 | `STEPFUN_API_KEY` |
 | 小米 MiMo（按量） | 余额 | `XIAOMI_API_KEY` |
+| PPIO | 余额 | `PPIO_API_KEY` |
+| Venice | 美元余额 | `VENICE_API_KEY` |
+| Cubence | 美元余额 | `CUBENCE_API_KEY` |
+| Radius | 可用美元余额 | `RADIUS_API_KEY` |
+| YesCode | 余额；组织 Key 显示当日剩余 | `YESCODE_API_KEY` |
+| Kilo Code | 余额 | `KILO_API_KEY` |
+| ModelScope 魔搭 | 剩余魔粒，不是人民币 | `MODELSCOPE_API_KEY` |
 
-### 云账单（6）
+### 云账单（10）
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
@@ -106,25 +115,25 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | Hugging Face | 本月花费 | `HF_TOKEN` |
 | AWS Bedrock | 本月花费 | `AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY` |
 | OpenAI | 组织本月花费，来自 OpenAI 官方 Costs API。要用 Admin Key（`sk-admin-…`），普通 API Key 读不了费用 | `OPENAI_ADMIN_KEY` † |
+| Anthropic | 本月花费。要用 Admin Key（`sk-ant-admin01-…`）。当天的 UTC 日要等当天结束才计入 | `ANTHROPIC_ADMIN_KEY` † |
+| xAI | 本计费周期应付金额，悬停里有预付余额。要用 Management Key | `XAI_MANAGEMENT_KEY` † |
+| Baseten | 本月 Model APIs 花费 | `BASETEN_API_KEY` |
+| 七牛云 | 当前 Key 的本月花费，按标准价 | `QINIU_API_KEY` |
 
-### 无公开账户数据（53）
+### 无公开账户数据（41）
 
 这些服务商插件认得，但官方没有能用普通 Key 读的用量或余额接口。信息栏显示模型和本地记的花费，并写明「无公开账户数据」，不会显示编出来的 0%。哪家放出只读用量接口，就挪到上面的表里。
 
 <details>
-<summary>展开全部 53 家</summary>
+<summary>展开全部 41 家</summary>
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
-| Anthropic | 模型 + 本地花费（用量接口可能要单独的管理员密钥） | — |
-| xAI | 模型 + 本地花费（用量接口可能要单独的管理员密钥） | — |
 | Google | 模型 + 本地花费 | — |
 | Google Vertex AI | 模型 + 本地花费 | — |
 | Azure OpenAI | 模型 + 本地花费 | — |
-| GitHub Copilot | 模型 + 本地花费 | — |
 | Groq | 模型 + 本地花费 | — |
 | Cerebras | 模型 + 本地花费 | — |
-| Baseten | 模型 + 本地花费 | — |
 | NVIDIA NIM | 模型 + 本地花费 | — |
 | Ant Ling | 模型 + 本地花费 | — |
 | Meta | 模型 + 本地花费 | — |
@@ -135,7 +144,6 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | 京东云 Token Plan | 模型 + 本地花费 | — |
 | 华为云 MaaS | 模型 + 本地花费 | — |
 | 天翼云 | 模型 + 本地花费 | — |
-| 七牛云 | 模型 + 本地花费 | — |
 | 网易有道智云 | 模型 + 本地花费 | — |
 | 优刻得 UCloud / Compshare | 模型 + 本地花费 | — |
 | 豆包 | 模型 + 本地花费 | — |
@@ -144,15 +152,11 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | WorkBuddy（国内 / 国际） | 模型 + 本地花费 | — |
 | Qoder / Qoder CN | 模型 + 本地花费 | — |
 | 硅基流动（国际 / 国内） | 模型 + 本地花费 | — |
-| PPIO | 模型 + 本地花费 | — |
 | 302.AI | 模型 + 本地花费 | — |
 | 国家超算互联网 SCNet Token Plan | 模型 + 本地花费（余量只能在网页控制台看） | — |
 | 美团 LongCat | 模型 + 本地花费（余量只能在网页控制台看） | — |
 | 快手 KwaiKAT / StreamLake | 模型 + 本地花费 | — |
-| ModelScope 魔搭 | 模型 + 本地花费（只有免费额度，没有付费套餐） | — |
-| Cubence | 模型 + 本地花费 | — |
 | RightCode | 模型 + 本地花费 | — |
-| YesCode | 模型 + 本地花费 | — |
 | AICodeMirror | 模型 + 本地花费 | — |
 | Cursor | 模型 + 本地花费 | — |
 | Antigravity | 模型 + 本地花费 | — |
@@ -165,9 +169,6 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | v0 | 模型 + 本地花费 | — |
 | Perplexity | 模型 + 本地花费 | — |
 | Amp | 模型 + 本地花费 | — |
-| Kilo Code | 模型 + 本地花费 | — |
-| Venice | 模型 + 本地花费 | — |
-| Radius | 模型 + 本地花费 | — |
 | TypeSafe | 模型 + 本地花费 | — |
 
 </details>

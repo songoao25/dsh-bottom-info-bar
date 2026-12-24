@@ -4,7 +4,7 @@
 - Picks balance, subscription quota, or cloud bill per provider
 - Tracks session, today, 30-day, and all-time spend locally
 - Click a field to switch full/compact layouts
-- Only Alibaba, Volcengine Ark, Tencent, ZenMux, custom gateways and OpenAI (Admin key for its Costs API) need separate quota credentials — enter them under "Quota credentials" in plugin settings; others reuse DSH model keys
+- Only Alibaba, Volcengine Ark, Tencent, ZenMux, custom gateways, OpenAI, Anthropic and xAI need separate quota credentials — enter them under "Quota credentials" in plugin settings; others reuse DSH model keys
 
 **Announcement**: v1.24.1 may crash on update; updating to 1.24.2 or newer fixes it.
 

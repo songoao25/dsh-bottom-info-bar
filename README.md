@@ -47,14 +47,14 @@ Then restart DSH. Refreshing the page is not enough, because plugins load when t
 
 ## Supported providers
 
-Search this page for your provider (Ctrl/Cmd+F). The list comes from the provider registry in `src/constants.js` and [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md): **85 providers**, of which 21 show plan quota, 5 show a balance, 6 show a cloud bill, and 53 have no public account data.
+Search this page for your provider (Ctrl/Cmd+F). The list comes from the provider registry in `src/constants.js` and [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md): **85 providers**, of which 22 show plan quota, 12 show a balance, 10 show a cloud bill, and 41 have no public account data.
 
 The credential column is the variable name the plugin reads. Most of them are the model key you already set in **DSH → Settings → Models**. Keys marked † are extra: put them in **Plugins → bottom-info-bar → Quota credentials**, in DSH's credentials, or in an environment variable with the same name.
 
-### Plan quota (21)
+### Plan quota (22)
 
 <details>
-<summary>Show all 21</summary>
+<summary>Show all 22</summary>
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -79,14 +79,16 @@ The credential column is the variable name the plugin reads. Most of them are th
 | Fireworks Nexus | 5-hour, monthly (no reset time) | `NEXUS_DSH_FIREWORKS_API_KEY` or `FIREWORKS_API_KEY` |
 | Mistral Vibe | 5-hour, weekly, monthly | `MISTRAL_API_KEY` |
 | New API / One API / Sub2API gateways | Whatever quota your site reports | `CUSTOM_GATEWAY_BASE_URL` + `CUSTOM_GATEWAY_API_KEY` † |
+| GitHub Copilot | Monthly premium-request quota | `COPILOT_GITHUB_TOKEN` |
 
 - **Codex** windows come from an undocumented endpoint that OpenAI's own Codex client uses, and OpenAI could change or close it. If you'd rather not rely on that, sign out of Codex CLI (or delete `~/.codex/auth.json`) and the bar shows only your plan.
+- **GitHub Copilot** remaining premium requests come from an undocumented endpoint that the official VS Code Copilot client uses. GitHub could change or close it.
 - **Fireworks Nexus** shows up under provider id `fireworks-nexus`. The default `fireworks` id shares the same key and shows the platform bill instead.
 - **Gateways** include PackyCode, AnyRouter, AgentRouter and self-hosted sites. Your key is only sent to the site URL you enter.
 
 </details>
 
-### Balance (5)
+### Balance (12)
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -95,8 +97,15 @@ The credential column is the variable name the plugin reads. Most of them are th
 | OpenRouter | Credits left | `OPENROUTER_API_KEY` |
 | StepFun (pay-as-you-go) | Balance | `STEPFUN_API_KEY` |
 | Xiaomi MiMo (pay-as-you-go) | Balance | `XIAOMI_API_KEY` |
+| PPIO | Balance | `PPIO_API_KEY` |
+| Venice | USD balance | `VENICE_API_KEY` |
+| Cubence | USD balance | `CUBENCE_API_KEY` |
+| Radius | Available USD balance | `RADIUS_API_KEY` |
+| YesCode | Balance, or the daily remainder on an organization key | `YESCODE_API_KEY` |
+| Kilo Code | Balance | `KILO_API_KEY` |
+| ModelScope | Remaining 魔粒, not yuan | `MODELSCOPE_API_KEY` |
 
-### Cloud bill (6)
+### Cloud bill (10)
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -106,25 +115,25 @@ The credential column is the variable name the plugin reads. Most of them are th
 | Hugging Face | This month's spend | `HF_TOKEN` |
 | AWS Bedrock | This month's spend | `AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY` |
 | OpenAI | This month's spend for the organization, from OpenAI's Costs API. Needs an Admin key (`sk-admin-…`); a normal API key can't read costs | `OPENAI_ADMIN_KEY` † |
+| Anthropic | This month's spend. Needs an Admin key (`sk-ant-admin01-…`). Today's UTC day is added after the day ends | `ANTHROPIC_ADMIN_KEY` † |
+| xAI | This billing period's amount due, with the prepaid balance on hover. Needs a Management key | `XAI_MANAGEMENT_KEY` † |
+| Baseten | This month's Model APIs spend | `BASETEN_API_KEY` |
+| Qiniu | This month's spend for this key, at list price | `QINIU_API_KEY` |
 
-### No public account data (53)
+### No public account data (41)
 
 The plugin recognizes these, but they have no usage or balance API that a normal key can read. The bar shows the model and your local spend, and says "no public account data". It never shows a made-up 0%. If one of them publishes a read-only usage API, it moves up into the tables above.
 
 <details>
-<summary>Show all 53</summary>
+<summary>Show all 41</summary>
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
-| Anthropic | Model + local spend (usage API may need a separate admin key) | — |
-| xAI | Model + local spend (usage API may need a separate admin key) | — |
 | Google | Model + local spend | — |
 | Google Vertex AI | Model + local spend | — |
 | Azure OpenAI | Model + local spend | — |
-| GitHub Copilot | Model + local spend | — |
 | Groq | Model + local spend | — |
 | Cerebras | Model + local spend | — |
-| Baseten | Model + local spend | — |
 | NVIDIA NIM | Model + local spend | — |
 | Ant Ling | Model + local spend | — |
 | Meta | Model + local spend | — |
@@ -135,7 +144,6 @@ The plugin recognizes these, but they have no usage or balance API that a normal
 | JD Cloud Token Plan | Model + local spend | — |
 | Huawei Cloud MaaS | Model + local spend | — |
 | CTYun | Model + local spend | — |
-| Qiniu | Model + local spend | — |
 | Youdao Zhiyun | Model + local spend | — |
 | UCloud / Compshare | Model + local spend | — |
 | Doubao | Model + local spend | — |
@@ -144,15 +152,11 @@ The plugin recognizes these, but they have no usage or balance API that a normal
 | WorkBuddy (CN / global) | Model + local spend | — |
 | Qoder / Qoder CN | Model + local spend | — |
 | SiliconFlow (intl / CN) | Model + local spend | — |
-| PPIO | Model + local spend | — |
 | 302.AI | Model + local spend | — |
 | SCNet Token Plan | Model + local spend (quota is only visible in the web console) | — |
 | Meituan LongCat | Model + local spend (quota is only visible in the web console) | — |
 | KwaiKAT / StreamLake | Model + local spend | — |
-| ModelScope | Model + local spend (free quota only, no paid plan) | — |
-| Cubence | Model + local spend | — |
 | RightCode | Model + local spend | — |
-| YesCode | Model + local spend | — |
 | AICodeMirror | Model + local spend | — |
 | Cursor | Model + local spend | — |
 | Antigravity | Model + local spend | — |
@@ -165,9 +169,6 @@ The plugin recognizes these, but they have no usage or balance API that a normal
 | v0 | Model + local spend | — |
 | Perplexity | Model + local spend | — |
 | Amp | Model + local spend | — |
-| Kilo Code | Model + local spend | — |
-| Venice | Model + local spend | — |
-| Radius | Model + local spend | — |
 | TypeSafe | Model + local spend | — |
 
 </details>

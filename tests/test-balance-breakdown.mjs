@@ -107,8 +107,8 @@ check('接线：余额 title 由 balanceHoverLines(balTitle, bal.data, …) 拼�
   && clientSrc.includes('{ title: balHoverTitle }'),
   '缺少接线')
 check('接线：余额总计走 displayMoneyParts 换算（不再原生币种直出）',
-  clientSrc.includes('const balParts = displayMoneyParts(bal.currency, bal.data.total, null);')
-  && clientSrc.includes("const balTitle = t('ui.balance', { symbol: symbol, value: balParts.text });")
+  clientSrc.includes('displayMoneyParts(bal.currency, bal.data.total, null)')
+  && clientSrc.includes("t('ui.balance', { symbol: symbol, value: balParts.text })")
   && clientSrc.includes("metric(t('ui.balance.pushBalanceGroups'), symbol + balParts.text,")
   && clientSrc.indexOf("const symbol = bal.currency === 'USD' ? '$' : '¥';") === -1,
   '余额块仍在用原生符号直出')

@@ -5212,6 +5212,7 @@ module.exports = {
         if (provider === 'vercel-ai-gateway') return 'Vercel AI Gateway';
         if (provider === 'fireworks-nexus' || provider === 'nexus') return 'Fireworks Nexus';
         if (provider === 'mistral') return 'Mistral Vibe';
+        if (provider === 'github-copilot') return 'GitHub Copilot';
         return t('ui.subscription');
       }
 
@@ -5223,6 +5224,10 @@ module.exports = {
         if (provider === 'cloudflare-ai-gateway' || provider === 'cloudflare-workers-ai') return 'Cloudflare';
         if (provider === 'huggingface') return 'Hugging Face';
         if (provider === 'openai') return 'OpenAI';
+        if (provider === 'anthropic') return 'Anthropic';
+        if (provider === 'xai') return 'xAI';
+        if (provider === 'baseten') return 'Baseten';
+        if (provider === 'qiniu') return 'Qiniu';
         return t('ui.cloudBilling');
       }
 
@@ -5347,9 +5352,10 @@ module.exports = {
           // 显示货币：余额块与本会话花费走同一套 displayMoneyParts 落屏换算（余额是
           // 最后一个原生币种直出的金额点）；'auto' 下与今天逐字一致（千分位除外，
           // 与会话花费一致），换算过的金额带 ~。
-          const balParts = displayMoneyParts(bal.currency, bal.data.total, null);
+          const unitBalance = typeof bal.data.unit === 'string' && bal.data.unit.length > 0;
+          const balParts = unitBalance ? { symbol: '', text: fmt(bal.data.total, 2) + ' ' + bal.data.unit } : displayMoneyParts(bal.currency, bal.data.total, null);
           const symbol = balParts.symbol;
-          const balTitle = t('ui.balance', { symbol: symbol, value: balParts.text });
+          const balTitle = unitBalance ? balParts.text : t('ui.balance', { symbol: symbol, value: balParts.text });
           // 悬停明细：赠金为正时在总计下面补「充值余额 / 赠金余额」两行（2026-10-07 拍板）。
           // 原生 title 里的换行符由浏览器渲染成多行；不展开时与老版本逐字一致。
           // 明细行与总计用同一换算口径，避免总计已换算、明细仍是原生币种。
@@ -5722,6 +5728,7 @@ module.exports = {
             .concat(d.note ? [hostText(d.note)] : [])
             .concat(d.currentPeriodSpend != null ? [t('ui.thisMonthSSpend', { symbol: symbol, value: spendParts.text })] : [])
             .concat(d.budgetPercent != null ? [t('ui.budgetUsed', { value: fmt(d.budgetPercent, 0) })] : [])
+            .concat(typeof d.prepaidBalance === 'number' ? [t('ui.billingPrepaidBalance', { value: displayMoneyParts(d.currency, d.prepaidBalance, 2).symbol + displayMoneyParts(d.currency, d.prepaidBalance, 2).text })] : [])
             .concat(d.freeRemaining != null ? [t('ui.dailyFreeQuotaRemaining', { value: fmt(d.freeRemaining, 0) })] : []);
           // v1.9.0 PR2：本月/预算/免费额度三片段各自显隐，分隔符只在可见片段之间
           const nodes = [];
@@ -5903,7 +5910,8 @@ module.exports = {
         } else {
           const bal = renderedState.balance;
           if (bal && bal.data && fieldVisible('balance')) {
-            goPushMoney('balance', t('ui.balance.pushBalanceGroups'), bal.currency, bal.data.total);
+            if (typeof bal.data.unit === 'string' && bal.data.unit) goSlots.push({ key: 'balance', caption: t('ui.balance.pushBalanceGroups'), value: fmt(bal.data.total, 2) + ' ' + bal.data.unit });
+            else goPushMoney('balance', t('ui.balance.pushBalanceGroups'), bal.currency, bal.data.total);
             if (bal.alert && bal.alert.active) goSlots[goSlots.length - 1].low = true;
           } else if (bal && bal.error) {
             goSlots.push({ key: 'unbound', caption: t('ui.account'), value: t('ui.accountSignedOut') });

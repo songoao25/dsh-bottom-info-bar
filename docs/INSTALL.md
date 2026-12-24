@@ -93,7 +93,7 @@ dsh --profile web --dump-config | grep -A2 dsh-bottom-info-bar
 
 ## 配置订阅额度（可选，v1.1.0）
 
-**最省事的方式**：插件设置页里有「额度凭据」区（默认折叠），只收录需要单独额度凭据的服务商——目前是阿里云、火山引擎、腾讯云、ZenMux、自建 New API / One API / Sub2API 网关与 OpenAI：阿里云 AccessKey ID / Secret、火山引擎 AccessKey ID / Secret、腾讯云 SecretId / SecretKey、ZenMux Management API Key、网关站点地址与 API Key、OpenAI Admin Key。其余服务商直接复用 DSH「设置 → 模型」里配的推理 Key，不用在插件页重复填写，也没在用的套餐不会出现在信息栏；切换过去时信息栏会提示去哪里配。粘贴后点保存即可——值会写进 DSH 凭据存储（本机 `.credentials.yaml`，权限 0600），不写插件配置文件，也不用重启 DSH，保存后信息栏会立即重查一次。下面也保留环境变量的配置方式，适合不想在界面里填的人。
+**最省事的方式**：插件设置页里有「额度凭据」区（默认折叠），只收录需要单独额度凭据的服务商——目前是阿里云、火山引擎、腾讯云、ZenMux、自建 New API / One API / Sub2API 网关、OpenAI、Anthropic 与 xAI：阿里云 AccessKey ID / Secret、火山引擎 AccessKey ID / Secret、腾讯云 SecretId / SecretKey、ZenMux Management API Key、网关站点地址与 API Key、OpenAI Admin Key、Anthropic Admin Key、xAI Management Key。其余服务商直接复用 DSH「设置 → 模型」里配的推理 Key，不用在插件页重复填写，也没在用的套餐不会出现在信息栏；切换过去时信息栏会提示去哪里配。粘贴后点保存即可——值会写进 DSH 凭据存储（本机 `.credentials.yaml`，权限 0600），不写插件配置文件，也不用重启 DSH，保存后信息栏会立即重查一次。下面也保留环境变量的配置方式，适合不想在界面里填的人。
 
 信息栏按当前服务商自动选择三种口径之一（互斥，无需手动切换）：**余额制**（DeepSeek 等）显示官方接口的真实余额，**订阅制**（Codex、OpenCode、小米 Token Plan、Command Code、MiniMax、智谱、阿里 Token Plan、Kimi For Coding、OpenKodo、火山方舟 Agent/Coding Plan、ClinePass、腾讯云 Token Plan、阶跃星辰 Step Plan、ZenMux、NanoGPT、Synthetic、Ollama Cloud、Vercel Token Pass、自建 New API / One API / Sub2API 网关）显示各额度窗口剩余额度与重置倒计时，**云账单制**（Together、Fireworks、OpenAI 等）显示官方账单的本月真实花费；OpenAI 的费用接口只认组织 Admin Key（`sk-admin-…`，`OPENAI_ADMIN_KEY`），普通推理 Key 读不了。订阅额度数据源：
 

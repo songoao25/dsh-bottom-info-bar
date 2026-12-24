@@ -15,16 +15,17 @@
 | `moonshotai-cn` | 是 | 真实余额 | 中国站，人民币账户桶；不与国际站串账 |
 | `openrouter`、`stepfun`、`xiaomi` | 是 | 真实余额 | 已核验的服务商账户端点 |
 | `openai-codex`、`opencode`、`opencode-go`、`dsh-opencode-go`、`zai`、`zai-coding-cn`、`xiaomi-token-plan-*`、`minimax`、`minimax-cn`、`qwen-token-plan`、`qwen-token-plan-cn`、`qwen-token-plan-individual`、`qwen-token-plan-individual-cn`、`qwen-token-plan-team`、`qwen-token-plan-team-cn`、`kimi-coding`、`vercel-ai-gateway`、`mistral` | 是 | 真实订阅/套餐数据 | 走各自已适配的额度来源；`dsh-opencode-go` 复用 `opencode-go` 订阅源并优先读取该插件的 `opencodeGoUsage` 服务；阿里 Token Plan 与 Kimi For Coding 的验证边界见文末小节 |
-| `together`、`fireworks`、`amazon-bedrock`、`cloudflare-ai-gateway`、`cloudflare-workers-ai`、`huggingface`、`openai` | 是 | 真实本月账单 | 走服务商/云账户账单接口；OpenAI 需另配 Admin Key，见文末小节 |
-| `ant-ling`、`anthropic`、`azure-openai-responses`、`baseten`、`cerebras`、`github-copilot`、`google`、`google-vertex`、`groq`、`nvidia`、`xai` | 是 | 明确降级 | 当前没有可由 DSH 常规推理凭据安全、稳定读取的统一余额/配额接口；仍显示模型并保持本地账本 |
+| `together`、`fireworks`、`amazon-bedrock`、`cloudflare-ai-gateway`、`cloudflare-workers-ai`、`huggingface`、`openai`、`anthropic`、`xai`、`baseten` | 是 | 真实本月账单 | 走服务商账单接口；OpenAI、Anthropic、xAI 需另配管理密钥，见文末小节 |
+| `github-copilot` | 是 | 真实订阅/套餐数据 | 月度高级请求剩余比例；接口来自 VS Code Copilot 官方客户端，没有公开文档 |
+| `ant-ling`、`azure-openai-responses`、`cerebras`、`google`、`google-vertex`、`groq`、`nvidia` | 是 | 明确降级 | 当前没有可由 DSH 常规推理凭据安全、稳定读取的统一余额/配额接口；仍显示模型并保持本地账本 |
 
 非 DSH 预置、但已适配订阅额度的自定义 provider：`openkodo`、`volcengine-ark` / `ark-agent-plan` / `ark-coding-plan`、`clinebot` / `clinepass` / `cline-pass`、`tokenhub-plan` / `tencent-tokenplan` / `tencent-token-plan`、`stepfun-plan` / `step-plan` / `stepfun-plan-intl`、`zenmux`、`nanogpt`、`synthetic`、`ollama-cloud` / `ollama`、`fireworks-nexus` / `nexus`，以及通用网关 `new-api` / `one-api` / `sub2api` / `packycode` / `packyapi` / `anyrouter` / `agentrouter`（站点地址与 Key 在插件设置页「额度凭据」填）。
 
-已登记身份、明确降级（官方暂无可核对的公开用量接口，不猜接口、不编数）的订阅/额度类 provider 还包括：百度千帆、科大讯飞 Astron、商汤 SenseNova、京东云 / 华为云 / 天翼云 Token Plan、七牛云、网易有道智云、优刻得、豆包/Trae、CodeBuddy/WorkBuddy、Qoder/Qoder CN、百度 Comate、Cubence（月订阅已停售，只剩存量）、RightCode、YesCode、AICodeMirror、Cursor、Antigravity、Devin/Windsurf、Augment、JetBrains AI、Zed、Replit、Lovable、v0、Perplexity、Amp、Kilo、Venice、硅基流动、PPIO、302.AI、Radius、TypeSafe、Meta、国家超算互联网 SCNet Token Plan（余量只在网页会话可读）、美团 LongCat（资源包余量只在网页会话可读）、快手 KwaiKAT Coding Plan / StreamLake、ModelScope 魔搭（只有免费魔方额度）等；完整登记见 `src/constants.js` 的 `PROVIDER_IDENTITY`。
+已登记身份、明确降级（官方暂无可核对的公开用量接口，不猜接口、不编数）的 provider 还包括：百度千帆、科大讯飞 Astron、商汤 SenseNova、京东云 / 华为云 / 天翼云 Token Plan、网易有道智云、优刻得、豆包/Trae、CodeBuddy/WorkBuddy、Qoder/Qoder CN、百度 Comate、RightCode、AICodeMirror、Cursor、Antigravity、Devin/Windsurf、Augment、JetBrains AI、Zed、Replit、Lovable、v0、Perplexity、Amp、硅基流动、302.AI、TypeSafe、Meta、国家超算互联网 SCNet Token Plan（余量只在网页会话可读）、美团 LongCat（资源包余量只在网页会话可读）、快手 KwaiKAT Coding Plan / StreamLake 等。已接上账户数据的自定义 provider：PPIO、Venice、Cubence、Radius、YesCode、Kilo、ModelScope（魔粒）、七牛云。完整登记见 `src/constants.js` 的 `PROVIDER_IDENTITY`。
 
 ## 为什么不直接把所有管理接口都接上
 
-“有一个管理 API”不等于“可拿当前模型 API Key 去读”。例如 Anthropic 和 xAI 的用量/账单 API 都可能要求单独的组织管理员或管理密钥，有的还要求 team/workspace id；把普通推理密钥发送到这些端点既会失败，也会误导用户配置凭据。插件目前不自动猜测团队标识、不提升权限、不读取网页 Cookie，也不调用写操作。
+“有一个管理 API”不等于“可拿当前模型 API Key 去读”。Anthropic 和 xAI 的账单接口要求单独的 Admin Key 或 Management Key；xAI 的团队 id 由 Management Key 的校验接口取得，不用用户另填。普通推理密钥不会被发到这些端点。插件不读取网页 Cookie，也不调用写操作。
 
 后续为某一服务商增加账户数据适配前，必须同时满足：官方稳定文档、只读端点、明确的最小权限凭据、可测试的响应样本、币种/时间范围语义，以及失败时不覆盖旧快照。否则维持“模型与账本 + 明确降级”。
 
@@ -92,3 +93,20 @@ Provider id `mistral`（DSH 预置）。Mistral Vibe 订阅（Pro $14.99/月、M
 ### OpenAI（2026-12-24）
 
 Provider id `openai`（DSH 预置）。OpenAI 没有余额接口，旧版在余额位放的是“$20 减本地记账”的估算值，和账户真实情况无关，已删除。现在按云账单制显示组织本月真实花费：官方 Costs API `GET https://api.openai.com/v1/organization/costs?start_time=<本月 1 日 00:00 UTC>&bucket_width=1d&limit=31`，按 `data[].results[].amount.value` 求和（`currency` 必须为 `usd`），`has_more` 时按 `next_page` 续翻，最多 3 页。该接口只接受组织 Admin Key（`sk-admin-…`，在 platform.openai.com 的 Admin keys 页创建），普通推理 Key 读不了费用，所以单独登记为 `OPENAI_ADMIN_KEY`，在插件设置页「额度凭据」可填，也可以设同名环境变量；Key 只发往 `api.openai.com`、不存储到插件配置、不进错误信息。未配置时信息栏明确提示去哪里填，不显示假 0；401/403/5xx、非 usd 币种、金额非数字、响应无法识别、超出页数都给明确错误并保留上一份成功快照。Costs API 按 UTC 日分桶，月初边界以 UTC 为准，数据可能比控制台晚几分钟。验证程度：按官方 API 参考的字段实现，有端到端桩测试（请求形态、求和、续翻、错误矩阵、保留快照、密钥不泄漏），未用真实 Admin Key 实测。
+
+### 2026-12-24 新接的账户数据
+
+- **Anthropic**：`GET https://api.anthropic.com/v1/organizations/cost_report`，Admin Key，金额是美分，按 UTC 日统计，当天要等日终才出现。
+- **xAI**：Management Key 先校验并取得团队 id，再读预付余额和本周期账单预览，金额是美分。
+- **Baseten**：`GET /v1/billing/usage_summary`，显示 Model APIs 本月花费。
+- **七牛云**：`GET /v4/stat/usage/apikey/cost?type=month`，当前 `sk-` Key 的本月标准价花费，人民币。
+- **PPIO**：`GET /openapi/v1/billing/balance/detail`，`availableBalance` 单位 1/10000 元。
+- **Venice**：`GET /api/v1/api_keys/rate_limits` 的 `balances.USD`。
+- **Cubence**：`GET /api/v1/user/subscription-info` 的 `normal_balance.amount_dollar`。
+- **Radius**：先列组织，再读 `billing/balance` 的 `available`，美元。Key 需要 Billing 权限。
+- **YesCode**：官方安装脚本使用的 `X-API-Key` 余额接口；组织 Key 读当日剩余。
+- **Kilo Code**：官方客户端使用的 `/api/profile/balance`，界面按美元显示。该路径没有单独的公开文档。
+- **ModelScope**：官方 OpenAPI 魔粒余额，信息栏显示魔粒，不换算成人民币。
+- **GitHub Copilot**：VS Code Copilot 客户端使用的 `copilot_internal/user`，显示高级请求月窗口。没有公开文档。
+
+以上都有桩测试。没有用真实账号逐家实测。302.AI 的余额文档还在，但线上路径返回 404，且接口没写单位，所以仍保持降级。v0 的余额接口没写单位，也不显示。硅基流动 `/v1/user/info` 已按官方公告下线，国际站实测返回 410。讯飞余额要 CLI 令牌，官方 CLI 源码把接口数字再除以 100，和它自己的接口清单不一致，所以不显示。
