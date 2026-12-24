@@ -1,6 +1,9 @@
 # Bottom Info Bar
 
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+[![npm version](https://img.shields.io/npm/v/dsh-bottom-info-bar)](https://www.npmjs.com/package/dsh-bottom-info-bar)
+[![npm downloads](https://badgen.net/npm/dt/dsh-bottom-info-bar?label=downloads)](https://www.npmjs.com/package/dsh-bottom-info-bar)
+[![npm monthly downloads](https://badgen.net/npm/dm/dsh-bottom-info-bar?label=downloads%2Fmonth)](https://www.npmjs.com/package/dsh-bottom-info-bar)
 [![GitHub stars](https://img.shields.io/github/stars/songoao25/dsh-bottom-info-bar)](https://github.com/songoao25/dsh-bottom-info-bar/stargazers)
 [![GitHub forks](https://img.shields.io/github/forks/songoao25/dsh-bottom-info-bar)](https://github.com/songoao25/dsh-bottom-info-bar/forks)
 [![Last commit](https://img.shields.io/github/last-commit/songoao25/dsh-bottom-info-bar)](https://github.com/songoao25/dsh-bottom-info-bar/commits)
@@ -8,19 +11,71 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-[![npm version](https://img.shields.io/npm/v/dsh-bottom-info-bar)](https://www.npmjs.com/package/dsh-bottom-info-bar)
-[![npm downloads](https://badgen.net/npm/dt/dsh-bottom-info-bar?label=downloads)](https://www.npmjs.com/package/dsh-bottom-info-bar)
-[![npm monthly downloads](https://badgen.net/npm/dm/dsh-bottom-info-bar?label=downloads%2Fmonth)](https://www.npmjs.com/package/dsh-bottom-info-bar)
-
-### Join the DeepThinking beta group
-
-<img src="assets/wechat-group.png" width="200" alt="WeChat group DeepThinking QR code">
-
-Bugs, questions and feature requests get answered fastest in the group — scan the code, say what you hit or what you want next, and it moves up the queue. The QR code expires periodically; open an issue if it has stopped working.
-
 A DeepSeek Harness plugin that adds an account information row under the composer: provider and model, real balance or subscription quota, peak/off-peak pricing, and what this session has cost.
 
 ![Bottom Info Bar in full mode](assets/bar-full.webp)
+
+## Supported providers
+
+**Is your provider supported? Press Ctrl/Cmd+F and search this page.** 21 subscription plans show real quota windows, 6 providers show a real (or clearly labelled estimated) balance, and 5 show this month's cloud bill. Providers the plugin recognizes but whose official quota cannot be read with a normal credential are listed at the end — they still get model display and the local spend ledger, with an explicit "no public account data" hint instead of a fake 0%.
+
+### Subscription quota windows (21)
+
+| Provider | What the bar shows | Credential |
+| --- | --- | --- |
+| ChatGPT / Codex | Plan quota windows + reset countdown | Local Codex sign-in |
+| OpenCode Go | Quota windows + reset countdown | `OPENCODE_GO_API_KEY` |
+| Zhipu GLM Coding Plan (`zai` / `zai-coding-cn`) | Quota windows + reset countdown | `ZAI_API_KEY` / `ZAI_CODING_CN_API_KEY` |
+| Xiaomi MiMo Token Plan (CN / SGP / AMS) | Plan quota windows, per region | `XIAOMI_TOKEN_PLAN_CN_API_KEY` / `_SGP_` / `_AMS_` |
+| Command Code | Quota windows + reset countdown | `COMMAND_CODE_API_KEY` |
+| MiniMax / MiniMax CN (Subscription Key) | Interval + weekly windows | `MINIMAX_API_KEY` / `MINIMAX_CN_API_KEY` |
+| Kimi For Coding | 5-hour, monthly total and monthly Code windows | `KIMI_API_KEY` |
+| Alibaba Qwen Token Plan (CN / intl / Team) | Monthly Credits usage + reset | Alibaba AccessKey: `ALIBABA_CLOUD_ACCESS_KEY_ID` / `_SECRET` † |
+| Volcengine Ark Agent / Coding Plan | 5-hour / weekly / monthly windows | `VOLC_ACCESS_KEY` / `VOLC_SECRET_KEY` † |
+| Tencent Token Plan (personal) | Monthly window (pools merged by credits) + expiry | `TENCENTCLOUD_SECRET_ID` / `TENCENTCLOUD_SECRET_KEY` † |
+| StepFun Step Plan (CN / intl) | Monthly Credit window + reset/expiry | `STEP_PLAN_API_KEY` |
+| OpenKodo | 5-hour / 7-day / monthly windows | `OPENKODO_API_KEY` |
+| ClinePass | 5-hour / weekly / monthly windows | `CLINE_API_KEY` |
+| ZenMux | 5-hour + weekly windows | `ZENMUX_MANAGEMENT_API_KEY` † |
+| NanoGPT | Weekly window (+ trial monthly window) | `NANOGPT_API_KEY` |
+| Synthetic | Weekly window | `SYNTHETIC_API_KEY` |
+| Ollama Cloud | Session + weekly, or monthly credits | `OLLAMA_API_KEY` |
+| Vercel AI Gateway Token Pass | 5-hour + monthly windows; prepaid balance without Token Pass | `AI_GATEWAY_API_KEY` |
+| Fireworks Nexus (`fireworks-nexus`) | 5-hour rolling + monthly windows | `FIREWORKS_API_KEY` |
+| Mistral Vibe | 5-hour / weekly / monthly windows; API allowance in hover detail | `MISTRAL_API_KEY` |
+| Custom gateways: New API / One API / Sub2API (incl. PackyCode, PackyAPI, AnyRouter, AgentRouter and self-hosted sites) | Quota pool / windows reported by your site | `CUSTOM_GATEWAY_BASE_URL` + `CUSTOM_GATEWAY_API_KEY` † |
+
+† Extra credential beyond the model key: fill it under **Plugins → bottom-info-bar → Quota credentials**, or as a DSH credential / environment variable of the same name. Everything else reuses the sign-in or model key already configured in DSH.
+
+### Balance (6)
+
+| Provider | What the bar shows | Credential |
+| --- | --- | --- |
+| DeepSeek | Real balance (topped-up / granted split on hover) | Key in DSH Settings → Models |
+| Moonshot / Kimi (intl + CN, separate buckets) | Real balance | `MOONSHOT_API_KEY` |
+| OpenRouter | Real credit balance | `OPENROUTER_API_KEY` |
+| StepFun (pay-as-you-go) | Real balance | `STEPFUN_API_KEY` |
+| Xiaomi MiMo (pay-as-you-go) | Real balance | `XIAOMI_API_KEY` |
+| OpenAI | Estimated balance, labelled as an estimate | Key in DSH Settings → Models |
+
+### Cloud billing (5)
+
+| Provider | What the bar shows | Credential |
+| --- | --- | --- |
+| Together | This month's spend | `TOGETHER_API_KEY` |
+| Fireworks (platform) | This month's spend | `FIREWORKS_API_KEY` |
+| Cloudflare AI Gateway / Workers AI | This month's spend | `CLOUDFLARE_API_KEY` + `CLOUDFLARE_ACCOUNT_ID` |
+| Hugging Face | This month's spend | `HF_TOKEN` |
+| AWS Bedrock | This month's spend | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` |
+
+<details>
+<summary><b>Recognized, no public account data (model + local ledger only)</b></summary>
+
+Ant Ling, Anthropic Claude, Azure OpenAI, Baseten, Cerebras, GitHub Copilot, Google Gemini, Google Vertex AI, Groq, NVIDIA, xAI, Baidu Qianfan, iFlytek Astron, SenseTime SenseNova, JD Cloud Token Plan, Huawei Cloud MaaS, China Telecom Tianyi Cloud, Qiniu, Youdao Zhiyun, UCloud / Compshare, Doubao, Trae, CodeBuddy, WorkBuddy (CN + global), Qoder / Qoder CN, Baidu Comate, Cubence, RightCode, YesCode, AICodeMirror, Cursor, Antigravity, Devin / Windsurf, Augment, JetBrains AI, Zed, Replit, Lovable, v0, Perplexity, Amp, Kilo, Venice, SiliconFlow (intl + CN), PPIO, 302.AI, Radius, TypeSafe, Meta, SCNet Token Plan, Meituan LongCat, ModelScope, KwaiKAT / StreamLake.
+
+These have no official quota/balance endpoint readable with a regular inference credential, so the plugin shows the model, keeps the local ledger, and says so plainly. When a provider opens a read-only usage API, it moves up into the tables above. Full per-provider notes: [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md).
+
+</details>
 
 ## What it shows
 
@@ -29,10 +84,6 @@ The bar follows the active session and picks one of three readings per provider 
 On **DSH 0.2.2 with the native activity/usage buttons**, the native line sits on top and the plugin's account information on the line below. Clicking any plugin field still switches between **Full** and **Compact** with the same height/fade animation: Full shows the native line, Compact collapses it. The native buttons keep their own click behavior and open Harness's details dialogs. Each of the two native buttons can be hidden separately from the plugin's settings page. The context ring keeps its existing details and plugin settings.
 
 On **older hosts**, clicking the bar still switches between **Full** and **Compact**: Full keeps the legacy statistics row, Compact collapses it. Plugin fields remain identical in both modes. Compatibility is detected from the host's live extension entries, rather than a version string.
-
-## DSH Go
-
-Since v1.25.0, the bar and its settings page also adapt to **DSH Go**, the touch host for DeepSeek Harness — same package, no separate build, detected from the host's live layout signals rather than a version string. On the Go surface the account row becomes a card matched to the composer's material, the whole bar is a single touch target, and the details the desktop shows as hover tooltips open as an expandable details card instead, because touch has no hover. Wide Go windows gain two extra spend columns: today and the last 30 days.
 
 ## Install
 
@@ -72,6 +123,10 @@ API keys go in DSH under **Settings → Models**; subscriptions (Codex, OpenCode
 
 One caveat for Codex: its numeric windows are read through an internal usage endpoint used by OpenAI's own Codex client. That endpoint is not publicly documented, and OpenAI may change or close it at any time. If you would rather not rely on it, do not sign in to Codex CLI (or delete `~/.codex/auth.json`) and Codex will show plan information only.
 
+## DSH Go
+
+Since v1.25.0, the bar and its settings page also adapt to **DSH Go**, the touch host for DeepSeek Harness — same package, no separate build, detected from the host's live layout signals rather than a version string. On the Go surface the account row becomes a card matched to the composer's material, the whole bar is a single touch target, and the details the desktop shows as hover tooltips open as an expandable details card instead, because touch has no hover. Wide Go windows gain two extra spend columns: today and the last 30 days.
+
 ## Spend and updates
 
 The ledger requires a DSH runtime with Node.js 22.13 or newer. It keeps records and historical session indexes in a local disk database, reads bounded batches, and streams exports. Existing ledger files are migrated once and retained for recovery; see [Ledger storage and recovery](docs/LEDGER.md).
@@ -107,6 +162,14 @@ The plugin includes English, Simplified and Traditional Chinese, Japanese, Korea
 - Build: `npm run build`
 - Test: `node tests/run-all.mjs`
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
+
+## Community
+
+### Join the DeepThinking beta group
+
+<img src="assets/wechat-group.png" width="200" alt="WeChat group DeepThinking QR code">
+
+Bugs, questions and feature requests get answered fastest in the group — scan the code, say what you hit or what you want next, and it moves up the queue. The QR code expires periodically; open an issue if it has stopped working.
 
 ## Thanks
 

@@ -1,6 +1,9 @@
 # 底部信息栏
 
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+[![npm 版本](https://img.shields.io/npm/v/dsh-bottom-info-bar)](https://www.npmjs.com/package/dsh-bottom-info-bar)
+[![npm 下载量](https://badgen.net/npm/dt/dsh-bottom-info-bar?label=downloads)](https://www.npmjs.com/package/dsh-bottom-info-bar)
+[![npm 月下载量](https://badgen.net/npm/dm/dsh-bottom-info-bar?label=downloads%2Fmonth)](https://www.npmjs.com/package/dsh-bottom-info-bar)
 [![GitHub stars](https://img.shields.io/github/stars/songoao25/dsh-bottom-info-bar)](https://github.com/songoao25/dsh-bottom-info-bar/stargazers)
 [![GitHub forks](https://img.shields.io/github/forks/songoao25/dsh-bottom-info-bar)](https://github.com/songoao25/dsh-bottom-info-bar/forks)
 [![Last commit](https://img.shields.io/github/last-commit/songoao25/dsh-bottom-info-bar)](https://github.com/songoao25/dsh-bottom-info-bar/commits)
@@ -8,19 +11,71 @@
 
 [English](README.md) | **简体中文**
 
-[![npm 版本](https://img.shields.io/npm/v/dsh-bottom-info-bar)](https://www.npmjs.com/package/dsh-bottom-info-bar)
-[![npm 下载量](https://badgen.net/npm/dt/dsh-bottom-info-bar?label=downloads)](https://www.npmjs.com/package/dsh-bottom-info-bar)
-[![npm 月下载量](https://badgen.net/npm/dm/dsh-bottom-info-bar?label=downloads%2Fmonth)](https://www.npmjs.com/package/dsh-bottom-info-bar)
-
-### 加入内测群 DeepThinking
-
-<img src="assets/wechat-group.png" width="200" alt="微信群 DeepThinking 二维码">
-
-问题和需求群里反馈解决得最快——扫码进内测群，直接说遇到的问题或者想要的功能，我们会优先安排。二维码有有效期，扫不动了就在 issue 里说一声。
-
 DeepSeek Harness 插件：把输入框下方那行统计栏换成一行信息栏——服务商与模型、真实余额或订阅额度、高峰/空闲定价，以及本会话已经花了多少。
 
 ![信息栏完整模式](assets/bar-full.zh-CN.webp)
+
+## 支持的服务商
+
+**你的服务商在不在名单里？按 Ctrl/Cmd+F 在本页搜名字。** 21 个订阅套餐显示真实额度窗口，6 家显示真实余额（OpenAI 为明确标注的估算），5 家显示本月云账单。插件认得出、但官方没放可用常规凭据读取的额度接口的，列在最后——照样显示模型、记本地账本，并明确提示无公开账户数据，不显示假 0%。
+
+### 订阅额度窗口（21）
+
+| 服务商 | 信息栏显示什么 | 凭据 |
+| --- | --- | --- |
+| ChatGPT / Codex | 套餐额度窗口＋重置倒计时 | 本机 Codex 登录态 |
+| OpenCode Go | 额度窗口＋重置倒计时 | `OPENCODE_GO_API_KEY` |
+| 智谱 GLM Coding Plan（`zai` / `zai-coding-cn`） | 额度窗口＋重置倒计时 | `ZAI_API_KEY` / `ZAI_CODING_CN_API_KEY` |
+| 小米 MiMo Token Plan（中国/新加坡/阿姆斯特丹三区） | 套餐额度窗口，三区独立 | `XIAOMI_TOKEN_PLAN_CN_API_KEY` / `_SGP_` / `_AMS_` |
+| Command Code | 额度窗口＋重置倒计时 | `COMMAND_CODE_API_KEY` |
+| MiniMax / MiniMax 中国站（Subscription Key） | 区间＋周窗口 | `MINIMAX_API_KEY` / `MINIMAX_CN_API_KEY` |
+| Kimi For Coding | 5 小时、月总额、月 Code 三窗口 | `KIMI_API_KEY` |
+| 阿里 Qwen Token Plan（中国站/国际站/Team） | 月度 Credits 已用＋重置 | 阿里云 AccessKey：`ALIBABA_CLOUD_ACCESS_KEY_ID` / `_SECRET` † |
+| 火山方舟 Agent / Coding Plan | 5 小时/周/月三窗口 | `VOLC_ACCESS_KEY` / `VOLC_SECRET_KEY` † |
+| 腾讯云 Token Plan 个人版 | 月窗口（双池按积分合并）＋到期 | `TENCENTCLOUD_SECRET_ID` / `TENCENTCLOUD_SECRET_KEY` † |
+| 阶跃星辰 Step Plan（国内站/国际站） | 月度 Credit 窗口＋重置/到期 | `STEP_PLAN_API_KEY` |
+| OpenKodo | 5 小时/7 天/月度三窗口 | `OPENKODO_API_KEY` |
+| ClinePass | 5 小时/周/月三窗口 | `CLINE_API_KEY` |
+| ZenMux | 5 小时＋周窗口 | `ZENMUX_MANAGEMENT_API_KEY` † |
+| NanoGPT | 周窗口（有试用额度时加月窗口） | `NANOGPT_API_KEY` |
+| Synthetic | 周窗口 | `SYNTHETIC_API_KEY` |
+| Ollama Cloud | session＋周窗口，或月度 credits | `OLLAMA_API_KEY` |
+| Vercel AI Gateway Token Pass | 5 小时＋月度窗口；没订 Token Pass 显示预付余额 | `AI_GATEWAY_API_KEY` |
+| Fireworks Nexus（`fireworks-nexus`） | 5 小时滚动窗＋月窗 | `FIREWORKS_API_KEY` |
+| Mistral Vibe | 5 小时/周/月窗口；API allowance 在悬停明细 | `MISTRAL_API_KEY` |
+| 自建网关 New API / One API / Sub2API（含 PackyCode、PackyAPI、AnyRouter、AgentRouter 及自建站） | 站点上报的额度池/窗口 | `CUSTOM_GATEWAY_BASE_URL`＋`CUSTOM_GATEWAY_API_KEY` † |
+
+† 需要模型 Key 之外的额外凭据：在**插件 → bottom-info-bar → 额度凭据**里填，或填 DSH 凭据 / 同名环境变量。其余全部复用 DSH 里已有的登录态或推理 Key。
+
+### 余额（6）
+
+| 服务商 | 信息栏显示什么 | 凭据 |
+| --- | --- | --- |
+| DeepSeek | 真实余额（悬停展开充值/赠金） | DSH 设置 → 模型里的 Key |
+| Moonshot / Kimi（国际站＋中国站，分账） | 真实余额 | `MOONSHOT_API_KEY` |
+| OpenRouter | 真实 credits 余额 | `OPENROUTER_API_KEY` |
+| 阶跃星辰 StepFun（按量） | 真实余额 | `STEPFUN_API_KEY` |
+| 小米 MiMo（按量） | 真实余额 | `XIAOMI_API_KEY` |
+| OpenAI | 估算余额，明确标注为估算 | DSH 设置 → 模型里的 Key |
+
+### 云账单（5）
+
+| 服务商 | 信息栏显示什么 | 凭据 |
+| --- | --- | --- |
+| Together | 本月花费 | `TOGETHER_API_KEY` |
+| Fireworks（平台按量） | 本月花费 | `FIREWORKS_API_KEY` |
+| Cloudflare AI Gateway / Workers AI | 本月花费 | `CLOUDFLARE_API_KEY`＋`CLOUDFLARE_ACCOUNT_ID` |
+| Hugging Face | 本月花费 | `HF_TOKEN` |
+| AWS Bedrock | 本月花费 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` |
+
+<details>
+<summary><b>已识别、无公开账户数据（只显示模型＋本地账本）</b></summary>
+
+Ant Ling、Anthropic Claude、Azure OpenAI、Baseten、Cerebras、GitHub Copilot、Google Gemini、Google Vertex AI、Groq、NVIDIA、xAI、百度千帆、科大讯飞 Astron、商汤 SenseNova、京东云 Token Plan、华为云 MaaS、天翼云星辰、七牛云、网易有道智云、优刻得 UCloud / Compshare、豆包、Trae、CodeBuddy、WorkBuddy（国内＋国际）、Qoder / Qoder CN、百度 Comate、Cubence、RightCode、YesCode、AICodeMirror、Cursor、Antigravity、Devin / Windsurf、Augment、JetBrains AI、Zed、Replit、Lovable、v0、Perplexity、Amp、Kilo、Venice、硅基流动（国际＋中国）、PPIO、302.AI、Radius、TypeSafe、Meta、国家超算互联网 SCNet Token Plan、美团 LongCat、ModelScope 魔搭、快手 KwaiKAT / StreamLake。
+
+这些家没有可由常规推理凭据安全读取的官方额度/余额接口，插件显示模型、记本地账本，并把话说清楚；官方放出只读用量接口后就升进上面三张表。逐家说明见 [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md)。
+
+</details>
 
 ## 它显示什么
 
@@ -29,10 +84,6 @@ DeepSeek Harness 插件：把输入框下方那行统计栏换成一行信息栏
 **DSH 0.2.2 起提供新版原生统计按钮**：原生那一行在上、插件账户信息在下。点击插件信息行的任意字段仍可切换**完整/简洁**，保留原来的高度收合与淡出动画：完整显示原生行，简洁把它收起。原生两个按钮保留自己的点击行为，点开是 Harness 的明细弹窗；也可以在插件设置页分别隐藏这两个原生按钮。上下文圆环继续保留现有明细和插件设置。
 
 **旧宿主**仍保留点击信息栏切换**完整/简洁**：完整显示旧统计行，简洁收起它；插件字段在两种模式下一致。兼容方式通过实际扩展入口判断，不依赖版本号猜测。
-
-## DSH Go
-
-v1.25.0 起，信息栏与设置页同样适配 **DSH Go**（DeepSeek Harness 的触屏宿主）——还是同一个包，不用另装，靠宿主的实时布局信号识别，不看版本号。在 Go 里，账户信息行变成与输入框同材质的卡片，整条栏是一个触控目标；桌面端靠悬停提示展示的明细，在触屏上改为点开一张可展开的明细卡，因为触屏没有悬停。Go 宽屏窗口还会多出两列花费：今天与近 30 天。
 
 ## 安装
 
@@ -72,6 +123,10 @@ API 密钥填在 DSH 的**设置 → 模型**；订阅类（Codex、OpenCode、�
 
 Codex 要多说一句：它的数字窗口是通过 Codex 官方客户端使用的内部用量接口读取的，该接口没有公开文档，OpenAI 未来可能调整或关闭。介意的用户可以不登录 Codex CLI（或删除 `~/.codex/auth.json`），届时 Codex 只显示套餐信息。
 
+## DSH Go
+
+v1.25.0 起，信息栏与设置页同样适配 **DSH Go**（DeepSeek Harness 的触屏宿主）——还是同一个包，不用另装，靠宿主的实时布局信号识别，不看版本号。在 Go 里，账户信息行变成与输入框同材质的卡片，整条栏是一个触控目标；桌面端靠悬停提示展示的明细，在触屏上改为点开一张可展开的明细卡，因为触屏没有悬停。Go 宽屏窗口还会多出两列花费：今天与近 30 天。
+
 ## 花费与更新
 
 账本需要 DSH 内部运行环境为 Node.js 22.13 或更新版本。账目和历史会话保存在本机磁盘，按需分批读取，导出直接下载。升级会迁移旧账，但保留旧文件供恢复核对；详见 [账本存储与恢复](docs/LEDGER.md)。
@@ -107,6 +162,14 @@ Codex 要多说一句：它的数字窗口是通过 Codex 官方客户端使用�
 - 构建：`npm run build`
 - 测试：`node tests/run-all.mjs`
 - 贡献：[CONTRIBUTING.md](CONTRIBUTING.md)
+
+## 社区
+
+### 加入内测群 DeepThinking
+
+<img src="assets/wechat-group.png" width="200" alt="微信群 DeepThinking 二维码">
+
+问题和需求群里反馈解决得最快——扫码进内测群，直接说遇到的问题或者想要的功能，我们会优先安排。二维码有有效期，扫不动了就在 issue 里说一声。
 
 ## 致谢
 
