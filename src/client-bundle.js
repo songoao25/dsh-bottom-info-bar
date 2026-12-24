@@ -2942,7 +2942,14 @@ function bibCredentialsCard(props) {
             type: 'password',
             autoComplete: 'new-password',
             spellCheck: false,
-            maxLength: 512,
+            maxLength: (function () {
+              for (let i = 0; i < CREDENTIAL_CATALOG.length; i++) {
+                const list = CREDENTIAL_CATALOG[i] && CREDENTIAL_CATALOG[i].credentials;
+                if (!Array.isArray(list)) continue;
+                for (let j = 0; j < list.length; j++) if (list[j] && list[j].ref === row.ref && list[j].session === true) return 8192;
+              }
+              return 512;
+            })(),
             placeholder: t('ui.credentialPlaceholder'),
             value: draft,
             disabled: !canWrite || busy,
@@ -5216,6 +5223,22 @@ module.exports = {
         if (provider === 'v0') return 'v0';
         if (provider === 'qoder') return 'Qoder';
         if (provider === 'qoder-cn') return 'Qoder CN';
+        if (provider === 'cursor') return 'Cursor';
+        if (provider === 'trae') return 'Trae';
+        if (provider === 'codebuddy') return 'CodeBuddy';
+        if (provider === 'workbuddy') return 'WorkBuddy';
+        if (provider === 'workbuddy-global') return 'WorkBuddy Global';
+        if (provider === 'scnet' || provider === 'scnet-token-plan') return 'SCNet Token Plan';
+        if (provider === 'longcat') return 'LongCat';
+        if (provider === 'jetbrains-ai') return 'JetBrains AI';
+        if (provider === 'zed') return 'Zed';
+        if (provider === 'windsurf' || provider === 'devin') return 'Windsurf';
+        if (provider === 'augment') return 'Augment';
+        if (provider === 'antigravity') return 'Antigravity';
+        if (provider === 'perplexity') return 'Perplexity';
+        if (provider === 'google') return 'Google';
+        if (provider === 'qianfan' || provider === 'baidu-qianfan') return 'Baidu Qianfan';
+        if (provider === 'sensenova-token-plan') return 'SenseNova';
         return t('ui.subscription');
       }
 
@@ -5231,6 +5254,7 @@ module.exports = {
         if (provider === 'xai') return 'xAI';
         if (provider === 'baseten') return 'Baseten';
         if (provider === 'qiniu') return 'Qiniu';
+        if (provider === 'groq') return 'Groq';
         return t('ui.cloudBilling');
       }
 

@@ -13,9 +13,21 @@ process.env.DSH_BOTTOM_INFO_BAR_PROFILE_ROOT = join(dataDir, 'profiles')
 process.env.DSH_BOTTOM_INFO_BAR_CODEX_AUTH = join(dataDir, 'absent-codex-auth.json')
 process.env.DSH_BOTTOM_INFO_BAR_OPENCODE_AUTH = join(dataDir, 'absent-opencode-auth.json')
 process.env.DSH_BOTTOM_INFO_BAR_COMMAND_CODE_AUTH = join(dataDir, 'absent-commandcode-auth.json')
+process.env.DSH_BOTTOM_INFO_BAR_CURSOR_STATE = join(dataDir, 'absent-cursor.vscdb')
+process.env.DSH_BOTTOM_INFO_BAR_CURSOR_AUTH = join(dataDir, 'absent-cursor-auth.json')
+process.env.DSH_BOTTOM_INFO_BAR_WORKBUDDY_AUTH = join(dataDir, 'absent-workbuddy.json')
+process.env.DSH_BOTTOM_INFO_BAR_WORKBUDDY_GLOBAL_AUTH = join(dataDir, 'absent-workbuddy-global.json')
+process.env.DSH_BOTTOM_INFO_BAR_CODEBUDDY_AUTH = join(dataDir, 'absent-codebuddy.json')
+process.env.DSH_BOTTOM_INFO_BAR_TRAE_AUTH = join(dataDir, 'absent-trae.json')
+process.env.DSH_BOTTOM_INFO_BAR_JETBRAINS_QUOTA = join(dataDir, 'absent-jetbrains.xml')
+process.env.DSH_BOTTOM_INFO_BAR_WINDSURF_STATE = join(dataDir, 'absent-windsurf.vscdb')
+process.env.DSH_BOTTOM_INFO_BAR_AUGMENT_SESSION = join(dataDir, 'absent-augment.json')
+process.env.DSH_BOTTOM_INFO_BAR_AGY_USAGE = join(dataDir, 'absent-agy.json')
+process.env.DSH_BOTTOM_INFO_BAR_GEMINI_AUTH = join(dataDir, 'absent-gemini-oauth.json')
+process.env.DSH_BOTTOM_INFO_BAR_GEMINI_OAUTH_CLIENT = join(dataDir, 'absent-gemini-oauth-client.json')
 
 const LIB_HOST = join(ROOT, 'lib', 'index.js')
-const SRC_FILES = ['host.js', 'constants.js', 'client-bundle.js', 'locales.js'].map((f) => join(ROOT, 'src', f))
+const SRC_FILES = ['host.js', 'constants.js', 'client-bundle.js', 'locales.js', 'session-accounts.js'].map((f) => join(ROOT, 'src', f))
 function libIsStale() {
   if (!existsSync(LIB_HOST)) return true
   const newestSrc = Math.max(...SRC_FILES.map((f) => statSync(f).mtimeMs))
@@ -47,9 +59,11 @@ globalThis.fetch = async function (url, options) {
   const desc = handler ? handler(entry) : { status: 404, body: {} }
   if (!desc) return { ok: false, status: 404, json: async () => ({}), text: async () => '{}' }
   if (desc.throws) throw desc.throws
+  const headers = desc.headers || {}
   return {
     ok: desc.status >= 200 && desc.status < 300,
     status: desc.status,
+    headers: { get: (name) => headers[String(name).toLowerCase()] || headers[name] || null },
     json: async () => { if (desc.badJson) throw new SyntaxError('bad'); return desc.body },
     text: async () => JSON.stringify(desc.body),
   }
@@ -332,7 +346,218 @@ await withPlugin({}, async (h) => {
   check('讯飞无 CLI 令牌引导到插件设置', r && r.error && r.error.params && r.error.params.setup === 'plugin', r && r.error)
 })
 
-check('客户端账单品牌名已接上', clientSrc.includes("if (provider === 'anthropic') return 'Anthropic';") && clientSrc.includes("if (provider === 'github-copilot') return 'GitHub Copilot';") && clientSrc.includes("if (provider === 'v0') return 'v0';") && clientSrc.includes("if (provider === 'qoder-cn') return 'Qoder CN';"))
+// Cursor：会话 Cookie 读 usage-summary
+handler = (e) => e.hostname === 'cursor.com'
+  ? { status: 200, body: { membershipType: 'pro', billingCycleEnd: '2026-12-31T00:00:00.000Z', individualUsage: { plan: { used: 40, limit: 100, totalPercentUsed: 40 } } } }
+  : { status: 404, body: {} }
+await withPlugin({ CURSOR_SESSION_TOKEN: 'user_test%3A%3Aaaa.bbb.ccc' }, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('cursor'))
+  check('Cursor 月窗口已用 40%', r && r.windows && r.windows[0] && r.windows[0].usedPercent === 40, r && r.windows)
+  const call = calls('cursor.com')[0]
+  check('Cursor 请求带会话 Cookie', call && String(call.options.headers && call.options.headers.Cookie || '').indexOf('WorkosCursorSessionToken=') === 0, call && call.options.headers)
+})
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('cursor'))
+  check('Cursor 无会话引导到插件设置', r && r.error && r.error.params && r.error.params.setup === 'plugin', r && r.error)
+})
+
+handler = (e) => e.hostname === 'www.workbuddy.cn'
+  ? { status: 200, body: { code: 0, data: { SubscriptionPackageName: 'Pro', Packages: [{ CapacityUnit: 'credits', CycleTotalCapacity: '100', CycleRemainCapacity: '25' }] } } }
+  : { status: 404, body: {} }
+await withPlugin({ WORKBUDDY_ACCESS_TOKEN: 'wb-token-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('workbuddy'))
+  check('WorkBuddy 月窗口已用 75%', r && r.windows && r.windows[0] && r.windows[0].usedPercent === 75, r && r.windows)
+})
+
+handler = (e) => {
+  if (e.hostname !== 'api.trae.cn') return { status: 404, body: {} }
+  if (e.url.indexOf('GetUserToken') >= 0) return { status: 200, body: { Result: { Token: 'trae-jwt-TESTONLY' } } }
+  return { status: 200, body: { is_credits_billing: true, usage_summary: { total_amount: 200, consumed_amount: 50 } } }
+}
+await withPlugin({ TRAE_SESSION: 'sessionid=trae-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('trae'))
+  check('Trae 月窗口已用 25%', r && r.windows && r.windows[0] && r.windows[0].usedPercent === 25, r && r.windows)
+})
+
+handler = (e) => {
+  if (e.hostname !== 'longcat.chat') return { status: 404, body: {} }
+  if (e.url.indexOf('user-current') >= 0) return { status: 200, body: { code: 0 } }
+  return { status: 200, body: { code: 0, data: { currentLot: { totalToken: 1000, consumedToken: 250, expireTime: '2026-12-31 00:00:00' } } } }
+}
+await withPlugin({ LONGCAT_SESSION_COOKIE: 'passport_token_key=lc-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('longcat'))
+  check('LongCat 月窗口已用 25%', r && r.windows && r.windows[0] && r.windows[0].usedPercent === 25, r && r.windows)
+})
+
+handler = (e) => e.hostname === 'www.scnet.cn'
+  ? { status: 200, body: { code: 0, data: [{ status: 'enable', usedAmount: 10, totalAmount: 40, unit: 'CREDITS', maxExpireTime: '2026-12-31T00:00:00.000Z' }] } }
+  : { status: 404, body: {} }
+await withPlugin({ SCNET_CONSOLE_COOKIE: 'Token=sc-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('scnet-token-plan'))
+  check('SCNet 月窗口已用 25%', r && r.windows && r.windows[0] && r.windows[0].usedPercent === 25, r && r.windows)
+})
+
+handler = (e) => e.hostname === 'cloud.zed.dev'
+  ? { status: 200, body: { plan: { plan_v3: 'pro', usage: { edit_predictions: { used: 20, limit: 100 } }, subscription_period: { ended_at: '2026-12-31T00:00:00.000Z' } } } }
+  : { status: 404, body: {} }
+await withPlugin({ ZED_CREDENTIALS: '42 zed-token-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('zed'))
+  check('Zed 月窗口已用 20%', r && r.windows && r.windows[0] && r.windows[0].usedPercent === 20, r && r.windows)
+  const call = calls('cloud.zed.dev')[0]
+  check('Zed 授权头是用户 id 加令牌', call && call.options.headers && call.options.headers.Authorization === '42 zed-token-TESTONLY', call && call.options.headers)
+})
+
+handler = (e) => e.hostname === 'windsurf.com'
+  ? { status: 200, body: { planStatus: { dailyQuotaRemainingPercent: 70, weeklyQuotaRemainingPercent: 40, planInfo: { planName: 'Pro' } } } }
+  : { status: 404, body: {} }
+await withPlugin({ WINDSURF_SESSION: JSON.stringify({ devin_session_token: 's', devin_auth1_token: 'a', devin_account_id: 'acc', devin_primary_org_id: 'org' }) }, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('windsurf'))
+  check('Windsurf 日窗口已用 30%、周窗口已用 60%', r && r.windows && r.windows[0] && r.windows[0].usedPercent === 30 && r.windows[1] && r.windows[1].usedPercent === 60, r && r.windows)
+})
+
+handler = (e) => e.hostname === 'app.augmentcode.com'
+  ? { status: 200, body: { usageUnitsConsumedThisBillingCycle: 30, usageUnitsAvailable: 100, usageUnitsRemaining: 70 } }
+  : { status: 404, body: {} }
+await withPlugin({ AUGMENT_SESSION_COOKIE: 'augment-token-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('augment'))
+  check('Augment 月窗口已用 30%', r && r.windows && r.windows[0] && r.windows[0].usedPercent === 30, r && r.windows)
+})
+
+handler = (e) => e.hostname === 'www.perplexity.ai'
+  ? { status: 200, body: { credit_grants: [{ type: 'recurring', amount_cents: 2000 }], total_usage_cents: 500, balance_cents: 1500, renewal_date_ts: 1798675200 } }
+  : { status: 404, body: {} }
+await withPlugin({ PERPLEXITY_SESSION_TOKEN: 'pplx-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('perplexity'))
+  check('Perplexity 月窗口已用 25%', r && r.windows && r.windows[0] && r.windows[0].usedPercent === 25, r && r.windows)
+})
+
+handler = (e) => {
+  if (e.hostname !== 'cloud.siliconflow.cn') return { status: 404, body: {} }
+  if (e.url.indexOf('/me/expensebill') >= 0) return { status: 200, body: {}, headers: { 'x-subject-id': 'subj-TESTONLY' } }
+  return { status: 200, body: { data: { financialInfo: { balance: '12340000000000' } } } }
+}
+await withPlugin({ SILICONFLOW_CN_SESSION_COOKIE: '__SF_auth.session-token=sf-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('siliconflow-cn'))
+  check('硅基流动中国站余额按 10^-12 元换成 12.34', r && r.data && r.data.total === 12.34 && r.data.currency === 'CNY', r && r.data)
+})
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('siliconflow'))
+  check('硅基流动国际站仍无公开余额', r && r.accountDataUnavailable === true, r)
+})
+
+const groqJwt = 'aaa.' + Buffer.from(JSON.stringify({ 'https://groq.com/organization': { id: 'org_test' } })).toString('base64url') + '.sig'
+handler = (e) => {
+  if (e.hostname === 'api.stytchb2b.groq.com') return { status: 200, body: { data: { session_jwt: groqJwt } } }
+  if (e.hostname === 'api.groq.com') return { status: 200, body: { data: [{ cost: 1.25, timestamp: Math.floor(Date.now() / 1000) }] } }
+  return { status: 404, body: {} }
+}
+await withPlugin({ GROQ_SESSION_TOKEN: 'stytch-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBillingStatus', sel('groq'))
+  check('Groq 本月花费 1.25 美元', r && r.data && r.data.currentPeriodSpend === 1.25 && r.data.currency === 'USD', r && r.data)
+})
+
+handler = (e) => e.hostname === 'console.typesafe.ai'
+  ? { status: 200, body: { billing: { balance: 18.5, spent: 4.25 } } }
+  : { status: 404, body: {} }
+await withPlugin({ TYPESAFE_SESSION_COOKIE: 'session=ts-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('typesafe'))
+  check('TypeSafe 显示控制台美元余额', r && r.data && r.data.total === 18.5 && r.data.currency === 'USD', r && r.data)
+  const call = calls('console.typesafe.ai')[0]
+  check('TypeSafe 请求带会话 Cookie', call && String(call.options.headers && call.options.headers.Cookie || '').indexOf('session=ts-TESTONLY') >= 0, call && call.options.headers)
+})
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('typesafe'))
+  check('TypeSafe 无会话不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+
+handler = (e) => {
+  if (e.hostname !== 'api.lovable.dev') return { status: 404, body: {} }
+  if (e.url.indexOf('/credits/balance') >= 0) return { status: 200, body: { available_credits: '124.456789123' } }
+  return { status: 200, body: { data: [{ id: 'workspace_test' }] } }
+}
+await withPlugin({ LOVABLE_API_KEY: 'lov_TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('lovable'))
+  check('Lovable 显示剩余 credits，不换算成美元', r && r.data && r.data.total === 124.46 && r.data.unit === 'credits' && r.data.currency == null, r && r.data)
+  const balanceCall = calls('api.lovable.dev').find((c) => c.url.indexOf('/credits/balance') >= 0)
+  check('Lovable 余额请求带工作区 Key', balanceCall && balanceCall.options.headers && balanceCall.options.headers['Lovable-API-Key'] === 'lov_TESTONLY', balanceCall && balanceCall.options.headers)
+})
+handler = (e) => e.hostname === 'api.lovable.dev'
+  ? { status: 200, body: { data: [{ id: 'workspace_a' }, { id: 'workspace_b' }] } }
+  : { status: 404, body: {} }
+await withPlugin({ LOVABLE_API_KEY: 'lov_TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('lovable'))
+  check('Lovable 多个工作区时不猜余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+
+handler = (e) => e.hostname === 'console.bce.baidu.com'
+  ? { status: 200, body: { success: true, result: { items: [{ billingMode: 'credit', usedCredits: 25, totalCredits: 100, expiresAt: '2027-01-01 00:00:00', resourceStatus: 'Running', planType: 'pro', apiKey: 'should-not-leak' }] } } }
+  : { status: 404, body: {} }
+await withPlugin({ QIANFAN_CONSOLE_COOKIE: 'BDUSS=qf-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('qianfan'))
+  check('千帆月窗口已用 25%', r && r.windows && r.windows[0] && r.windows[0].usedPercent === 25, r && r.windows)
+  const call = calls('console.bce.baidu.com')[0]
+  check('千帆请求带控制台 Cookie', call && String(call.options.headers && call.options.headers.Cookie || '').indexOf('BDUSS=qf-TESTONLY') >= 0, call && call.options.headers)
+})
+
+handler = (e) => {
+  if (e.hostname === 'signin.sensecore.cn') return { status: 200, body: { access_token: 'access-TESTONLY', refresh_token: 'refresh-rotated-TESTONLY', expires_in: 10800 } }
+  if (e.hostname === 'platform.sensenova.cn') return { status: 200, body: { plan: { name: 'Free Plan' }, pools: [{ pool_type: 'default', window_5h: { limit: 100, used: 20, remaining: 80, reset_at: 1798675200 }, window_7d: { limit: 200, used: 50, remaining: 150, reset_at: 1798675200 } }] } }
+  return { status: 404, body: {} }
+}
+await withPlugin({ SENSENOVA_REFRESH_TOKEN: 'refresh-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('sensenova-token-plan'))
+  check('商汤 5 小时窗口已用 20%、周窗口已用 25%', r && r.windows && r.windows[0] && r.windows[0].usedPercent === 20 && r.windows[1] && r.windows[1].usedPercent === 25, r && r.windows)
+  const usage = calls('platform.sensenova.cn')[0]
+  check('商汤额度请求带换来的 access token', usage && usage.options.headers && usage.options.headers.Authorization === 'Bearer access-TESTONLY', usage && usage.options.headers)
+})
+
+handler = (e) => {
+  if (String(e.url).indexOf('loadCodeAssist') >= 0) return { status: 200, body: { cloudaicompanionProject: 'proj-test' } }
+  if (String(e.url).indexOf('retrieveUserQuota') >= 0) return { status: 200, body: { buckets: [{ modelId: 'gemini-2.5-pro', remainingFraction: 0.4, resetTime: '2027-01-01T00:00:00Z' }, { modelId: 'gemini-2.5-pro_vertex', remainingFraction: 0.1 }] } }
+  return { status: 404, body: {} }
+}
+{
+  const { writeFileSync } = await import('node:fs')
+  writeFileSync(process.env.DSH_BOTTOM_INFO_BAR_GEMINI_AUTH, JSON.stringify({ access_token: 'gemini-TESTONLY', expiry_date: Date.now() + 3600000 }))
+}
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('google'))
+  check('Google 显示 Gemini 最紧额度已用 60%', r && r.windows && r.windows[0] && r.windows[0].usedPercent === 60, r && r.windows)
+})
+await withPlugin({}, async (h) => {
+  const { writeFileSync } = await import('node:fs')
+  writeFileSync(process.env.DSH_BOTTOM_INFO_BAR_GEMINI_AUTH, '{}')
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('google'))
+  check('Google 无本机登录不编额度', r && !(r.windows && r.windows.length) && r.error, r)
+})
+await withPlugin({}, async (h) => {
+  const { writeFileSync } = await import('node:fs')
+  writeFileSync(process.env.DSH_BOTTOM_INFO_BAR_GEMINI_AUTH, JSON.stringify({ access_token: 'gemini-expired-TESTONLY', refresh_token: 'gemini-refresh-TESTONLY', expiry_date: Date.now() - 1000 }))
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('google'))
+  check('Google 过期且读不到本机 CLI 客户端时不编额度', r && !(r.windows && r.windows.length) && r.error, r)
+})
+
+handler = (e) => e.hostname === 'www.rightapi.ai'
+  ? { status: 200, body: { balance: 12.5, subscriptions: [] } }
+  : { status: 404, body: {} }
+await withPlugin({ RIGHTCODE_API_KEY: 'rc-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('rightcode'))
+  check('RightCode 显示美元余额', r && r.data && r.data.total === 12.5 && r.data.currency === 'USD', r && r.data)
+})
+
+handler = (e) => e.hostname === 'www.aicodemirror.com'
+  ? { status: 200, body: { balance: 1200, bonusBalance: 345 } }
+  : { status: 404, body: {} }
+await withPlugin({ AICODEMIRROR_SESSION_COOKIE: 'sid=acm-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('aicodemirror'))
+  check('AICodeMirror 把厘换成 1.55 元', r && r.data && r.data.total === 1.55 && r.data.currency === 'CNY', r && r.data)
+})
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('aicodemirror'))
+  check('AICodeMirror 无 Cookie 不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+
+check('客户端账单品牌名已接上', clientSrc.includes("if (provider === 'anthropic') return 'Anthropic';") && clientSrc.includes("if (provider === 'github-copilot') return 'GitHub Copilot';") && clientSrc.includes("if (provider === 'v0') return 'v0';") && clientSrc.includes("if (provider === 'qoder-cn') return 'Qoder CN';") && clientSrc.includes("if (provider === 'cursor') return 'Cursor';") && clientSrc.includes("if (provider === 'groq') return 'Groq';"))
 check('客户端能显示魔粒单位', clientSrc.includes('bal.data.unit'))
 
 console.log(failures === 0 ? '结果：全部 PASS' : '结果：' + failures + ' 项 FAIL')

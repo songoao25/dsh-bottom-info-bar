@@ -141,6 +141,7 @@ function makeHostApi(C, options) {
     '(function (ctx, subscriptionEngine, subscriptionSourceProvider, CREDENTIAL_CATALOG,'
     + ' CREDENTIAL_CONFIG_REFS, subscriptionSourceFor, PROVIDER_IDENTITY) {'
     + 'const CREDENTIAL_VALUE_MAX_LEN = ' + CREDENTIAL_VALUE_MAX_LEN + ';'
+    + 'const CREDENTIAL_SESSION_MAX_LEN = 8192;'
     + 'const KIMI_CODING_RECORD_KEY = ' + JSON.stringify(KIMI_CODING_RECORD_KEY) + ';'
     + extractFn(hostSrc, 'credentialConfigRef')
     + extractFn(hostSrc, 'credentialConfigValue')
@@ -278,7 +279,7 @@ async function main() {
   }
   check('A13 每个 SUBSCRIPTION_PROVIDERS 都至少登记在一条目录里（新增也不许漏）', VALIDATION_ERRORS.subscription, [])
   check('A14 每个 BILLING_PROVIDERS 都至少登记在一条目录里', VALIDATION_ERRORS.billing, [])
-  const CREDENTIAL_KEYS = ['ref', 'labelKey', 'hintKey', 'inline', 'generic']
+  const CREDENTIAL_KEYS = ['ref', 'labelKey', 'hintKey', 'inline', 'generic', 'session']
   const badCredentialFields = []
   const badCredentialRefs = []
   for (const entry of catalog) {
@@ -324,7 +325,7 @@ async function main() {
   check('A23 kimi-coding 的 oauthRecord 与 host 只读凭据记录键一致', [kimiEntry.oauthRecord, KIMI_CODING_RECORD_KEY],
     ['llm-pi-ai/kimi-coding', 'llm-pi-ai/kimi-coding'])
   ok('A24 inline 只有阿里、火山、腾讯云 AccessKey 六项 + ZenMux Management Key + 通用网关地址/Key + OpenAI Admin Key（其余一律复用推理 Key / 登录态）',
-    JSON.stringify(inlineRefs) === JSON.stringify(['ALIBABA_CLOUD_ACCESS_KEY_ID', 'ALIBABA_CLOUD_ACCESS_KEY_SECRET', 'VOLC_ACCESS_KEY', 'VOLC_SECRET_KEY', 'TENCENTCLOUD_SECRET_ID', 'TENCENTCLOUD_SECRET_KEY', 'ZENMUX_MANAGEMENT_API_KEY', 'CUSTOM_GATEWAY_BASE_URL', 'CUSTOM_GATEWAY_API_KEY', 'OPENAI_ADMIN_KEY', 'ANTHROPIC_ADMIN_KEY', 'XAI_MANAGEMENT_KEY', 'QODER_PERSONAL_ACCESS_TOKEN', 'QODERCN_PERSONAL_ACCESS_TOKEN', 'XFYUN_CLI_TOKEN']), JSON.stringify(inlineRefs))
+    JSON.stringify(inlineRefs) === JSON.stringify(['ALIBABA_CLOUD_ACCESS_KEY_ID', 'ALIBABA_CLOUD_ACCESS_KEY_SECRET', 'VOLC_ACCESS_KEY', 'VOLC_SECRET_KEY', 'TENCENTCLOUD_SECRET_ID', 'TENCENTCLOUD_SECRET_KEY', 'ZENMUX_MANAGEMENT_API_KEY', 'CUSTOM_GATEWAY_BASE_URL', 'CUSTOM_GATEWAY_API_KEY', 'OPENAI_ADMIN_KEY', 'ANTHROPIC_ADMIN_KEY', 'XAI_MANAGEMENT_KEY', 'QODER_PERSONAL_ACCESS_TOKEN', 'QODERCN_PERSONAL_ACCESS_TOKEN', 'XFYUN_CLI_TOKEN', 'CURSOR_SESSION_TOKEN', 'TRAE_SESSION', 'CODEBUDDY_ACCESS_TOKEN', 'WORKBUDDY_ACCESS_TOKEN', 'WORKBUDDY_GLOBAL_ACCESS_TOKEN', 'SCNET_CONSOLE_COOKIE', 'LONGCAT_SESSION_COOKIE', 'ZED_CREDENTIALS', 'WINDSURF_SESSION', 'AUGMENT_SESSION_COOKIE', 'PERPLEXITY_SESSION_TOKEN', 'SILICONFLOW_CN_SESSION_COOKIE', 'GROQ_SESSION_TOKEN', 'TYPESAFE_SESSION_COOKIE', 'LOVABLE_API_KEY', 'QIANFAN_CONSOLE_COOKIE', 'SENSENOVA_REFRESH_TOKEN', 'AICODEMIRROR_SESSION_COOKIE']), JSON.stringify(inlineRefs))
   check('A25 host 的 CREDENTIAL_CONFIG_REFS 与目录 inline ref 去重结果逐项一致（白名单只收 inline，2026-11-12 收紧）', C.CREDENTIAL_CONFIG_REFS, inlineRefs)
   ok('A26 host 白名单确实由 CREDENTIAL_CATALOG.reduce 派生（源码守卫）',
     hostSrc.indexOf('const CREDENTIAL_CONFIG_REFS = CREDENTIAL_CATALOG.reduce(') >= 0
@@ -388,6 +389,10 @@ async function main() {
     [baseHost.api.credentialConfigValue(), baseHost.api.credentialConfigValue(null), baseHost.api.credentialConfigValue('abc')],
     [null, null, null])
   check('B16 宿主上限常量 = 512', CREDENTIAL_VALUE_MAX_LEN, 512)
+  const sessionValue = function (raw) { return baseHost.api.credentialConfigValue({ ref: 'CURSOR_SESSION_TOKEN', value: raw }) }
+  check('B17 会话凭据允许 Cookie 空格', sessionValue('a=b; c=d'), 'a=b; c=d')
+  check('B18 会话凭据 8192 通过、8193 拒绝', [(sessionValue('x'.repeat(8192)) || '').length, sessionValue('x'.repeat(8193))], [8192, null])
+  check('B19 普通凭据仍拒绝空格和 513', [value('a b'), value('x'.repeat(513))], [null, null])
 
   // ================= C) ref 白名单（目录派生，只收 inline） =================
   check('C1 目录 inline ref 都可写、非 inline ref 一律拒绝（推理 Key 走 DSH 设置 → 模型，不开放第二入口）',
@@ -423,10 +428,11 @@ async function main() {
     { ref: 'ALIBABA_CLOUD_ACCESS_KEY_ID', configured: true, source: 'file', writable: true })
   // D5（2026-11-12 二次收紧）：只有阿里百炼需要单独填写额度凭据 → groups 只含 alibaba 一组；
   // bound 仍按四判据，排序规则保留（当前只有一组时退化为目录顺序）。
-  check('D5 groups 只含 inline 组（阿里/火山/腾讯云/ZenMux/通用网关/OpenAI）且保持目录顺序', described.groups.map(function (g) { return g.id }), ['alibaba', 'volcengine-ark', 'tencent-token-plan', 'zenmux', 'custom-gateway', 'openai', 'anthropic', 'xai', 'qoder', 'qoder-cn', 'xfyun'])
+  const INLINE_GROUP_IDS = ['alibaba', 'volcengine-ark', 'tencent-token-plan', 'zenmux', 'custom-gateway', 'openai', 'anthropic', 'xai', 'qoder', 'qoder-cn', 'xfyun', 'cursor', 'trae', 'codebuddy', 'workbuddy', 'workbuddy-global', 'scnet-token-plan', 'longcat', 'zed', 'windsurf', 'augment', 'perplexity', 'siliconflow-cn', 'groq', 'typesafe', 'lovable', 'qianfan', 'sensenova', 'aicodemirror']
+  check('D5 groups 只含 inline 组且保持目录顺序', described.groups.map(function (g) { return g.id }), INLINE_GROUP_IDS)
   check('D5b bound/total 与逐组 bound 值',
     [described.bound, described.total, described.groups.map(function (g) { return g.bound })],
-    [1, 11, [true, false, false, false, false, false, false, false, false, false, false]])
+    [1, INLINE_GROUP_IDS.length, [true].concat(INLINE_GROUP_IDS.slice(1).map(function () { return false }))])
   check('D6 groups 每项字段固定为 bound/id/labelKey/label/mode/credentials',
     described.groups.map(function (g) { return Object.keys(g).sort().join(',') }).filter(function (keys) { return keys !== 'bound,credentials,id,label,labelKey,mode' }), [])
   // D6b（2026-11-12）：detectRefs 命中即 bound —— 用户没填阿里 AccessKey，但 DSH 设置 → 模型
@@ -745,7 +751,7 @@ async function main() {
     && sectionFn.indexOf("+ ' · ' + row.ref") < 0)
   ok('G11 凭据输入框 type=password + autoComplete=new-password',
     sectionFn.indexOf("type: 'password'") >= 0 && sectionFn.indexOf("autoComplete: 'new-password'") >= 0)
-  ok('G12 输入框 maxLength 与宿主值上限一致', sectionFn.indexOf('maxLength: ' + CREDENTIAL_VALUE_MAX_LEN) >= 0)
+  ok('G12 输入框 maxLength 覆盖普通凭据 512 与会话凭据 8192', sectionFn.indexOf('return 512') >= 0 && sectionFn.indexOf('return 8192') >= 0)
   ok('G13 状态未加载时不闪写保护、加载后 canWrite=false 才警示',
     sectionFn.indexOf('const loaded = state !== null;') >= 0
     && sectionFn.indexOf('loaded && !canWrite ? bibSetAlert(') >= 0
@@ -851,8 +857,8 @@ async function main() {
   function docSentences(text) {
     return String(text).split(/[。！？；\n]+|\.\s+(?=[A-Z—])/).map(function (s) { return s.trim() }).filter(Boolean)
   }
-  ok('H8 目录 inline 服务商是阿里、火山、腾讯云、ZenMux、通用网关、OpenAI、Anthropic、xAI、Qoder、Qoder CN 与讯飞',
-    JSON.stringify(inlineEntries.map(function (entry) { return entry.id })) === JSON.stringify(['alibaba', 'volcengine-ark', 'tencent-token-plan', 'zenmux', 'custom-gateway', 'openai', 'anthropic', 'xai', 'qoder', 'qoder-cn', 'xfyun']),
+  ok('H8 目录 inline 服务商与额度凭据入口一致',
+    JSON.stringify(inlineEntries.map(function (entry) { return entry.id })) === JSON.stringify(['alibaba', 'volcengine-ark', 'tencent-token-plan', 'zenmux', 'custom-gateway', 'openai', 'anthropic', 'xai', 'qoder', 'qoder-cn', 'xfyun', 'cursor', 'trae', 'codebuddy', 'workbuddy', 'workbuddy-global', 'scnet-token-plan', 'longcat', 'zed', 'windsurf', 'augment', 'perplexity', 'siliconflow-cn', 'groq', 'typesafe', 'lovable', 'qianfan', 'sensenova', 'aicodemirror']),
     JSON.stringify(inlineEntries.map(function (entry) { return entry.id })))
   const docProblems = []
   for (const rel of DOC_FILES) {

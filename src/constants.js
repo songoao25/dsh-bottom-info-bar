@@ -3,9 +3,9 @@
 // v1.7：新增小米 MiMo Token Plan 三集群（月度 Credits 额度窗）
 // v1.16.0：新增 MiniMax（海螺）Token Plan 双站点（Global minimax / CN minimax-cn，5 小时 + 周窗口）
 // v1.22.0：新增阿里 Token Plan 中国站/国际站（百炼 Credits 订阅，月度窗口）与 Kimi For Coding（5 小时 + 周窗口）
-export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'dsh-opencode-go', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'qwen-token-plan-team', 'qwen-token-plan-team-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass', 'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl', 'zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'ollama', 'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter', 'vercel-ai-gateway', 'fireworks-nexus', 'nexus', 'mistral', 'github-copilot', 'v0', 'qoder', 'qoder-cn']
+export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'dsh-opencode-go', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'qwen-token-plan-team', 'qwen-token-plan-team-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass', 'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl', 'zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'ollama', 'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter', 'vercel-ai-gateway', 'fireworks-nexus', 'nexus', 'mistral', 'github-copilot', 'v0', 'qoder', 'qoder-cn', 'cursor', 'trae', 'codebuddy', 'workbuddy', 'workbuddy-global', 'scnet', 'scnet-token-plan', 'longcat', 'jetbrains-ai', 'zed', 'windsurf', 'devin', 'augment', 'antigravity', 'perplexity', 'google', 'qianfan', 'baidu-qianfan', 'sensenova-token-plan']
 // 云账单 provider 集合：这些 provider 走"账单型"显示（本月真实花费 / 预算%），与余额型/额度型互斥（FR-14）
-export const BILLING_PROVIDERS = ['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface', 'openai', 'anthropic', 'xai', 'baseten', 'qiniu']
+export const BILLING_PROVIDERS = ['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface', 'openai', 'anthropic', 'xai', 'baseten', 'qiniu', 'groq']
 
 // ---------- v1.24.0：额度数据源凭据目录（单一生源） ----------
 // 为什么要有这张表：插件支持的额度来源越来越多，凭据名、官方渠道、验证程度如果散落在
@@ -604,6 +604,242 @@ export const CREDENTIAL_CATALOG = [
     ],
   },
   {
+    id: 'cursor',
+    label: 'Cursor',
+    mode: 'subscription',
+    providers: ['cursor'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'CURSOR_SESSION_TOKEN', labelKey: 'ui.credentialCursorSessionLabel', hintKey: 'ui.credentialCursorSessionHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'trae',
+    label: 'Trae',
+    mode: 'subscription',
+    providers: ['trae'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'TRAE_SESSION', labelKey: 'ui.credentialTraeSessionLabel', hintKey: 'ui.credentialTraeSessionHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'codebuddy',
+    label: 'CodeBuddy',
+    mode: 'subscription',
+    providers: ['codebuddy'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'CODEBUDDY_ACCESS_TOKEN', labelKey: 'ui.credentialCodebuddyTokenLabel', hintKey: 'ui.credentialCodebuddyTokenHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'workbuddy',
+    label: 'WorkBuddy',
+    mode: 'subscription',
+    providers: ['workbuddy'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'WORKBUDDY_ACCESS_TOKEN', labelKey: 'ui.credentialWorkbuddyTokenLabel', hintKey: 'ui.credentialWorkbuddyTokenHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'workbuddy-global',
+    label: 'WorkBuddy Global',
+    mode: 'subscription',
+    providers: ['workbuddy-global'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'WORKBUDDY_GLOBAL_ACCESS_TOKEN', labelKey: 'ui.credentialWorkbuddyGlobalTokenLabel', hintKey: 'ui.credentialWorkbuddyGlobalTokenHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'scnet-token-plan',
+    label: 'SCNet Token Plan',
+    mode: 'subscription',
+    providers: ['scnet', 'scnet-token-plan'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'SCNET_CONSOLE_COOKIE', labelKey: 'ui.credentialScnetCookieLabel', hintKey: 'ui.credentialScnetCookieHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'longcat',
+    label: 'LongCat',
+    mode: 'subscription',
+    providers: ['longcat'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'LONGCAT_SESSION_COOKIE', labelKey: 'ui.credentialLongcatCookieLabel', hintKey: 'ui.credentialLongcatCookieHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'jetbrains-ai',
+    label: 'JetBrains AI',
+    mode: 'subscription',
+    providers: ['jetbrains-ai'],
+    official: false,
+    verification: 'third-party',
+    credentials: [],
+  },
+  {
+    id: 'zed',
+    label: 'Zed',
+    mode: 'subscription',
+    providers: ['zed'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'ZED_CREDENTIALS', labelKey: 'ui.credentialZedLabel', hintKey: 'ui.credentialZedHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'windsurf',
+    label: 'Windsurf',
+    mode: 'subscription',
+    providers: ['windsurf', 'devin'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'WINDSURF_SESSION', labelKey: 'ui.credentialWindsurfSessionLabel', hintKey: 'ui.credentialWindsurfSessionHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'augment',
+    label: 'Augment',
+    mode: 'subscription',
+    providers: ['augment'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'AUGMENT_SESSION_COOKIE', labelKey: 'ui.credentialAugmentCookieLabel', hintKey: 'ui.credentialAugmentCookieHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'antigravity',
+    label: 'Antigravity',
+    mode: 'subscription',
+    providers: ['antigravity'],
+    official: true,
+    verification: 'third-party',
+    credentials: [],
+  },
+  {
+    id: 'perplexity',
+    label: 'Perplexity',
+    mode: 'subscription',
+    providers: ['perplexity'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'PERPLEXITY_SESSION_TOKEN', labelKey: 'ui.credentialPerplexitySessionLabel', hintKey: 'ui.credentialPerplexitySessionHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'siliconflow-cn',
+    label: 'SiliconFlow CN',
+    mode: 'balance',
+    providers: ['siliconflow-cn'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'SILICONFLOW_CN_SESSION_COOKIE', labelKey: 'ui.credentialSiliconflowCnCookieLabel', hintKey: 'ui.credentialSiliconflowCnCookieHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'groq',
+    label: 'Groq',
+    mode: 'billing',
+    providers: ['groq'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'GROQ_SESSION_TOKEN', labelKey: 'ui.credentialGroqSessionLabel', hintKey: 'ui.credentialGroqSessionHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'typesafe',
+    label: 'TypeSafe',
+    mode: 'balance',
+    providers: ['typesafe'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'TYPESAFE_SESSION_COOKIE', labelKey: 'ui.credentialTypesafeCookieLabel', hintKey: 'ui.credentialTypesafeCookieHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'lovable',
+    label: 'Lovable',
+    mode: 'balance',
+    providers: ['lovable'],
+    official: true,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'LOVABLE_API_KEY', labelKey: 'ui.credentialLovableKeyLabel', hintKey: 'ui.credentialLovableKeyHint', inline: true },
+    ],
+  },
+  {
+    id: 'google',
+    label: 'Google',
+    mode: 'subscription',
+    providers: ['google'],
+    official: false,
+    verification: 'third-party',
+    credentials: [],
+  },
+  {
+    id: 'qianfan',
+    label: 'Baidu Qianfan',
+    mode: 'subscription',
+    providers: ['qianfan', 'baidu-qianfan'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'QIANFAN_CONSOLE_COOKIE', labelKey: 'ui.credentialQianfanCookieLabel', hintKey: 'ui.credentialQianfanCookieHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'sensenova',
+    label: 'SenseNova',
+    mode: 'subscription',
+    providers: ['sensenova-token-plan'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'SENSENOVA_REFRESH_TOKEN', labelKey: 'ui.credentialSensenovaRefreshLabel', hintKey: 'ui.credentialSensenovaRefreshHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'rightcode',
+    label: 'RightCode',
+    mode: 'balance',
+    providers: ['rightcode'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'RIGHTCODE_API_KEY', inline: false },
+    ],
+  },
+  {
+    id: 'aicodemirror',
+    label: 'AICodeMirror',
+    mode: 'balance',
+    providers: ['aicodemirror'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'AICODEMIRROR_SESSION_COOKIE', labelKey: 'ui.credentialAicodemirrorCookieLabel', hintKey: 'ui.credentialAicodemirrorCookieHint', inline: true, session: true },
+    ],
+  },
+  {
     id: 'amazon-bedrock',
     label: 'AWS Bedrock',
     mode: 'billing',
@@ -748,9 +984,9 @@ export const PROVIDER_IDENTITY = {
   'baseten': { account: 'baseten', subscription: null, billing: 'baseten' },
   'cerebras': { account: 'cerebras', subscription: null, billing: null },
   'github-copilot': { account: 'github-copilot', subscription: 'github-copilot', billing: null },
-  'google': { account: 'google', subscription: null, billing: null },
+  'google': { account: 'google', subscription: 'google', billing: null },
   'google-vertex': { account: 'google-vertex', subscription: null, billing: null },
-  'groq': { account: 'groq', subscription: null, billing: null },
+  'groq': { account: 'groq', subscription: null, billing: 'groq' },
   'huggingface': { account: 'huggingface', subscription: null, billing: 'huggingface' },
   // Mistral Vibe 订阅（Pro/Max/Team，Vibe 5h/周/月窗口 + API 月度 allowance）：
   // 官方 Beta Billing 文档 + 官方开源 Vibe CLI 源码核对，推理 Key 可读自己座位预算。
@@ -805,11 +1041,11 @@ export const PROVIDER_IDENTITY = {
   // 没有可由常规凭据安全读取的用量/余额接口。登记身份后信息栏显示明确的
   // 「无公开账户数据」降级与本地账本，而不是「未适配」；绝不猜接口、不编数。
   // 官方放出用量接口后，把 subscription/billing 改成对应源即可升级。
-  'qianfan': { account: 'qianfan', subscription: null, billing: null },
-  'baidu-qianfan': { account: 'qianfan', subscription: null, billing: null },
+  'qianfan': { account: 'qianfan', subscription: 'qianfan', billing: null },
+  'baidu-qianfan': { account: 'qianfan', subscription: 'qianfan', billing: null },
   'xfyun-coding': { account: 'xfyun', subscription: null, billing: null },
   'xfyun-token': { account: 'xfyun', subscription: null, billing: null },
-  'sensenova-token-plan': { account: 'sensenova', subscription: null, billing: null },
+  'sensenova-token-plan': { account: 'sensenova', subscription: 'sensenova', billing: null },
   'jdcloud-token-plan': { account: 'jdcloud', subscription: null, billing: null },
   'huaweicloud-maas': { account: 'huaweicloud-maas', subscription: null, billing: null },
   'ctyun': { account: 'ctyun', subscription: null, billing: null },
@@ -818,10 +1054,10 @@ export const PROVIDER_IDENTITY = {
   'ucloud': { account: 'ucloud', subscription: null, billing: null },
   'compshare': { account: 'ucloud', subscription: null, billing: null },
   'doubao': { account: 'doubao', subscription: null, billing: null },
-  'trae': { account: 'trae', subscription: null, billing: null },
-  'codebuddy': { account: 'codebuddy', subscription: null, billing: null },
-  'workbuddy': { account: 'workbuddy', subscription: null, billing: null },
-  'workbuddy-global': { account: 'workbuddy-global', subscription: null, billing: null },
+  'trae': { account: 'trae', subscription: 'trae', billing: null },
+  'codebuddy': { account: 'codebuddy', subscription: 'codebuddy', billing: null },
+  'workbuddy': { account: 'workbuddy', subscription: 'workbuddy', billing: null },
+  'workbuddy-global': { account: 'workbuddy-global', subscription: 'workbuddy-global', billing: null },
   'qoder': { account: 'qoder', subscription: 'qoder', billing: null },
   'qoder-cn': { account: 'qoder-cn', subscription: 'qoder-cn', billing: null },
   'comate': { account: 'comate', subscription: null, billing: null },
@@ -829,17 +1065,17 @@ export const PROVIDER_IDENTITY = {
   'rightcode': { account: 'rightcode', subscription: null, billing: null },
   'yescode': { account: 'yescode', subscription: null, billing: null },
   'aicodemirror': { account: 'aicodemirror', subscription: null, billing: null },
-  'cursor': { account: 'cursor', subscription: null, billing: null },
-  'antigravity': { account: 'antigravity', subscription: null, billing: null },
-  'devin': { account: 'devin', subscription: null, billing: null },
-  'windsurf': { account: 'devin', subscription: null, billing: null },
-  'augment': { account: 'augment', subscription: null, billing: null },
-  'jetbrains-ai': { account: 'jetbrains-ai', subscription: null, billing: null },
-  'zed': { account: 'zed', subscription: null, billing: null },
+  'cursor': { account: 'cursor', subscription: 'cursor', billing: null },
+  'antigravity': { account: 'antigravity', subscription: 'antigravity', billing: null },
+  'devin': { account: 'devin', subscription: 'windsurf', billing: null },
+  'windsurf': { account: 'devin', subscription: 'windsurf', billing: null },
+  'augment': { account: 'augment', subscription: 'augment', billing: null },
+  'jetbrains-ai': { account: 'jetbrains-ai', subscription: 'jetbrains-ai', billing: null },
+  'zed': { account: 'zed', subscription: 'zed', billing: null },
   'replit': { account: 'replit', subscription: null, billing: null },
   'lovable': { account: 'lovable', subscription: null, billing: null },
   'v0': { account: 'v0', subscription: 'v0', billing: null },
-  'perplexity': { account: 'perplexity', subscription: null, billing: null },
+  'perplexity': { account: 'perplexity', subscription: 'perplexity', billing: null },
   'amp': { account: 'amp', subscription: null, billing: null },
   'kilo': { account: 'kilo', subscription: null, billing: null },
   'venice': { account: 'venice', subscription: null, billing: null },
@@ -850,13 +1086,11 @@ export const PROVIDER_IDENTITY = {
   'radius': { account: 'radius', subscription: null, billing: null },
   'typesafe': { account: 'typesafe', subscription: null, billing: null },
   'meta': { account: 'meta', subscription: null, billing: null },
-  // 2026-12-20 每日扫描补核全量清仓遗留五家：SCNet Token Plan 与美团 LongCat
-  // 资源包的余量只在网页会话（Cookie）里可读、API Key 查不了；快手 KwaiKAT
+  // SCNet Token Plan 与美团 LongCat 的余量用控制台会话读取。快手 KwaiKAT
   // Coding Plan 无公开用量接口；ModelScope 只有免费魔方额度、无付费订阅。
-  // 四家同 B 档诚实降级，官方放出只读用量接口后再升级。
-  'scnet': { account: 'scnet', subscription: null, billing: null },
-  'scnet-token-plan': { account: 'scnet', subscription: null, billing: null },
-  'longcat': { account: 'longcat', subscription: null, billing: null },
+  'scnet': { account: 'scnet', subscription: 'scnet-token-plan', billing: null },
+  'scnet-token-plan': { account: 'scnet', subscription: 'scnet-token-plan', billing: null },
+  'longcat': { account: 'longcat', subscription: 'longcat', billing: null },
   'modelscope': { account: 'modelscope', subscription: null, billing: null },
   'kwaikat': { account: 'streamlake', subscription: null, billing: null },
   'streamlake': { account: 'streamlake', subscription: null, billing: null },

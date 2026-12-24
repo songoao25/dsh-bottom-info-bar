@@ -47,14 +47,14 @@ Then restart DSH. Refreshing the page is not enough, because plugins load when t
 
 ## Supported providers
 
-Search this page for your provider (Ctrl/Cmd+F). The list comes from the provider registry in `src/constants.js` and [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md): **86 providers**, of which 25 show plan quota, 14 show a balance, 10 show a cloud bill, and 37 have no public account data.
+Search this page for your provider (Ctrl/Cmd+F). The list comes from the provider registry in `src/constants.js` and [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md): **87 providers**, of which 40 show plan quota, 19 show a balance, 11 show a cloud bill, and 17 have no public account data.
 
 The credential column is the variable name the plugin reads. Most of them are the model key you already set in **DSH → Settings → Models**. Keys marked † are extra: put them in **Plugins → bottom-info-bar → Quota credentials**, in DSH's credentials, or in an environment variable with the same name.
 
-### Plan quota (25)
+### Plan quota (40)
 
 <details>
-<summary>Show all 25</summary>
+<summary>Show all 40</summary>
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -83,6 +83,21 @@ The credential column is the variable name the plugin reads. Most of them are th
 | v0 | Monthly included credits | `V0_API_KEY` |
 | Qoder | Monthly plan usage | `QODER_PERSONAL_ACCESS_TOKEN` † |
 | Qoder CN | Monthly plan usage | `QODERCN_PERSONAL_ACCESS_TOKEN` † |
+| Cursor | Monthly included usage | Cursor sign-in on this machine, or `CURSOR_SESSION_TOKEN` † |
+| Trae | Monthly credits | Trae CLI sign-in, or `TRAE_SESSION` † |
+| CodeBuddy | Monthly credits | Local sign-in, or `CODEBUDDY_ACCESS_TOKEN` † |
+| WorkBuddy (CN / global) | Monthly credits | Local sign-in, or `WORKBUDDY_ACCESS_TOKEN` / `WORKBUDDY_GLOBAL_ACCESS_TOKEN` † |
+| SCNet Token Plan | Monthly credits | `SCNET_CONSOLE_COOKIE` † |
+| Meituan LongCat | Current token pack | `LONGCAT_SESSION_COOKIE` † |
+| JetBrains AI | Monthly AI credits | JetBrains IDE sign-in on this machine |
+| Zed | Edit-prediction quota for the current cycle | `ZED_CREDENTIALS` † |
+| Devin / Windsurf | Daily and weekly quota | `WINDSURF_SESSION` †, or the local Windsurf cache |
+| Augment | Monthly credits | Local Augment session, or `AUGMENT_SESSION_COOKIE` † |
+| Antigravity | 5-hour and weekly | `agy usage --json` after `agy` sign-in |
+| Perplexity | Monthly recurring credits | `PERPLEXITY_SESSION_TOKEN` † |
+| Google | Tightest Gemini CLI model quota | Gemini CLI sign-in on this machine |
+| Baidu Qianfan | Token Plan personal usage | `QIANFAN_CONSOLE_COOKIE` † |
+| SenseNova | 5-hour and 7-day credit pools | `SENSENOVA_REFRESH_TOKEN` † |
 
 - **Codex** windows come from an undocumented endpoint that OpenAI's own Codex client uses, and OpenAI could change or close it. If you'd rather not rely on that, sign out of Codex CLI (or delete `~/.codex/auth.json`) and the bar shows only your plan.
 - **GitHub Copilot** remaining premium requests come from an undocumented endpoint that the official VS Code Copilot client uses. GitHub could change or close it.
@@ -90,10 +105,17 @@ The credential column is the variable name the plugin reads. Most of them are th
 - **Qoder** and **Qoder CN** use the official CLI flow: exchange a personal access token for a job token, then read quota usage. The two sites do not share accounts. The model key cannot read this.
 - **Fireworks Nexus** shows up under provider id `fireworks-nexus`. The default `fireworks` id shares the same key and shows the platform bill instead.
 - **Gateways** include PackyCode, AnyRouter, AgentRouter and self-hosted sites. Your key is only sent to the site URL you enter.
+- **TypeSafe** reads `GET https://console.typesafe.ai/api/billing/overview` with the console Cookie and shows `billing.balance` in dollars. A model key cannot read it. Without a session the endpoint returns 401.
+- **Lovable** uses the official workspace API. A Business or Enterprise key with `workspaces:read` lists the workspace, then `GET /v1/workspaces/{id}/credits/balance` returns `available_credits`. The bar shows those credits. Daily free credits and dollar wallets are not included. If the key can see more than one workspace, the bar does not guess.
+- **Cursor, Trae, CodeBuddy, WorkBuddy, SCNet, LongCat, Zed, Windsurf, Augment and Perplexity** read a signed-in session. A model API key cannot read these numbers. The plugin re-reads a local app login on each refresh when that login is still plain text. Otherwise paste the session under Quota credentials. The value stays in DSH credentials. When the session expires, the bar keeps the last reading and asks you to sign in again. These endpoints are the ones the official apps or consoles use. They are not public API docs, and the vendor can change them.
+- **JetBrains AI** reads the quota file the IDE writes after AI Assistant runs. **Antigravity** runs the official `agy usage --json` command. Neither one uses a pasted cookie.
+- **Google** reads the Gemini CLI login in `~/.gemini/oauth_creds.json`, renews the access token with the OAuth client from the Gemini CLI installed on this machine, and shows the tightest model quota from `retrieveUserQuota`. The plugin does not ship that client. A Gemini API key cannot read this. Vertex stays separate.
+- **Baidu Qianfan** reads Token Plan personal usage from the console with `QIANFAN_CONSOLE_COOKIE`. The model key is redirected to the login page. The response can include the plan API key; the plugin drops it.
+- **SenseNova** exchanges `SENSENOVA_REFRESH_TOKEN` for a short-lived console token, then reads the default pool's 5-hour and 7-day windows. The refresh token rotates, so the plugin saves the new one. A 3-hour access token is not enough.
 
 </details>
 
-### Balance (14)
+### Balance (19)
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -111,8 +133,13 @@ The credential column is the variable name the plugin reads. Most of them are th
 | ModelScope | Remaining 魔粒, not yuan | `MODELSCOPE_API_KEY` |
 | Amp | Remaining dollar balance from the usage text | `AMP_API_KEY` |
 | iFLYTEK Astron | Balance in yuan | `XFYUN_CLI_TOKEN` † |
+| SiliconFlow CN | Balance in yuan from the China console | `SILICONFLOW_CN_SESSION_COOKIE` † |
+| TypeSafe | USD balance from the console billing page | `TYPESAFE_SESSION_COOKIE` † |
+| Lovable | Remaining workspace credits, not dollars | `LOVABLE_API_KEY` † |
+| RightCode | USD account balance | `RIGHTCODE_API_KEY` |
+| AICodeMirror | Subscription plus pay-as-you-go balance, in yuan | `AICODEMIRROR_SESSION_COOKIE` † |
 
-### Cloud bill (10)
+### Cloud bill (11)
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -126,53 +153,34 @@ The credential column is the variable name the plugin reads. Most of them are th
 | xAI | This billing period's amount due, with the prepaid balance on hover. Needs a Management key | `XAI_MANAGEMENT_KEY` † |
 | Baseten | This month's Model APIs spend | `BASETEN_API_KEY` |
 | Qiniu | This month's spend for this key, at list price | `QINIU_API_KEY` |
+| Groq | This month's spend from the console activity log | `GROQ_SESSION_TOKEN` † |
 
-### No public account data (37)
+### No public account data (17)
 
-The plugin recognizes these, but they have no usage or balance API that a normal key can read. The bar shows the model and your local spend, and says "no public account data". It never shows a made-up 0%. If one of them publishes a read-only usage API, it moves up into the tables above.
+The plugin recognizes these, but they have no usage or balance path that can be read stably. The bar shows the model and your local spend, and says "no public account data". It never shows a made-up 0%. If one of them publishes a read-only usage API, it moves up into the tables above.
 
 <details>
-<summary>Show all 37</summary>
+<summary>Show all 17</summary>
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
-| Google | Model + local spend | — |
 | Google Vertex AI | Model + local spend | — |
 | Azure OpenAI | Model + local spend | — |
-| Groq | Model + local spend | — |
 | Cerebras | Model + local spend | — |
 | NVIDIA NIM | Model + local spend | — |
 | Ant Ling | Model + local spend | — |
 | Meta | Model + local spend | — |
-| Baidu Qianfan | Model + local spend | — |
 | Baidu Comate | Model + local spend | — |
-| SenseNova | Model + local spend | — |
 | JD Cloud Token Plan | Model + local spend | — |
 | Huawei Cloud MaaS | Model + local spend | — |
 | CTYun | Model + local spend | — |
 | Youdao Zhiyun | Model + local spend | — |
 | UCloud / Compshare | Model + local spend | — |
 | Doubao | Model + local spend | — |
-| Trae | Model + local spend | — |
-| CodeBuddy | Model + local spend | — |
-| WorkBuddy (CN / global) | Model + local spend | — |
-| SiliconFlow (intl / CN) | Model + local spend | — |
+| SiliconFlow international | Model + local spend | — |
 | 302.AI | Model + local spend | — |
-| SCNet Token Plan | Model + local spend (quota is only visible in the web console) | — |
-| Meituan LongCat | Model + local spend (quota is only visible in the web console) | — |
 | KwaiKAT / StreamLake | Model + local spend | — |
-| RightCode | Model + local spend | — |
-| AICodeMirror | Model + local spend | — |
-| Cursor | Model + local spend | — |
-| Antigravity | Model + local spend | — |
-| Devin / Windsurf | Model + local spend | — |
-| Augment | Model + local spend | — |
-| JetBrains AI | Model + local spend | — |
-| Zed | Model + local spend | — |
 | Replit | Model + local spend | — |
-| Lovable | Model + local spend | — |
-| Perplexity | Model + local spend | — |
-| TypeSafe | Model + local spend | — |
 
 </details>
 

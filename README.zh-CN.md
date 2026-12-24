@@ -47,14 +47,14 @@ dsh plugin --profile web add dsh-bottom-info-bar
 
 ## 支持的服务商
 
-按 Ctrl/Cmd+F 搜你的服务商。名单取自 `src/constants.js` 里的服务商登记表和 [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md)：**共 86 家**，套餐额度 25 家、余额 14 家、云账单 10 家、无公开账户数据 37 家。
+按 Ctrl/Cmd+F 搜你的服务商。名单取自 `src/constants.js` 里的服务商登记表和 [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md)：**共 87 家**，套餐额度 40 家、余额 19 家、云账单 11 家、无公开账户数据 17 家。
 
 「凭据」一列是插件读取的变量名，大多就是你在 **DSH → 设置 → 模型** 里已经填过的模型 Key。带 † 的要另外准备：填在 **插件 → bottom-info-bar → 额度凭据**，或 DSH 凭据、同名环境变量里。
 
-### 套餐额度（25）
+### 套餐额度（40）
 
 <details>
-<summary>展开全部 25 家</summary>
+<summary>展开全部 40 家</summary>
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
@@ -83,6 +83,21 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | v0 | 本月包含的 credits | `V0_API_KEY` |
 | Qoder | 本月套餐用量 | `QODER_PERSONAL_ACCESS_TOKEN` † |
 | Qoder CN | 本月套餐用量 | `QODERCN_PERSONAL_ACCESS_TOKEN` † |
+| Cursor | 本月包含用量 | 本机 Cursor 登录，或 `CURSOR_SESSION_TOKEN` † |
+| Trae | 本月 credits | Trae CLI 登录，或 `TRAE_SESSION` † |
+| CodeBuddy | 本月 credits | 本机登录，或 `CODEBUDDY_ACCESS_TOKEN` † |
+| WorkBuddy（国内 / 国际） | 本月 credits | 本机登录，或 `WORKBUDDY_ACCESS_TOKEN` / `WORKBUDDY_GLOBAL_ACCESS_TOKEN` † |
+| 国家超算互联网 SCNet Token Plan | 本月 credits | `SCNET_CONSOLE_COOKIE` † |
+| 美团 LongCat | 当前资源包 | `LONGCAT_SESSION_COOKIE` † |
+| JetBrains AI | 本月 AI credits | 本机 JetBrains IDE 登录 |
+| Zed | 当前周期的编辑预测额度 | `ZED_CREDENTIALS` † |
+| Devin / Windsurf | 日额度、周额度 | `WINDSURF_SESSION` †，或本机 Windsurf 缓存 |
+| Augment | 本月 credits | 本机 Augment 登录，或 `AUGMENT_SESSION_COOKIE` † |
+| Antigravity | 5 小时、周 | 登录 `agy` 后执行 `agy usage --json` |
+| Perplexity | 本月循环 credits | `PERPLEXITY_SESSION_TOKEN` † |
+| Google | Gemini CLI 里最紧的模型额度 | 本机 Gemini CLI 登录 |
+| 百度千帆 | Token Plan 个人版用量 | `QIANFAN_CONSOLE_COOKIE` † |
+| 商汤 SenseNova | 5 小时和 7 天积分池 | `SENSENOVA_REFRESH_TOKEN` † |
 
 - **Codex** 的窗口数据来自 OpenAI 自家 Codex 客户端用的内部接口，没有公开文档，OpenAI 随时可能改或关。不想依赖它，就退出 Codex CLI 登录（或删掉 `~/.codex/auth.json`），信息栏只显示套餐名。
 - **GitHub Copilot** 的剩余高级请求来自 VS Code Copilot 官方客户端用的内部接口，没有公开文档，GitHub 随时可能改或关。
@@ -90,10 +105,17 @@ dsh plugin --profile web add dsh-bottom-info-bar
 - **Qoder** 和 **Qoder CN** 走官方 CLI 的流程：先用个人访问令牌换 job token，再读套餐用量。两站账号不通。模型 Key 读不了。
 - **Fireworks Nexus** 要把 provider id 设成 `fireworks-nexus` 才显示。默认的 `fireworks` 用同一把 Key，显示的是平台账单。
 - **网关**包括 PackyCode、AnyRouter、AgentRouter 和自建站点。Key 只发往你填的站点地址。
+- **TypeSafe** 用控制台 Cookie 读 `GET https://console.typesafe.ai/api/billing/overview`，显示 `billing.balance` 美元余额。模型 Key 读不了。没带会话时这个接口返回 401。
+- **Lovable** 走官方工作区接口。Business 或 Enterprise 的 Key 需要 `workspaces:read`，先列出工作区，再读 `GET /v1/workspaces/{id}/credits/balance` 的 `available_credits`。信息栏显示这些 credits。每日免费 credits 和美元钱包不计入。Key 能看到多个工作区时，不猜用哪一个。
+- **Cursor、Trae、CodeBuddy、WorkBuddy、SCNet、LongCat、Zed、Windsurf、Augment 和 Perplexity** 读的是已登录会话。模型 API Key 读不了这些数字。本机应用登录仍是明文时，插件每次刷新都会重新读取。否则在额度凭据里粘贴会话。值只保存在 DSH 凭据里。会话过期后，信息栏保留上一份读数，并提示重新登录。这些接口是官方应用或控制台自己在用的，没有公开文档，厂商随时可能改。
+- **JetBrains AI** 读 IDE 在 AI Assistant 用过之后写下的额度文件。**Antigravity** 调用官方 `agy usage --json`。这两家都不需要粘贴 Cookie。
+- **Google** 读本机 `~/.gemini/oauth_creds.json` 里的 Gemini CLI 登录，需要时用本机已安装的 Gemini CLI 里的 OAuth 客户端续期 access token，再显示 `retrieveUserQuota` 里最紧的模型额度。插件自己不带这份客户端。Gemini API Key 读不了。Vertex 仍是另一家。
+- **百度千帆** 用 `QIANFAN_CONSOLE_COOKIE` 读控制台的 Token Plan 个人版用量。模型 Key 会被转到登录页。响应里可能带套餐 API Key，插件会丢掉。
+- **商汤 SenseNova** 用 `SENSENOVA_REFRESH_TOKEN` 换短期控制台令牌，再读默认积分池的 5 小时和 7 天窗口。refresh token 每次会轮换，插件会保存新的。只贴大约 3 小时就过期的 access token 不够。
 
 </details>
 
-### 余额（14）
+### 余额（19）
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
@@ -111,8 +133,13 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | ModelScope 魔搭 | 剩余魔粒，不是人民币 | `MODELSCOPE_API_KEY` |
 | Amp | 用量文本里的剩余美元余额 | `AMP_API_KEY` |
 | 科大讯飞 Astron | 人民币余额 | `XFYUN_CLI_TOKEN` † |
+| 硅基流动中国站 | 中国站控制台的人民币余额 | `SILICONFLOW_CN_SESSION_COOKIE` † |
+| TypeSafe | 控制台账单页的美元余额 | `TYPESAFE_SESSION_COOKIE` † |
+| Lovable | 工作区剩余 credits，不是美元 | `LOVABLE_API_KEY` † |
+| RightCode | 美元账户余额 | `RIGHTCODE_API_KEY` |
+| AICodeMirror | 订阅余额加按量余额，人民币 | `AICODEMIRROR_SESSION_COOKIE` † |
 
-### 云账单（10）
+### 云账单（11）
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
@@ -126,53 +153,34 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | xAI | 本计费周期应付金额，悬停里有预付余额。要用 Management Key | `XAI_MANAGEMENT_KEY` † |
 | Baseten | 本月 Model APIs 花费 | `BASETEN_API_KEY` |
 | 七牛云 | 当前 Key 的本月花费，按标准价 | `QINIU_API_KEY` |
+| Groq | 控制台活动记录里的本月花费 | `GROQ_SESSION_TOKEN` † |
 
-### 无公开账户数据（37）
+### 无公开账户数据（17）
 
-这些服务商插件认得，但官方没有能用普通 Key 读的用量或余额接口。信息栏显示模型和本地记的花费，并写明「无公开账户数据」，不会显示编出来的 0%。哪家放出只读用量接口，就挪到上面的表里。
+这些服务商插件认得，但没有能稳定读到的用量或余额路径。信息栏显示模型和本地记的花费，并写明「无公开账户数据」，不会显示编出来的 0%。哪家放出只读用量接口，就挪到上面的表里。
 
 <details>
-<summary>展开全部 37 家</summary>
+<summary>展开全部 17 家</summary>
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
-| Google | 模型 + 本地花费 | — |
 | Google Vertex AI | 模型 + 本地花费 | — |
 | Azure OpenAI | 模型 + 本地花费 | — |
-| Groq | 模型 + 本地花费 | — |
 | Cerebras | 模型 + 本地花费 | — |
 | NVIDIA NIM | 模型 + 本地花费 | — |
 | Ant Ling | 模型 + 本地花费 | — |
 | Meta | 模型 + 本地花费 | — |
-| 百度千帆 | 模型 + 本地花费 | — |
 | 百度 Comate | 模型 + 本地花费 | — |
-| 商汤 SenseNova | 模型 + 本地花费 | — |
 | 京东云 Token Plan | 模型 + 本地花费 | — |
 | 华为云 MaaS | 模型 + 本地花费 | — |
 | 天翼云 | 模型 + 本地花费 | — |
 | 网易有道智云 | 模型 + 本地花费 | — |
 | 优刻得 UCloud / Compshare | 模型 + 本地花费 | — |
 | 豆包 | 模型 + 本地花费 | — |
-| Trae | 模型 + 本地花费 | — |
-| CodeBuddy | 模型 + 本地花费 | — |
-| WorkBuddy（国内 / 国际） | 模型 + 本地花费 | — |
-| 硅基流动（国际 / 国内） | 模型 + 本地花费 | — |
+| 硅基流动国际站 | 模型 + 本地花费 | — |
 | 302.AI | 模型 + 本地花费 | — |
-| 国家超算互联网 SCNet Token Plan | 模型 + 本地花费（余量只能在网页控制台看） | — |
-| 美团 LongCat | 模型 + 本地花费（余量只能在网页控制台看） | — |
 | 快手 KwaiKAT / StreamLake | 模型 + 本地花费 | — |
-| RightCode | 模型 + 本地花费 | — |
-| AICodeMirror | 模型 + 本地花费 | — |
-| Cursor | 模型 + 本地花费 | — |
-| Antigravity | 模型 + 本地花费 | — |
-| Devin / Windsurf | 模型 + 本地花费 | — |
-| Augment | 模型 + 本地花费 | — |
-| JetBrains AI | 模型 + 本地花费 | — |
-| Zed | 模型 + 本地花费 | — |
 | Replit | 模型 + 本地花费 | — |
-| Lovable | 模型 + 本地花费 | — |
-| Perplexity | 模型 + 本地花费 | — |
-| TypeSafe | 模型 + 本地花费 | — |
 
 </details>
 

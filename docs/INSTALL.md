@@ -116,7 +116,11 @@ dsh --profile web --dump-config | grep -A2 dsh-bottom-info-bar
 - **Qoder / Qoder CN**：模型 Key 查不了套餐用量。在插件设置页「额度凭据」分别填 `QODER_PERSONAL_ACCESS_TOKEN` 或 `QODERCN_PERSONAL_ACCESS_TOKEN`，也可以设同名环境变量。信息栏按官方 CLI 先换 job token，再读 `/api/v2/quota/usage`，显示一个月窗口已用百分比和到期倒计时。两站令牌不能混用。
 - **Amp**：在 **设置 → 模型** 配置 `AMP_API_KEY`。信息栏按官方 CLI 调 `POST https://ampcode.com/api/internal` 的 `userDisplayBalanceInfo`，只显示返回文本里的美元余额。只有百分比、没有金额时不显示数字。这条路径没有公开文档。
 - **科大讯飞 Astron**：MaaS 推理 Key 查不了余额。在插件设置页「额度凭据」填讯飞 CLI 令牌 `XFYUN_CLI_TOKEN`。信息栏按官方 CLI 读余额，金额从分换成元。
-- **已识别但暂无公开用量接口**：百度千帆 Token Plan、商汤 SenseNova、京东云 / 华为云 / 天翼云 Token Plan、CodeBuddy、Cursor、Antigravity、Devin/Windsurf、Augment、JetBrains AI、Perplexity、硅基流动、302.AI 等已登记显示名与账本币种，信息栏明确提示无公开账户数据；等官方放出可核对的只读用量接口后再适配，不猜接口、不编数。
+- **会话或本机登录**：Cursor、Trae、CodeBuddy、WorkBuddy、SCNet Token Plan、LongCat、Zed、Windsurf、Augment、Perplexity、硅基流动中国站、Groq、TypeSafe、百度千帆和 AICodeMirror，要在插件设置页「额度凭据」粘贴仍有效的会话，或先在本机对应应用里登录。JetBrains AI 读本机 IDE 额度文件，Antigravity 调用官方 `agy usage --json`，Google 读本机 Gemini CLI 登录，续期时读取本机已安装的 Gemini CLI。会话过期后保留上一份读数，并提示重新登录，不显示 0。
+- **Lovable**：Business 或 Enterprise 工作区的 `LOVABLE_API_KEY`（`lov_…`，需要 `workspaces:read`）填在「额度凭据」。信息栏显示官方接口返回的剩余 credits，不换算成美元。
+- **商汤 SenseNova**：在「额度凭据」填控制台 refresh token `SENSENOVA_REFRESH_TOKEN`，不要填大约 3 小时就过期的 access token。插件换短期令牌，并把轮换后的 refresh token 写回凭据。
+- **RightCode**：复用模型 Key，或同名 `RIGHTCODE_API_KEY`。信息栏读账户美元余额。
+- **已识别但暂无公开用量接口**：京东云 / 华为云 / 天翼云 Token Plan、硅基流动国际站、302.AI、Replit 等已登记显示名与账本币种，信息栏明确提示无公开账户数据；等有能稳定读到的只读路径后再适配，不猜接口、不编数。
 
 不习惯在设置页填的话，也可以用同名环境变量（示例值换成自己的凭据，别提交到仓库）：
 
@@ -126,7 +130,7 @@ export ALIBABA_CLOUD_ACCESS_KEY_SECRET="<your-access-key-secret>"
 export KIMI_API_KEY="sk-..."
 ```
 
-火山方舟同理可用 `VOLC_ACCESS_KEY` / `VOLC_SECRET_KEY` 环境变量，腾讯云同理可用 `TENCENTCLOUD_SECRET_ID` / `TENCENTCLOUD_SECRET_KEY` 环境变量。这些都不需要额外插件，也不需要网页 Cookie；凭据只用于只读查询额度，不参与推理请求。
+火山方舟同理可用 `VOLC_ACCESS_KEY` / `VOLC_SECRET_KEY` 环境变量，腾讯云同理可用 `TENCENTCLOUD_SECRET_ID` / `TENCENTCLOUD_SECRET_KEY` 环境变量。这些都不需要额外插件。会话类凭据也可以用同名环境变量。凭据只用于只读查询额度，不参与推理请求，也不会写进日志。
 
 ## 更新版本
 
