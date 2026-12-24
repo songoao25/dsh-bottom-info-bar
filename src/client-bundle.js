@@ -5258,6 +5258,7 @@ module.exports = {
         if (provider === 'qiniu') return 'Qiniu';
         if (provider === 'groq') return 'Groq';
         if (provider === 'replit') return 'Replit';
+        if (provider === 'azure-openai-responses') return 'Azure OpenAI';
         return t('ui.cloudBilling');
       }
 

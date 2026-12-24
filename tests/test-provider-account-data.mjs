@@ -626,6 +626,68 @@ await withPlugin({}, async (h) => {
   check('Replit 无 Admin Key 不编花费', r && !(r.data && typeof r.data.currentPeriodSpend === 'number') && r.error, r)
 })
 
+const azureCreds = {
+  AZURE_TENANT_ID: '11111111-1111-1111-1111-111111111111',
+  AZURE_CLIENT_ID: '22222222-2222-2222-2222-222222222222',
+  AZURE_CLIENT_SECRET: 'secret-TESTONLY',
+  AZURE_SUBSCRIPTION_ID: '33333333-3333-3333-3333-333333333333',
+}
+handler = (e) => {
+  if (e.hostname === 'login.microsoftonline.com') return { status: 200, body: { access_token: 'azure-token-TESTONLY' } }
+  if (e.hostname === 'management.azure.com') {
+    return { status: 200, body: { properties: {
+      columns: [
+        { name: 'PreTaxCost', type: 'Number' },
+        { name: 'ServiceTier', type: 'String' },
+        { name: 'MeterSubCategory', type: 'String' },
+        { name: 'Currency', type: 'String' },
+      ],
+      rows: [
+        [4.5, 'Azure OpenAI', 'Azure OpenAI GPT5', 'USD'],
+        [9, 'Virtual Machines', 'BS Series', 'USD'],
+        [1.25, 'Foundry Models', 'gpt-5', 'USD'],
+      ],
+    } } }
+  }
+  return { status: 404, body: {} }
+}
+await withPlugin(azureCreds, async (h) => {
+  const r = await rpc(h, 'getBillingStatus', sel('azure-openai-responses'))
+  check('Azure OpenAI 只合计对上标签的本月花费 4.5', r && r.data && r.data.currentPeriodSpend === 4.5 && r.data.currency === 'USD', r && r.data)
+})
+handler = (e) => {
+  if (e.hostname === 'login.microsoftonline.com') return { status: 200, body: { access_token: 'azure-token-TESTONLY' } }
+  if (e.hostname === 'management.azure.com') {
+    return { status: 200, body: { properties: {
+      columns: [
+        { name: 'PreTaxCost', type: 'Number' },
+        { name: 'ServiceTier', type: 'String' },
+        { name: 'MeterSubCategory', type: 'String' },
+        { name: 'Currency', type: 'String' },
+      ],
+      rows: [[9, 'Virtual Machines', 'BS Series', 'USD'], [1.25, 'Foundry Models', 'gpt-5', 'USD']],
+    } } }
+  }
+  return { status: 404, body: {} }
+}
+await withPlugin(azureCreds, async (h) => {
+  const r = await rpc(h, 'getBillingStatus', sel('azure-openai-responses'))
+  check('Azure 花费行对不上 Azure OpenAI 时不编 0', r && !(r.data && typeof r.data.currentPeriodSpend === 'number') && r.error, r)
+})
+handler = (e) => {
+  if (e.hostname === 'login.microsoftonline.com') return { status: 200, body: { access_token: 'azure-token-TESTONLY' } }
+  if (e.hostname === 'management.azure.com') return { status: 204, body: {} }
+  return { status: 404, body: {} }
+}
+await withPlugin(azureCreds, async (h) => {
+  const r = await rpc(h, 'getBillingStatus', sel('azure-openai-responses'))
+  check('Azure 204 不编 0', r && !(r.data && typeof r.data.currentPeriodSpend === 'number') && r.error, r)
+})
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getBillingStatus', sel('azure-openai-responses'))
+  check('Azure 无服务主体不编花费', r && !(r.data && typeof r.data.currentPeriodSpend === 'number') && r.error, r)
+})
+
 handler = (e) => e.hostname === 'bss.myhuaweicloud.com'
   ? { status: 200, body: { currency: 'CNY', debt_amount: 1.5, measure_id: 1, account_balances: [{ account_id: 'cash', account_type: 1, amount: 20, currency: 'CNY', measure_id: 1 }] } }
   : { status: 404, body: {} }
@@ -831,7 +893,7 @@ await withPlugin({}, async (h) => {
   check('Cerebras 无 Cookie 不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
 })
 
-check('客户端账单品牌名已接上', clientSrc.includes("if (provider === 'anthropic') return 'Anthropic';") && clientSrc.includes("if (provider === 'github-copilot') return 'GitHub Copilot';") && clientSrc.includes("if (provider === 'v0') return 'v0';") && clientSrc.includes("if (provider === 'qoder-cn') return 'Qoder CN';") && clientSrc.includes("if (provider === 'cursor') return 'Cursor';") && clientSrc.includes("if (provider === 'groq') return 'Groq';") && clientSrc.includes("if (provider === 'replit') return 'Replit';"))
+check('客户端账单品牌名已接上', clientSrc.includes("if (provider === 'anthropic') return 'Anthropic';") && clientSrc.includes("if (provider === 'github-copilot') return 'GitHub Copilot';") && clientSrc.includes("if (provider === 'v0') return 'v0';") && clientSrc.includes("if (provider === 'qoder-cn') return 'Qoder CN';") && clientSrc.includes("if (provider === 'cursor') return 'Cursor';") && clientSrc.includes("if (provider === 'groq') return 'Groq';") && clientSrc.includes("if (provider === 'replit') return 'Replit';") && clientSrc.includes("if (provider === 'azure-openai-responses') return 'Azure OpenAI';"))
 check('客户端能显示魔粒单位', clientSrc.includes('bal.data.unit'))
 
 console.log(failures === 0 ? '结果：全部 PASS' : '结果：' + failures + ' 项 FAIL')

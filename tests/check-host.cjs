@@ -65,7 +65,7 @@ const builtins = new Set([
   'parseHuaweiCloudBalance', 'parseUcloudBalance', 'parseAi302UserBalance', 'parseAi302Refresh',
   'parseStreamlakeWallet', 'cookieValue', 'parseYoudaoRemaining', 'parseCtyunPlanUsage', 'parseAntLingBalance',
   'parseCerebrasFlight', 'parseCerebrasPersonalOrg', 'cerebrasLoginRequired', 'parseCerebrasCustomerId',
-  'parseCerebrasCreditBalance', 'cerebrasActionId',
+  'parseCerebrasCreditBalance', 'cerebrasActionId', 'parseAzureOpenAiSpend',
   // 版本身份（src/version.js 的导入：静态审计跟不进 ESM import，按名单放行）
   'openLedgerStore', 'packageVersion', 'parseSemver', 'PACKAGE_FILE', 'PACKAGE_DIR', 'UPDATE_REGISTRY_URL', 'PACKAGE_NAME',
   // 记账引擎与账本 worker 客户端（issue #260：价目/账户映射下沉、sqlite 移出主线程）

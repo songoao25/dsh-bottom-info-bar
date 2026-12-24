@@ -22,11 +22,12 @@
 | `meta` | 是 | 真实订阅/套餐数据 | Muse Code 的 5 小时和周额度。优先 `muse usage --json`，否则用本机登录调 `/muse-code/key`，只在返回 `subs_usage` 时显示 |
 | `ant-ling` | 是 | 真实余额 | 控制台 Cookie 读 `GET /api/recharge/balance` 的可用余额，人民币 |
 | `cerebras` | 是 | 真实余额 | 控制台会话读预付余额，美元。模型 Key 不能读 |
-| `azure-openai-responses`、`google-vertex`、`nvidia` | 是 | 明确降级 | 当前没有可由 DSH 常规推理凭据安全、稳定读取的统一余额/配额接口；仍显示模型并保持本地账本 |
+| `azure-openai-responses` | 是 | 真实本月账单 | Entra 服务主体读 Cost Management，按 Service tier / MeterSubCategory 汇总 Azure OpenAI 花费。模型 Key 读不了 |
+| `google-vertex`、`nvidia` | 是 | 明确降级 | 当前没有可由 DSH 常规推理凭据安全、稳定读取的统一余额/配额接口；仍显示模型并保持本地账本 |
 
 非 DSH 预置、但已适配订阅额度的自定义 provider：`openkodo`、`volcengine-ark` / `ark-agent-plan` / `ark-coding-plan`、`clinebot` / `clinepass` / `cline-pass`、`tokenhub-plan` / `tencent-tokenplan` / `tencent-token-plan`、`stepfun-plan` / `step-plan` / `stepfun-plan-intl`、`zenmux`、`nanogpt`、`synthetic`、`ollama-cloud` / `ollama`、`fireworks-nexus` / `nexus`，以及通用网关 `new-api` / `one-api` / `sub2api` / `packycode` / `packyapi` / `anyrouter` / `agentrouter`（站点地址与 Key 在插件设置页「额度凭据」填）。
 
-已登记身份、明确降级（没有能稳定读到的账户数据，不猜接口、不编数）的 provider 还包括：京东云 Token Plan、Compshare、快手 KwaiKAT Coding Plan 等。已接上账户数据的自定义 provider：PPIO、Venice、Cubence、Radius、YesCode、Kilo、ModelScope（魔粒）、七牛云、v0、Qoder、Qoder CN、Amp、科大讯飞 Astron、Cursor、Trae、CodeBuddy、WorkBuddy、SCNet Token Plan、LongCat、JetBrains AI、Zed、Devin/Windsurf、Augment、Antigravity、Perplexity、硅基流动中国站、硅基流动国际站、Groq、TypeSafe、Lovable、百度千帆、商汤 SenseNova、RightCode、AICodeMirror、百度 Comate、豆包、Replit、华为云 MaaS、优刻得、302.AI、StreamLake、网易有道智云、天翼云 Token Plan、蚂蚁百灵、Cerebras。完整登记见 `src/constants.js` 的 `PROVIDER_IDENTITY`。
+已登记身份、明确降级（没有能稳定读到的账户数据，不猜接口、不编数）的 provider 还包括：京东云 Token Plan、Compshare、快手 KwaiKAT Coding Plan 等。已接上账户数据的自定义 provider：PPIO、Venice、Cubence、Radius、YesCode、Kilo、ModelScope（魔粒）、七牛云、v0、Qoder、Qoder CN、Amp、科大讯飞 Astron、Cursor、Trae、CodeBuddy、WorkBuddy、SCNet Token Plan、LongCat、JetBrains AI、Zed、Devin/Windsurf、Augment、Antigravity、Perplexity、硅基流动中国站、硅基流动国际站、Groq、TypeSafe、Lovable、百度千帆、商汤 SenseNova、RightCode、AICodeMirror、百度 Comate、豆包、Replit、华为云 MaaS、优刻得、302.AI、StreamLake、网易有道智云、天翼云 Token Plan、蚂蚁百灵、Cerebras、Azure OpenAI。完整登记见 `src/constants.js` 的 `PROVIDER_IDENTITY`。
 
 ## 为什么不直接把所有管理接口都接上
 
@@ -142,6 +143,7 @@ Provider id `openai`（DSH 预置）。OpenAI 没有余额接口，旧版在余�
 - **天翼云**：粘贴控制台 Cookie，读 `GET /maas/modelService/programming/plan/order/list` 的 `selfDevUsage.usagePercentage`。无会话时返回登录超时。
 - **蚂蚁百灵**：粘贴 `chat.ant-ling.com` 的控制台 Cookie，读 `GET /api/recharge/balance`。优先 `availableBalance`，没有该字段时才用 `balance`，人民币。无会话时返回 `USER_NOT_LOGIN`。模型 Key 读不了。
 - **Cerebras**：粘贴含 `authjs.session-token` 的 Cookie，或只粘贴该 token。先 `ListMyOrganizations` 取唯一的 `PERSONAL` 组织，再读控制台 `getCreditBalanceSummary` 的 `data.available`。这个字段是美分，显示时换成美元。无会话时 GraphQL 返回必须登录。缺 `available` 不显示 0。模型 Key 读不了。
+- **Azure OpenAI**：Entra 服务主体换管理令牌，再 `POST` Cost Management Query，按 `ServiceTier` 和 `MeterSubCategory` 分组。官方文档写明门户用 Service tier = Azure OpenAI 隔离这项花费。只合计这两列里带 Azure OpenAI / Azure Open AI 的行，金额用 `PreTaxCost`，币种用返回的 `Currency`。只写模型名的行（例如 `gpt-5`）不计入，避免把别的 Foundry 模型算进来。204、没有行、或有行但对不上标签时，不显示 0。模型 Key 读不了。
 - **Groq**：粘贴约 30 天有效的 `stytch_session`，每次刷新换成短期 JWT，再合计本月活动花费。不要贴 5 分钟就过期的 JWT。
 - **TypeSafe**：粘贴 `console.typesafe.ai` 的 Cookie，读 `GET /api/billing/overview` 的 `billing.balance`，美元。无会话时该接口返回 401。
 - **Lovable**：官方 `GET /v1/workspaces` 与 `GET /v1/workspaces/{id}/credits/balance`。Key 需要 Business 或 Enterprise，以及 `workspaces:read`。显示 `available_credits`，单位是 credits，不是美元。
@@ -151,4 +153,12 @@ Provider id `openai`（DSH 预置）。OpenAI 没有余额接口，旧版在余�
 - **RightCode**：模型 Key 读 `GET https://www.rightapi.ai/account/summary` 的 `balance`，美元。无效 Key 现查返回 401。
 - **AICodeMirror**：控制台 Cookie 读 `GET https://www.aicodemirror.com/api/wallet`。`balance` 与 `bonusBalance` 单位是厘。无会话时返回 401。
 
-以上都有桩测试。没有用真实账号逐家实测。302.AI 官方文档里的 `/dashboard/balance` 现查返回 404，改读控制台 refresh token 和 `/user/info`。Replit 个人账号的 GraphQL 要求 persisted query，没有核对到可用的查询，所以个人账号不接；Enterprise Admin API 已接。DashScope 的配额路径存在，但官方文档没有给出可用普通 Key 读取的余额样本，所以不接。京东云、Compshare、NVIDIA、Azure、Vertex、KwaiKAT 仍没有核对到能稳定读出余额或剩余额度的路径。华为云 Token Plan 的剩余 token 仍只在控制台，已接的是按量现金余额。
+以上都有桩测试。没有用真实账号逐家实测。302.AI 官方文档里的 `/dashboard/balance` 现查返回 404，改读控制台 refresh token 和 `/user/info`。Replit 个人账号的 GraphQL 要求 persisted query，没有核对到可用的查询，所以个人账号不接；Enterprise Admin API 已接。DashScope 的配额路径存在，但官方文档没有给出可用普通 Key 读取的余额样本，所以不接。华为云 Token Plan 的剩余 token 仍只在控制台，已接的是按量现金余额。
+
+仍降级的五家，这次按官方文档、控制台前端和同类工具又核了一遍：
+
+- **Google Vertex AI**：促销额度只在控制台 Credits 页。Cloud Billing 的 credits 路径现查返回 404。`generateInsights` 要登录，而且是自然语言分析，不是稳定的花费字段。Cloud Monitoring 的配额是速率上限，不是余额。
+- **NVIDIA NIM**：官方已说明 build.nvidia.com 不再使用 credits，试用按未公开的速率限制。NVCF OpenAPI 没有剩余额度接口。
+- **京东云 Token Plan**：官方写明剩余 Credits 只在控制台「用量统计」。`DescribeAccountAmount` 是云账户现金，不是 Token Plan 剩余额度。JoyBuilder SDK 的接口列表里没有 Token Plan 余量接口。控制台未登录会跳到登录页，前端包拿不到。
+- **Compshare**：官方写明剩余调用次数只在控制台「套餐管理」。UCompShare API 索引没有套餐余量 Action。`cp.compshare.cn` 上任意 `/v1/` 路径在无效 Key 时都返回 401，不能据此认定存在用量接口。MiniMax 积分包不是 Agent Plan 调用次数。
+- **KwaiKAT**：控制台前端能确认的是钱包 `DescribeWalletBalance` 和 `FetchBillingMode`，用量接口给的是 token 明细，不是 Coding Plan 剩余额度。钱包现金不显示成套餐余量。

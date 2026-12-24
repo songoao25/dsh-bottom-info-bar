@@ -47,7 +47,7 @@ Then restart DSH. Refreshing the page is not enough, because plugins load when t
 
 ## Supported providers
 
-Search this page for your provider (Ctrl/Cmd+F). The list comes from the provider registry in `src/constants.js` and [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md): **89 providers**, of which 43 show plan quota, 28 show a balance, 12 show a cloud bill, and 6 have no public account data.
+Search this page for your provider (Ctrl/Cmd+F). The list comes from the provider registry in `src/constants.js` and [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md): **89 providers**, of which 43 show plan quota, 28 show a balance, 13 show a cloud bill, and 5 have no public account data.
 
 The credential column is the variable name the plugin reads. Most of them are the model key you already set in **DSH → Settings → Models**. Keys marked † are extra: put them in **Plugins → bottom-info-bar → Quota credentials**, in DSH's credentials, or in an environment variable with the same name.
 
@@ -156,7 +156,7 @@ The credential column is the variable name the plugin reads. Most of them are th
 | Ant Ling | Available balance, in yuan | `ANTLING_SESSION_COOKIE` † |
 | Cerebras | Prepaid credit balance, in dollars | `CEREBRAS_SESSION_COOKIE` † |
 
-### Cloud bill (12)
+### Cloud bill (13)
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -172,18 +172,18 @@ The credential column is the variable name the plugin reads. Most of them are th
 | Qiniu | This month's spend for this key, at list price | `QINIU_API_KEY` |
 | Groq | This month's spend from the console activity log | `GROQ_SESSION_TOKEN` † |
 | Replit | This billing period's usage cost, before credits. Needs an Enterprise Admin `rpl_` key | `REPLIT_ADMIN_KEY` † |
+| Azure OpenAI | This month's Azure OpenAI spend from Cost Management. Needs an Entra service principal with Cost Management Reader | `AZURE_TENANT_ID` + `AZURE_CLIENT_ID` + `AZURE_CLIENT_SECRET` + `AZURE_SUBSCRIPTION_ID` † |
 
-### No public account data (6)
+### No public account data (5)
 
 The plugin recognizes these, but they have no usage or balance path that can be read stably. The bar shows the model and your local spend, and says "no public account data". It never shows a made-up 0%. If one of them publishes a read-only usage API, it moves up into the tables above.
 
 <details>
-<summary>Show all 6</summary>
+<summary>Show all 5</summary>
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
 | Google Vertex AI | Model + local spend | — |
-| Azure OpenAI | Model + local spend | — |
 | NVIDIA NIM | Model + local spend | — |
 | JD Cloud Token Plan | Model + local spend | — |
 | Compshare | Model + local spend | — |

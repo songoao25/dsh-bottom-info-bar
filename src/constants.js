@@ -5,7 +5,7 @@
 // v1.22.0：新增阿里 Token Plan 中国站/国际站（百炼 Credits 订阅，月度窗口）与 Kimi For Coding（5 小时 + 周窗口）
 export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'dsh-opencode-go', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'qwen-token-plan-team', 'qwen-token-plan-team-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass', 'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl', 'zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'ollama', 'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter', 'vercel-ai-gateway', 'fireworks-nexus', 'nexus', 'mistral', 'github-copilot', 'v0', 'qoder', 'qoder-cn', 'cursor', 'trae', 'codebuddy', 'workbuddy', 'workbuddy-global', 'scnet', 'scnet-token-plan', 'longcat', 'jetbrains-ai', 'zed', 'windsurf', 'devin', 'augment', 'antigravity', 'perplexity', 'google', 'qianfan', 'baidu-qianfan', 'sensenova-token-plan', 'comate', 'meta', 'ctyun']
 // 云账单 provider 集合：这些 provider 走"账单型"显示（本月真实花费 / 预算%），与余额型/额度型互斥（FR-14）
-export const BILLING_PROVIDERS = ['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface', 'openai', 'anthropic', 'xai', 'baseten', 'qiniu', 'groq', 'replit']
+export const BILLING_PROVIDERS = ['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface', 'openai', 'anthropic', 'xai', 'baseten', 'qiniu', 'groq', 'replit', 'azure-openai-responses']
 
 // ---------- v1.24.0：额度数据源凭据目录（单一生源） ----------
 // 为什么要有这张表：插件支持的额度来源越来越多，凭据名、官方渠道、验证程度如果散落在
@@ -984,6 +984,20 @@ export const CREDENTIAL_CATALOG = [
     ],
   },
   {
+    id: 'azure-openai',
+    label: 'Azure OpenAI',
+    mode: 'billing',
+    providers: ['azure-openai-responses'],
+    official: true,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'AZURE_TENANT_ID', labelKey: 'ui.credentialAzureTenantLabel', hintKey: 'ui.credentialAzureHint', inline: true },
+      { ref: 'AZURE_CLIENT_ID', labelKey: 'ui.credentialAzureClientIdLabel', hintKey: 'ui.credentialAzureHint', inline: true },
+      { ref: 'AZURE_CLIENT_SECRET', labelKey: 'ui.credentialAzureClientSecretLabel', hintKey: 'ui.credentialAzureHint', inline: true },
+      { ref: 'AZURE_SUBSCRIPTION_ID', labelKey: 'ui.credentialAzureSubscriptionLabel', hintKey: 'ui.credentialAzureHint', inline: true },
+    ],
+  },
+  {
     id: 'amazon-bedrock',
     label: 'AWS Bedrock',
     mode: 'billing',
@@ -1124,7 +1138,7 @@ export const PROVIDER_IDENTITY = {
   'cloudflare-workers-ai': { account: 'cloudflare', subscription: null, billing: 'cloudflare' },
   'ant-ling': { account: 'ant-ling', subscription: null, billing: null },
   'anthropic': { account: 'anthropic', subscription: null, billing: 'anthropic' },
-  'azure-openai-responses': { account: 'azure-openai-responses', subscription: null, billing: null },
+  'azure-openai-responses': { account: 'azure-openai-responses', subscription: null, billing: 'azure-openai-responses' },
   'baseten': { account: 'baseten', subscription: null, billing: 'baseten' },
   'cerebras': { account: 'cerebras', subscription: null, billing: null },
   'github-copilot': { account: 'github-copilot', subscription: 'github-copilot', billing: null },

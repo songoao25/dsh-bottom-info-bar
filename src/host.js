@@ -26,7 +26,7 @@ import {
   parseHuaweiCloudBalance, parseUcloudBalance, parseAi302UserBalance, parseAi302Refresh,
   parseStreamlakeWallet, cookieValue, parseYoudaoRemaining, parseCtyunPlanUsage, parseAntLingBalance,
   parseCerebrasFlight, parseCerebrasPersonalOrg, cerebrasLoginRequired, parseCerebrasCustomerId,
-  parseCerebrasCreditBalance, cerebrasActionId,
+  parseCerebrasCreditBalance, cerebrasActionId, parseAzureOpenAiSpend,
 } from './session-accounts.js'
 // 版本身份与语义化比较的唯一来源（包名/registry 地址/包版本/semver 比较，见 src/version.js）
 import { PACKAGE_DIR, PACKAGE_FILE, UPDATE_REGISTRY_URL, compareSemver, packageVersion } from './version.js'
@@ -7160,6 +7160,96 @@ export default {
         return { error: { kind: 'exception', message: String((err && err.message) || err) } };
       }
     }
+    // Azure OpenAI：官方 Cost Management Query。服务主体换管理令牌后，按 ServiceTier / MeterSubCategory
+    // 汇总本月 Azure OpenAI 花费。模型 Key 读不了。对不上标签、没有行、缺币种都不显示 0。
+    function azureGuid(value) {
+      return typeof value === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(value.trim());
+    }
+    function azureTenant(value) {
+      if (typeof value !== 'string') return null;
+      const text = value.trim();
+      if (azureGuid(text)) return text;
+      if (/^[A-Za-z0-9][A-Za-z0-9.-]{0,126}[A-Za-z0-9]$/.test(text) && text.indexOf('..') < 0) return text;
+      return null;
+    }
+    async function fetchAzureOpenAiBilling() {
+      const tenant = azureTenant(await resolveProviderKey(['AZURE_TENANT_ID']));
+      const clientId = await resolveProviderKey(['AZURE_CLIENT_ID']);
+      const clientSecret = await resolveProviderKey(['AZURE_CLIENT_SECRET']);
+      const subscription = await resolveProviderKey(['AZURE_SUBSCRIPTION_ID']);
+      if (!tenant || !clientId || !clientSecret || !subscription) {
+        return { error: { kind: 'no-key', code: 'billing.azure-not-configured', message: t('error.billing.azure-not-configured') } };
+      }
+      if (!azureGuid(clientId) || !azureGuid(subscription)) {
+        return { error: { kind: 'no-key', code: 'billing.azure-not-configured', message: t('error.billing.azure-not-configured') } };
+      }
+      try {
+        const tokenRes = await fetch('https://login.microsoftonline.com/' + encodeURIComponent(tenant) + '/oauth2/v2.0/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+          body: 'grant_type=client_credentials&client_id=' + encodeURIComponent(clientId.trim()) + '&client_secret=' + encodeURIComponent(clientSecret) + '&scope=' + encodeURIComponent('https://management.azure.com/.default'),
+          signal: timeoutSignal(HTTP_TIMEOUT_MS),
+        });
+        if (tokenRes.status === 400 || tokenRes.status === 401 || tokenRes.status === 403) {
+          return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: tokenRes.status }), params: { status: tokenRes.status } } };
+        }
+        if (!tokenRes.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: tokenRes.status }), params: { status: tokenRes.status } } };
+        const tokenBody = await tokenRes.json();
+        const access = tokenBody && typeof tokenBody.access_token === 'string' ? tokenBody.access_token : '';
+        if (!access) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+        const query = {
+          type: 'ActualCost',
+          timeframe: 'MonthToDate',
+          dataset: {
+            granularity: 'None',
+            aggregation: { totalCost: { name: 'PreTaxCost', function: 'Sum' } },
+            grouping: [
+              { type: 'Dimension', name: 'ServiceTier' },
+              { type: 'Dimension', name: 'MeterSubCategory' },
+            ],
+          },
+        };
+        let url = 'https://management.azure.com/subscriptions/' + encodeURIComponent(subscription.trim()) + '/providers/Microsoft.CostManagement/query?api-version=2023-11-01';
+        const merged = { properties: { columns: null, rows: [] } };
+        for (let page = 0; page < 5; page++) {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify(query),
+            signal: timeoutSignal(HTTP_TIMEOUT_MS),
+          });
+          if (res.status === 204) return { error: { kind: 'parse', code: 'billing.azure-no-rows', message: t('error.billing.azure-no-rows') } };
+          if (res.status === 401 || res.status === 403) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+          if (!res.ok) return { error: { kind: 'http', code: 'request.http', message: t('error.request.http', { status: res.status }), params: { status: res.status } } };
+          const body = await res.json();
+          const props = body && body.properties ? body.properties : body;
+          if (!props || !Array.isArray(props.rows) || !Array.isArray(props.columns)) {
+            return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+          }
+          if (!merged.properties.columns) merged.properties.columns = props.columns;
+          merged.properties.rows = merged.properties.rows.concat(props.rows);
+          const next = typeof props.nextLink === 'string' ? props.nextLink : '';
+          if (!next) {
+            const parsed = parseAzureOpenAiSpend(merged);
+            if (!parsed) return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+            if (parsed.empty) return { error: { kind: 'parse', code: 'billing.azure-no-rows', message: t('error.billing.azure-no-rows') } };
+            if (parsed.unmatched) return { error: { kind: 'parse', code: 'billing.azure-unmatched', message: t('error.billing.azure-unmatched') } };
+            return { data: { kind: 'billing', spend: parsed.spend, currency: parsed.currency, note: t('host.actualMonthlyBillFromAzure') } };
+          }
+          let nextUrl;
+          try { nextUrl = new URL(next); } catch (err) {
+            return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+          }
+          if (nextUrl.protocol !== 'https:' || nextUrl.hostname !== 'management.azure.com') {
+            return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+          }
+          url = nextUrl.toString();
+        }
+        return { error: { kind: 'parse', code: 'request.parse', message: t('error.request.parse') } };
+      } catch (err) {
+        return { error: { kind: 'exception', message: String((err && err.message) || err) } };
+      }
+    }
     async function fetchGroqBilling() {
       const raw = await resolveProviderKey(['GROQ_SESSION_TOKEN']);
       if (!raw) return { error: { kind: 'no-key', code: 'billing.groq-not-configured', message: t('error.billing.groq-not-configured') } };
@@ -7403,6 +7493,7 @@ export default {
       qiniu: { fetch: function () { return fetchQiniuBilling().then(function (r) { return annotateSubscriptionNoKey('qiniu', r); }); } },
       groq: { fetch: function () { return fetchGroqBilling().then(function (r) { return annotateSubscriptionNoKey('groq', r); }); } },
       replit: { fetch: function () { return fetchReplitBilling().then(function (r) { return annotateSubscriptionNoKey('replit', r); }); } },
+      'azure-openai-responses': { fetch: function () { return fetchAzureOpenAiBilling().then(function (r) { return annotateSubscriptionNoKey('azure-openai-responses', r); }); } },
     };
 
     // 两套快照引擎实例：订阅制与账单制各一个，状态完全隔离（地区隔离、互不串扰的语义不变），
