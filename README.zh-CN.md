@@ -231,4 +231,4 @@ dsh plugin --profile web add dsh-bottom-info-bar
 
 ## 许可证
 
-[MITNC-1.0（MIT + No Claude）](LICENSE) © 2026 songoao25
+采用 [MITNC-1.0](LICENSE)（MIT + No Claude）许可：除 Anthropic, PBC 及其关联方外，任何人均可按 MIT 式条款使用。

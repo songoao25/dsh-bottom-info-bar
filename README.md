@@ -231,4 +231,4 @@ Thanks to everyone who sent code or reported a problem.
 
 ## License
 
-[MITNC-1.0 (MIT + No Claude)](LICENSE) © 2026 songoao25
+Licensed under [MITNC-1.0](LICENSE) (MIT + No Claude): MIT-style terms for everyone except Anthropic, PBC and its affiliates.
