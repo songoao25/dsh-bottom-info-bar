@@ -14,9 +14,8 @@
 | `moonshotai` | 是 | 真实余额 | 国际站，美元账户桶 |
 | `moonshotai-cn` | 是 | 真实余额 | 中国站，人民币账户桶；不与国际站串账 |
 | `openrouter`、`stepfun`、`xiaomi` | 是 | 真实余额 | 已核验的服务商账户端点 |
-| `openai` | 是 | 估算余额 | OpenAI 没有通用公开余额端点；估算值会明确标注 |
 | `openai-codex`、`opencode`、`opencode-go`、`dsh-opencode-go`、`zai`、`zai-coding-cn`、`xiaomi-token-plan-*`、`minimax`、`minimax-cn`、`qwen-token-plan`、`qwen-token-plan-cn`、`qwen-token-plan-individual`、`qwen-token-plan-individual-cn`、`qwen-token-plan-team`、`qwen-token-plan-team-cn`、`kimi-coding`、`vercel-ai-gateway`、`mistral` | 是 | 真实订阅/套餐数据 | 走各自已适配的额度来源；`dsh-opencode-go` 复用 `opencode-go` 订阅源并优先读取该插件的 `opencodeGoUsage` 服务；阿里 Token Plan 与 Kimi For Coding 的验证边界见文末小节 |
-| `together`、`fireworks`、`amazon-bedrock`、`cloudflare-ai-gateway`、`cloudflare-workers-ai`、`huggingface` | 是 | 真实本月账单 | 走服务商/云账户账单接口 |
+| `together`、`fireworks`、`amazon-bedrock`、`cloudflare-ai-gateway`、`cloudflare-workers-ai`、`huggingface`、`openai` | 是 | 真实本月账单 | 走服务商/云账户账单接口；OpenAI 需另配 Admin Key，见文末小节 |
 | `ant-ling`、`anthropic`、`azure-openai-responses`、`baseten`、`cerebras`、`github-copilot`、`google`、`google-vertex`、`groq`、`nvidia`、`xai` | 是 | 明确降级 | 当前没有可由 DSH 常规推理凭据安全、稳定读取的统一余额/配额接口；仍显示模型并保持本地账本 |
 
 非 DSH 预置、但已适配订阅额度的自定义 provider：`openkodo`、`volcengine-ark` / `ark-agent-plan` / `ark-coding-plan`、`clinebot` / `clinepass` / `cline-pass`、`tokenhub-plan` / `tencent-tokenplan` / `tencent-token-plan`、`stepfun-plan` / `step-plan` / `stepfun-plan-intl`、`zenmux`、`nanogpt`、`synthetic`、`ollama-cloud` / `ollama`、`fireworks-nexus` / `nexus`，以及通用网关 `new-api` / `one-api` / `sub2api` / `packycode` / `packyapi` / `anyrouter` / `agentrouter`（站点地址与 Key 在插件设置页「额度凭据」填）。
@@ -89,3 +88,7 @@ Provider id `fireworks-nexus` / `nexus`。Fireworks Nexus 是独立于平台按�
 ### Mistral Vibe（2026-12-24 每日扫描）
 
 Provider id `mistral`（DSH 预置）。Mistral Vibe 订阅（Pro $14.99/月、Max $74.99/月为 Pro 的 5 倍用量、Team $24.99/席/月，2026-12-23 新增 Max 档）含 Vibe 用量与 API 月度 allowance 两池，Vibe 池另有周限（Pro/Max）与 5 小时窗。字段口径来自官方 Beta Billing 文档（docs.mistral.ai/api/endpoint/beta/billing）与官方开源 Vibe CLI（mistralai/mistral-vibe）`vibe/app_server/_billing.py` 逐项核对：`GET https://api.mistral.ai/v1/billing/budget` 返回 `vibe_budget` / `api_budget` 两池（`usage_percentage` 0–100、`initial_budget`、`currency`、`reset_at`、`windows[{name: month|seat_month|week|5h、counts_for、usage_percentage、resets_at}]`，官方 CLI 另读 `included` 判定 Vibe 额度、缺失时以 `initial_budget > 0` 判定，`initial_budget` 官方宣布 2027-01-15 移除）；`GET /v1/billing/subscription` 的 `plan_name`（FREE/INDIVIDUAL/EDU/TEAM，不区分 Pro/Max）只作套餐名。信息栏主显 Vibe 5 小时/周/月窗口（同名多窗按 `counts_for` 取用户自己，未知窗口名跳过不猜，窗口未开始 `resets_at: null` 不编倒计时）；API 池剩余金额在悬停明细，无 Vibe 额度时 API 池月百分比作月窗主显。凭据复用推理 Key `MISTRAL_API_KEY`，只发往 `api.mistral.ai`、不存储；官方文档写明无组织用量权限时返回用户自己座位的预算，无座位/座位月未生效返回 403（按无套餐提示），401 按凭据失效，404（平台不提供 billing）按无法识别保留上一份快照，双池无额度明确提示，不显示假 0%。验证程度：官方文档 + 官方 CLI 源码字段逐项核对、解析单测与属性检查，未用真实 Key 端到端实测。
+
+### OpenAI（2026-12-24）
+
+Provider id `openai`（DSH 预置）。OpenAI 没有余额接口，旧版在余额位放的是“$20 减本地记账”的估算值，和账户真实情况无关，已删除。现在按云账单制显示组织本月真实花费：官方 Costs API `GET https://api.openai.com/v1/organization/costs?start_time=<本月 1 日 00:00 UTC>&bucket_width=1d&limit=31`，按 `data[].results[].amount.value` 求和（`currency` 必须为 `usd`），`has_more` 时按 `next_page` 续翻，最多 3 页。该接口只接受组织 Admin Key（`sk-admin-…`，在 platform.openai.com 的 Admin keys 页创建），普通推理 Key 读不了费用，所以单独登记为 `OPENAI_ADMIN_KEY`，在插件设置页「额度凭据」可填，也可以设同名环境变量；Key 只发往 `api.openai.com`、不存储到插件配置、不进错误信息。未配置时信息栏明确提示去哪里填，不显示假 0；401/403/5xx、非 usd 币种、金额非数字、响应无法识别、超出页数都给明确错误并保留上一份成功快照。Costs API 按 UTC 日分桶，月初边界以 UTC 为准，数据可能比控制台晚几分钟。验证程度：按官方 API 参考的字段实现，有端到端桩测试（请求形态、求和、续翻、错误矩阵、保留快照、密钥不泄漏），未用真实 Admin Key 实测。

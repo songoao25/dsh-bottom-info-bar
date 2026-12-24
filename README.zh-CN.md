@@ -39,7 +39,7 @@ dsh plugin --profile web add dsh-bottom-info-bar
   - **套餐额度**：每个窗口还剩多少，带重置倒计时。用完的窗口不会消失，显示 0% 并标红。
   - **余额**：服务商接口返回的真实余额。鼠标停上去能看到充值和赠金分开的明细。
   - **云账单**：服务商账单接口的本月花费。
-- **花费**：本会话、今天、近 30 天、累计。这是插件自己记的账，从装上那一刻开始算，之前的调用不在里面；鼠标停上去能看到从哪天开始记的。要准数请看服务商账单。
+- **花费**：本会话、今天、近 30 天、累计。这是插件自己记的账，从装上那一刻开始算，之前的调用不在里面；鼠标停上去能看到从哪天开始记的。插件没有某个模型的价格时只记 token，金额留空，不显示 0。要准数请看服务商账单。
 - 按时段计价的**高峰/空闲**状态。已收录 2026 年国务院放假调休安排，之后的年份等通知出来再补。
 - 时间、日期、自定义文字，想要就打开。
 - 点信息栏切换完整/简洁。DSH 0.2.2 及以上，完整模式会在插件这行上面显示 Harness 原生的活动和用量两个按钮，两个按钮都能在设置里单独隐藏。
@@ -47,7 +47,7 @@ dsh plugin --profile web add dsh-bottom-info-bar
 
 ## 支持的服务商
 
-按 Ctrl/Cmd+F 搜你的服务商。名单取自 `src/constants.js` 里的服务商登记表和 [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md)，对应 v1.41.0：**共 85 家**，套餐额度 21 家、余额 6 家、云账单 5 家、无公开账户数据 53 家。
+按 Ctrl/Cmd+F 搜你的服务商。名单取自 `src/constants.js` 里的服务商登记表和 [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md)：**共 85 家**，套餐额度 21 家、余额 5 家、云账单 6 家、无公开账户数据 53 家。
 
 「凭据」一列是插件读取的变量名，大多就是你在 **DSH → 设置 → 模型** 里已经填过的模型 Key。带 † 的要另外准备：填在 **插件 → bottom-info-bar → 额度凭据**，或 DSH 凭据、同名环境变量里。
 
@@ -86,7 +86,7 @@ dsh plugin --profile web add dsh-bottom-info-bar
 
 </details>
 
-### 余额（6）
+### 余额（5）
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
@@ -95,9 +95,8 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | OpenRouter | 剩余 Credits | `OPENROUTER_API_KEY` |
 | 阶跃星辰（按量） | 余额 | `STEPFUN_API_KEY` |
 | 小米 MiMo（按量） | 余额 | `XIAOMI_API_KEY` |
-| OpenAI | 估算值，界面会标明。OpenAI 没有余额接口，这里是 $20 减去插件记下的花费 | `OPENAI_API_KEY` |
 
-### 云账单（5）
+### 云账单（6）
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
@@ -106,6 +105,7 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | Cloudflare AI Gateway / Workers AI | 本月花费 | `CLOUDFLARE_API_KEY` + `CLOUDFLARE_ACCOUNT_ID` |
 | Hugging Face | 本月花费 | `HF_TOKEN` |
 | AWS Bedrock | 本月花费 | `AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY` |
+| OpenAI | 组织本月花费，来自 OpenAI 官方 Costs API。要用 Admin Key（`sk-admin-…`），普通 API Key 读不了费用 | `OPENAI_ADMIN_KEY` † |
 
 ### 无公开账户数据（53）
 

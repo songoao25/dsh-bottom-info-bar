@@ -272,7 +272,9 @@ export function registerNative(ctx, deps) {
     }
 
     const sessionMoney = pickMoney(costs)
-    const currency = sessionMoney ? sessionMoney.currency : 'CNY'
+    const currency = usage && (usage.spendCurrency === 'USD' || usage.spendCurrency === 'CNY')
+      ? usage.spendCurrency
+      : (sessionMoney ? sessionMoney.currency : 'CNY')
     const today = usage && typeof usage.todaySpend === 'number' ? { currency: currency, value: usage.todaySpend } : null
     const last30 = usage && typeof usage.last30dSpend === 'number' ? { currency: currency, value: usage.last30dSpend } : null
     const balanceMoney = balance && balance.data && typeof balance.data.total === 'number'

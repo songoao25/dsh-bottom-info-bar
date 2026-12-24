@@ -5,7 +5,7 @@
 // v1.22.0：新增阿里 Token Plan 中国站/国际站（百炼 Credits 订阅，月度窗口）与 Kimi For Coding（5 小时 + 周窗口）
 export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'dsh-opencode-go', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'qwen-token-plan-team', 'qwen-token-plan-team-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass', 'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl', 'zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'ollama', 'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter', 'vercel-ai-gateway', 'fireworks-nexus', 'nexus', 'mistral']
 // 云账单 provider 集合：这些 provider 走"账单型"显示（本月真实花费 / 预算%），与余额型/额度型互斥（FR-14）
-export const BILLING_PROVIDERS = ['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface']
+export const BILLING_PROVIDERS = ['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface', 'openai']
 
 // ---------- v1.24.0：额度数据源凭据目录（单一生源） ----------
 // 为什么要有这张表：插件支持的额度来源越来越多，凭据名、官方渠道、验证程度如果散落在
@@ -410,6 +410,19 @@ export const CREDENTIAL_CATALOG = [
     detectRefs: ['HF_TOKEN', 'HUGGING_FACE_HUB_TOKEN'],
   },
   {
+    id: 'openai',
+    label: 'OpenAI',
+    mode: 'billing',
+    providers: ['openai'],
+    official: true,
+    verification: 'unverified',
+    // OpenAI 没有公开余额接口；官方 Costs API（GET /v1/organization/costs）给组织本月真实花费，
+    // 但只接受 Admin API Key（sk-admin-…），推理 Key 调不动——与 ZenMux 同例，inline 在插件设置页填。
+    credentials: [
+      { ref: 'OPENAI_ADMIN_KEY', labelKey: 'ui.credentialOpenaiAdminLabel', hintKey: 'ui.credentialOpenaiAdminHint', inline: true },
+    ],
+  },
+  {
     id: 'amazon-bedrock',
     label: 'AWS Bedrock',
     mode: 'billing',
@@ -514,7 +527,8 @@ export const DEFAULT_DISPLAY_CURRENCY = 'auto'
 export const PROVIDER_IDENTITY = {
   'deepseek': { account: 'deepseek', subscription: null, billing: null },
   'deepseek-official': { account: 'deepseek', subscription: null, billing: null },
-  'openai': { account: 'openai', subscription: null, billing: null },
+  // OpenAI 没有余额接口；本月真实花费走官方 Costs API（GET /v1/organization/costs，只接受 Admin Key）。
+  'openai': { account: 'openai', subscription: null, billing: 'openai' },
   // Moonshot 的国际站与中国站是不同端点、不同结算币种，不能共用账户桶。
   'moonshotai': { account: 'moonshotai', subscription: null, billing: null },
   'moonshotai-cn': { account: 'moonshotai-cn', subscription: null, billing: null },

@@ -185,8 +185,8 @@ async function snapshot(route) {
   check('端到端：余额 provider 键 = deepseek-account，displayName = DeepSeek',
     r.payload && r.payload.provider === 'deepseek-account' && r.payload.displayName === 'DeepSeek',
     JSON.stringify(r.payload && r.payload.provider))
-  check('端到端：非估算（estimate=false，不给真数据戴「估算」帽子）',
-    r.payload && r.payload.estimate === false)
+  check('端到端：余额快照不再带 estimate 字段（余额一律来自真实接口）',
+    r.payload && !('estimate' in r.payload))
   {
     const client = stub.captured.getBalanceCalls[0]
     check('端到端：调用方元数据是完整对象（宿主读 client.version，传 undefined 会抛 TypeError）',
