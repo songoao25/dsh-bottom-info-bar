@@ -1,106 +1,217 @@
 # 底部信息栏
 
+[![npm 版本](https://img.shields.io/npm/v/dsh-bottom-info-bar)](https://www.npmjs.com/package/dsh-bottom-info-bar)
+[![npm 下载量](https://badgen.net/npm/dt/dsh-bottom-info-bar?label=downloads)](https://www.npmjs.com/package/dsh-bottom-info-bar)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/songoao25/dsh-bottom-info-bar)](https://github.com/songoao25/dsh-bottom-info-bar/stargazers)
-[![GitHub forks](https://img.shields.io/github/forks/songoao25/dsh-bottom-info-bar)](https://github.com/songoao25/dsh-bottom-info-bar/forks)
-[![Last commit](https://img.shields.io/github/last-commit/songoao25/dsh-bottom-info-bar)](https://github.com/songoao25/dsh-bottom-info-bar/commits)
-[![Issues](https://img.shields.io/github/issues/songoao25/dsh-bottom-info-bar)](https://github.com/songoao25/dsh-bottom-info-bar/issues)
+[![CI](https://github.com/songoao25/dsh-bottom-info-bar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/songoao25/dsh-bottom-info-bar/actions/workflows/ci.yml)
 
 [English](README.md) | **简体中文**
 
-[![npm 版本](https://img.shields.io/npm/v/dsh-bottom-info-bar)](https://www.npmjs.com/package/dsh-bottom-info-bar)
-[![npm 下载量](https://badgen.net/npm/dt/dsh-bottom-info-bar?label=downloads)](https://www.npmjs.com/package/dsh-bottom-info-bar)
-[![npm 月下载量](https://badgen.net/npm/dm/dsh-bottom-info-bar?label=downloads%2Fmonth)](https://www.npmjs.com/package/dsh-bottom-info-bar)
-
-### 加入内测群 DeepThinking
-
-<img src="assets/wechat-group.png" width="200" alt="微信群 DeepThinking 二维码">
-
-问题和需求群里反馈解决得最快——扫码进内测群，直接说遇到的问题或者想要的功能，我们会优先安排。二维码有有效期，扫不动了就在 issue 里说一声。
-
-DeepSeek Harness 插件：把输入框下方那行统计栏换成一行信息栏——服务商与模型、真实余额或订阅额度、高峰/空闲定价，以及本会话已经花了多少。
+DeepSeek Harness（DSH）插件：把输入框下面那行统计换成一行信息栏，显示服务商和模型、余额或套餐额度、高峰/空闲时段，以及这个会话花了多少。
 
 ![信息栏完整模式](assets/bar-full.zh-CN.webp)
 
-## 它显示什么
-
-信息栏跟随当前会话，按服务商自动选择三种口径之一（互斥，不用手动切）：**余额制**显示官方接口的真实余额，**订阅制**显示各额度窗口剩余额度与重置倒计时（额度用尽时窗口仍显示 0%，不会从信息栏消失，并标红提示「低」），**云账单制**显示官方账单接口的本月真实花费。之外还有本会话/今天/近 30 天/累计四档花费，以及时间、自定义文字等通用项。这四档都来自插件自己的账本，**从插件开始运行那一刻起记账**：装上之前（或清除账单之后）已经发生的调用不在其中，把鼠标停在花费上会写明统计起点；要整场会话的权威数字，请以服务商的余额或账单为准。余额制下把鼠标停在余额上，会展开「充值余额 / 赠金余额」两行明细，赠送的那部分不再是糊涂账。
-
-**DSH 0.2.2 起提供新版原生统计按钮**：原生那一行在上、插件账户信息在下。点击插件信息行的任意字段仍可切换**完整/简洁**，保留原来的高度收合与淡出动画：完整显示原生行，简洁把它收起。原生两个按钮保留自己的点击行为，点开是 Harness 的明细弹窗；也可以在插件设置页分别隐藏这两个原生按钮。上下文圆环继续保留现有明细和插件设置。
-
-**旧宿主**仍保留点击信息栏切换**完整/简洁**：完整显示旧统计行，简洁收起它；插件字段在两种模式下一致。兼容方式通过实际扩展入口判断，不依赖版本号猜测。
-
-## DSH Go
-
-v1.25.0 起，信息栏与设置页同样适配 **DSH Go**（DeepSeek Harness 的触屏宿主）——还是同一个包，不用另装，靠宿主的实时布局信号识别，不看版本号。在 Go 里，账户信息行变成与输入框同材质的卡片，整条栏是一个触控目标；桌面端靠悬停提示展示的明细，在触屏上改为点开一张可展开的明细卡，因为触屏没有悬停。Go 宽屏窗口还会多出两列花费：今天与近 30 天。
-
 ## 安装
 
-最推荐：打开 DSH 的插件页 → **添加插件**，在「包名或地址」里填 npm 包名——DSH 会直接从 npm 下载已发布的版本，不用敲命令，也不用构建：
+在 DSH 插件页点 **添加插件**，填：
 
 ```
 dsh-bottom-info-bar
 ```
 
-习惯用终端？命令行装的是同一个包：
+或者用终端：
 
 ```bash
 dsh plugin --profile web add dsh-bottom-info-bar
 ```
 
-想跑默认分支上的最新代码而不是已发布的版本，就在同一个输入框里填仓库地址：
+装完**重启 DSH**。只刷新页面不行，插件是宿主启动时加载的。
 
-```
-https://github.com/songoao25/dsh-bottom-info-bar
-```
+- 想用 `main` 上的最新代码而不是 npm 发布版，就在同一个框里填 `https://github.com/songoao25/dsh-bottom-info-bar`。
+- 桌面客户端用 **插件 → 添加插件**，命令行装不进客户端的配置。
+- 账本需要 DSH 内置的 Node.js 版本不低于 22.13。
+- Windows PowerShell、其他装法和排障见 [docs/INSTALL.md](docs/INSTALL.md)。
 
-然后**重启 DSH**（插件在宿主启动时组合，只刷新页面不够）。桌面客户端请使用**插件 → 添加插件**；它的配置由客户端管理，不能通过命令行安装。其他装法（含 Windows PowerShell）与排障见 [docs/INSTALL.md](docs/INSTALL.md)。
+## 显示什么
 
-上下文占用圆环保留原生悬浮提示，点击可打开统计面板。提示和面板都显示在底栏外层，避免出现时改动底栏内部。
+- 当前会话的**服务商和模型**。
+- 账户信息按服务商自动选一种，不用手动切：
+  - **套餐额度**：每个窗口还剩多少，带重置倒计时。用完的窗口不会消失，显示 0% 并标红。
+  - **余额**：服务商接口返回的真实余额。鼠标停上去能看到充值和赠金分开的明细。
+  - **云账单**：服务商账单接口的本月花费。
+- **花费**：本会话、今天、近 30 天、累计。这是插件自己记的账，从装上那一刻开始算，之前的调用不在里面；鼠标停上去能看到从哪天开始记的。要准数请看服务商账单。
+- 按时段计价的**高峰/空闲**状态。已收录 2026 年国务院放假调休安排，之后的年份等通知出来再补。
+- 时间、日期、自定义文字，想要就打开。
+- 点信息栏切换完整/简洁。DSH 0.2.2 及以上，完整模式会在插件这行上面显示 Harness 原生的活动和用量两个按钮，两个按钮都能在设置里单独隐藏。
+- **DSH Go**（触屏版）也能用，同一个包。桌面上悬停才看到的明细，在 Go 里点一下展开；宽屏窗口多两列：今天和近 30 天花费。
 
-## 设置
+## 支持的服务商
 
-插件设置都在**插件 → bottom-info-bar**，改完自动保存。整页沿用 DSH 0.2.2 的卡片体系：每个区块一张卡，带标题和一句话摘要，卡与卡之间用留白分隔，没有分隔线。**要显示的信息**收纳所有显示开关与配色，按原生信息 / 插件信息分组、各自可折叠，并支持整页搜索；提醒信息直接以软底胶囊显示在信息栏上，不再有开关。**额度凭据**默认折叠，**账单数据**负责导出与清除，**版本与更新**提供更新方式与回滚。重置显示项或颜色不会改动 Harness 原生按钮的偏好。
+按 Ctrl/Cmd+F 搜你的服务商。名单取自 `src/constants.js` 里的服务商登记表和 [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md)，对应 v1.41.0：**共 85 家**，套餐额度 21 家、余额 6 家、云账单 5 家、无公开账户数据 53 家。
+
+「凭据」一列是插件读取的变量名，大多就是你在 **DSH → 设置 → 模型** 里已经填过的模型 Key。带 † 的要另外准备：填在 **插件 → bottom-info-bar → 额度凭据**，或 DSH 凭据、同名环境变量里。
+
+### 套餐额度（21）
+
+<details>
+<summary>展开全部 21 家</summary>
+
+| 服务商 | 信息栏显示 | 凭据 |
+| --- | --- | --- |
+| ChatGPT / Codex | 5 小时、周 | Codex CLI 登录（无变量） |
+| OpenCode Go | 5 小时、周、月 | `OPENCODE_GO_API_KEY` |
+| 智谱 GLM Coding Plan | 5 小时、周；月度 MCP 额度 | `ZAI_API_KEY` / `ZAI_CODING_CN_API_KEY` |
+| 小米 MiMo Token Plan（CN / SGP / AMS） | 月度 Credits | `XIAOMI_TOKEN_PLAN_CN_API_KEY`（`_SGP_`、`_AMS_`） |
+| Command Code | 5 小时、周、月度 Credits | `COMMAND_CODE_API_KEY` |
+| MiniMax（国际 / 国内） | 5 小时、周 | `MINIMAX_API_KEY` / `MINIMAX_CN_API_KEY`（Subscription Key） |
+| Kimi For Coding | 5 小时、月总额、月 Code | `KIMI_API_KEY` |
+| 阿里 Qwen Token Plan（中国站 / 国际站，个人版 / Team） | 月度 Credits | `ALIBABA_CLOUD_ACCESS_KEY_ID` + `ALIBABA_CLOUD_ACCESS_KEY_SECRET` † |
+| 火山方舟 Agent / Coding Plan | 5 小时、周、月 | `VOLC_ACCESS_KEY` + `VOLC_SECRET_KEY` † |
+| 腾讯云 Token Plan 个人版 | 月度，两个池合并 | `TENCENTCLOUD_SECRET_ID` + `TENCENTCLOUD_SECRET_KEY` † |
+| 阶跃星辰 Step Plan（国内 / 国际） | 月度 Credits；老 Coding Plan 另有 5 小时、周 | `STEP_PLAN_API_KEY` |
+| OpenKodo | 5 小时、7 天、月 | `OPENKODO_API_KEY` |
+| ClinePass | 5 小时、周、月 | `CLINE_API_KEY` |
+| ZenMux | 5 小时、周 | `ZENMUX_MANAGEMENT_API_KEY` † |
+| NanoGPT | 周；试用期显示月 | `NANOGPT_API_KEY` |
+| Synthetic | 周 | `SYNTHETIC_API_KEY` |
+| Ollama Cloud | 5 小时和周，新套餐是月度 Credits | `OLLAMA_API_KEY` |
+| Vercel AI Gateway | Token Pass 5 小时和月；没订 Token Pass 显示预付余额 | `AI_GATEWAY_API_KEY` |
+| Fireworks Nexus | 5 小时、月（无重置时间） | `NEXUS_DSH_FIREWORKS_API_KEY` 或 `FIREWORKS_API_KEY` |
+| Mistral Vibe | 5 小时、周、月 | `MISTRAL_API_KEY` |
+| New API / One API / Sub2API 网关 | 你的站点返回什么额度就显示什么 | `CUSTOM_GATEWAY_BASE_URL` + `CUSTOM_GATEWAY_API_KEY` † |
+
+- **Codex** 的窗口数据来自 OpenAI 自家 Codex 客户端用的内部接口，没有公开文档，OpenAI 随时可能改或关。不想依赖它，就退出 Codex CLI 登录（或删掉 `~/.codex/auth.json`），信息栏只显示套餐名。
+- **Fireworks Nexus** 要把 provider id 设成 `fireworks-nexus` 才显示。默认的 `fireworks` 用同一把 Key，显示的是平台账单。
+- **网关**包括 PackyCode、AnyRouter、AgentRouter 和自建站点。Key 只发往你填的站点地址。
+
+</details>
+
+### 余额（6）
+
+| 服务商 | 信息栏显示 | 凭据 |
+| --- | --- | --- |
+| DeepSeek | 余额；悬停分充值和赠金 | `DEEPSEEK_API_KEY`，或 DSH 桌面端内置账号 |
+| Moonshot / Kimi（国际站 / 中国站） | 余额，两站分开算 | `MOONSHOT_API_KEY` |
+| OpenRouter | 剩余 Credits | `OPENROUTER_API_KEY` |
+| 阶跃星辰（按量） | 余额 | `STEPFUN_API_KEY` |
+| 小米 MiMo（按量） | 余额 | `XIAOMI_API_KEY` |
+| OpenAI | 估算值，界面会标明。OpenAI 没有余额接口，这里是 $20 减去插件记下的花费 | `OPENAI_API_KEY` |
+
+### 云账单（5）
+
+| 服务商 | 信息栏显示 | 凭据 |
+| --- | --- | --- |
+| Together | 本月花费 | `TOGETHER_API_KEY` |
+| Fireworks | 本月花费 | `FIREWORKS_API_KEY` |
+| Cloudflare AI Gateway / Workers AI | 本月花费 | `CLOUDFLARE_API_KEY` + `CLOUDFLARE_ACCOUNT_ID` |
+| Hugging Face | 本月花费 | `HF_TOKEN` |
+| AWS Bedrock | 本月花费 | `AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY` |
+
+### 无公开账户数据（53）
+
+这些服务商插件认得，但官方没有能用普通 Key 读的用量或余额接口。信息栏显示模型和本地记的花费，并写明「无公开账户数据」，不会显示编出来的 0%。哪家放出只读用量接口，就挪到上面的表里。
+
+<details>
+<summary>展开全部 53 家</summary>
+
+| 服务商 | 信息栏显示 | 凭据 |
+| --- | --- | --- |
+| Anthropic | 模型 + 本地花费（用量接口可能要单独的管理员密钥） | — |
+| xAI | 模型 + 本地花费（用量接口可能要单独的管理员密钥） | — |
+| Google | 模型 + 本地花费 | — |
+| Google Vertex AI | 模型 + 本地花费 | — |
+| Azure OpenAI | 模型 + 本地花费 | — |
+| GitHub Copilot | 模型 + 本地花费 | — |
+| Groq | 模型 + 本地花费 | — |
+| Cerebras | 模型 + 本地花费 | — |
+| Baseten | 模型 + 本地花费 | — |
+| NVIDIA NIM | 模型 + 本地花费 | — |
+| Ant Ling | 模型 + 本地花费 | — |
+| Meta | 模型 + 本地花费 | — |
+| 百度千帆 | 模型 + 本地花费 | — |
+| 百度 Comate | 模型 + 本地花费 | — |
+| 科大讯飞 Astron | 模型 + 本地花费 | — |
+| 商汤 SenseNova | 模型 + 本地花费 | — |
+| 京东云 Token Plan | 模型 + 本地花费 | — |
+| 华为云 MaaS | 模型 + 本地花费 | — |
+| 天翼云 | 模型 + 本地花费 | — |
+| 七牛云 | 模型 + 本地花费 | — |
+| 网易有道智云 | 模型 + 本地花费 | — |
+| 优刻得 UCloud / Compshare | 模型 + 本地花费 | — |
+| 豆包 | 模型 + 本地花费 | — |
+| Trae | 模型 + 本地花费 | — |
+| CodeBuddy | 模型 + 本地花费 | — |
+| WorkBuddy（国内 / 国际） | 模型 + 本地花费 | — |
+| Qoder / Qoder CN | 模型 + 本地花费 | — |
+| 硅基流动（国际 / 国内） | 模型 + 本地花费 | — |
+| PPIO | 模型 + 本地花费 | — |
+| 302.AI | 模型 + 本地花费 | — |
+| 国家超算互联网 SCNet Token Plan | 模型 + 本地花费（余量只能在网页控制台看） | — |
+| 美团 LongCat | 模型 + 本地花费（余量只能在网页控制台看） | — |
+| 快手 KwaiKAT / StreamLake | 模型 + 本地花费 | — |
+| ModelScope 魔搭 | 模型 + 本地花费（只有免费额度，没有付费套餐） | — |
+| Cubence | 模型 + 本地花费 | — |
+| RightCode | 模型 + 本地花费 | — |
+| YesCode | 模型 + 本地花费 | — |
+| AICodeMirror | 模型 + 本地花费 | — |
+| Cursor | 模型 + 本地花费 | — |
+| Antigravity | 模型 + 本地花费 | — |
+| Devin / Windsurf | 模型 + 本地花费 | — |
+| Augment | 模型 + 本地花费 | — |
+| JetBrains AI | 模型 + 本地花费 | — |
+| Zed | 模型 + 本地花费 | — |
+| Replit | 模型 + 本地花费 | — |
+| Lovable | 模型 + 本地花费 | — |
+| v0 | 模型 + 本地花费 | — |
+| Perplexity | 模型 + 本地花费 | — |
+| Amp | 模型 + 本地花费 | — |
+| Kilo Code | 模型 + 本地花费 | — |
+| Venice | 模型 + 本地花费 | — |
+| Radius | 模型 + 本地花费 | — |
+| TypeSafe | 模型 + 本地花费 | — |
+
+</details>
+
+## 配置
+
+设置在 **插件 → bottom-info-bar**，改了立刻保存。
+
+- **要显示的信息**：每个字段的开关和颜色，分原生信息和插件信息两组，可以搜索。插件信息按计费方式分块，只看你那家对应的一块就行。
+- **额度凭据**：上面表里带 † 的 Key 填这里，默认折叠。存进 DSH 的凭据库，不写插件配置。
+- **账单数据**：把账本导出成 CSV，或者清空。
+- **版本与更新**：自动更新（默认，后台下载，下次重启生效）或手动更新（只提醒）。新版有问题可以在这里回滚。较大的更新生效后，信息栏会出一句更新说明，点掉就不再出现；以前的说明在更新记录里能翻到。
+- 另外还有：时区、额度显示已用还是剩余、显示货币。
+- **语言**：默认跟随 DSH，也可以在这里单独选。内置简体中文、繁体中文、英语、日语、韩语、西班牙语、葡萄牙语、法语、德语、意大利语、俄语、印地语和印度尼西亚语，其他语言显示英语。
 
 ![要显示的信息：全部显示开关与配色，分组可折叠](assets/settings-plugin.zh-CN.webp)
 
-「插件信息」里再按计费方式分块——你用哪种服务，就只看哪一块，哪几项有数据的说明写在块标题旁。时间与日期、订阅窗口百分比方向、额度凭据、账单数据是独立的卡片：
-
 ![时间与日期：只设时区](assets/settings-time.zh-CN.webp)
 
-API 密钥填在 DSH 的**设置 → 模型**；订阅类（Codex、OpenCode、小米 Token Plan、Command Code、MiniMax、智谱、Kimi For Coding、OpenKodo、ClinePass、阶跃星辰 Step Plan、NanoGPT、Synthetic、Ollama Cloud、Vercel Token Pass、Fireworks Nexus、Mistral Vibe）读本机登录或 DSH 里配的推理 Key 直接查额度（MiniMax 那把需是 Subscription Key），不在用的套餐不会出现在信息栏，也不用再在插件页填任何东西。只有阿里 Token Plan（中国站/国际站，含 Team 版）、火山方舟 Agent/Coding Plan、腾讯云 Token Plan、ZenMux 与自建 New API / One API / Sub2API 网关例外：要另配阿里云 AccessKey——`ALIBABA_CLOUD_ACCESS_KEY_ID` / `ALIBABA_CLOUD_ACCESS_KEY_SECRET`（RAM 用户即可），或火山引擎 AccessKey——`VOLC_ACCESS_KEY` / `VOLC_SECRET_KEY`（IAM 子用户授 `ArkReadOnlyAccess` 即可），或腾讯云 SecretId/SecretKey——`TENCENTCLOUD_SECRET_ID` / `TENCENTCLOUD_SECRET_KEY`（子用户授 TokenHub 只读权限即可），或 ZenMux Management API Key——`ZENMUX_MANAGEMENT_API_KEY`，或网关站点地址与 API Key——`CUSTOM_GATEWAY_BASE_URL` / `CUSTOM_GATEWAY_API_KEY`，在**插件设置页的「额度凭据」**里填（默认折叠），也可以填在 DSH 凭据或同名环境变量里。网关 Key 只发往你填的站点地址。Vercel AI Gateway 订了 Token Pass 时显示 5 小时与月度窗口（剩余额度与独立的预付余额在悬停明细里；无 5 小时窗的 Token Pass Plus 显示剩余额度），没订时显示预付 credits 余额。Fireworks Nexus 在 provider id `fireworks-nexus` 下显示 5 小时滚动窗与月窗（默认 `fireworks` id 与平台账单同 Key，保持账单口径）。Mistral Vibe 显示 5 小时、周与月度 Vibe 窗口（独立的 API allowance 剩余在悬停明细里）。已识别但官方没放用量接口的服务商会明确提示无公开账户数据，绝不借用别家的数据，也不显示假 0%。
+**数据存在哪。** 每次模型回复记一笔账：token 数乘单价，单价在回复完成时锁定。不记对话内容。账本放在 `~/.dsh/dsh-bottom-info-bar/`（在 `DSH_HOME` 下，可用 `DSH_BOTTOM_INFO_BAR_DATA_DIR` 改位置），卸载插件也不会删。存储和恢复细节见 [docs/LEDGER.md](docs/LEDGER.md)。
 
-Codex 要多说一句：它的数字窗口是通过 Codex 官方客户端使用的内部用量接口读取的，该接口没有公开文档，OpenAI 未来可能调整或关闭。介意的用户可以不登录 Codex CLI（或删除 `~/.codex/auth.json`），届时 Codex 只显示套餐信息。
+## 卸载
 
-## 花费与更新
-
-账本需要 DSH 内部运行环境为 Node.js 22.13 或更新版本。账目和历史会话保存在本机磁盘，按需分批读取，导出直接下载。升级会迁移旧账，但保留旧文件供恢复核对；详见 [账本存储与恢复](docs/LEDGER.md)。
-
-每次模型响应记一条（用量 × 单价，单价在响应完成时锁定），重启不丢。插件每次随 DSH 启动检查一次新版本：**全自动更新**（默认）下载好等你重启生效，**手动更新**只提示不下载；新版有问题可以在设置页回滚到上一版。新服务商适配或大版本更新生效后，信息栏会多一句更新亮点，点 × 关闭不再出现；历次亮点在设置页「版本与更新」的更新记录里可查。账本只记 token 与金额，不记对话内容；数据存放在本端 `DSH_HOME` 下的 `dsh-bottom-info-bar/` 目录（默认 `~/.dsh/dsh-bottom-info-bar/`，可用 `DSH_BOTTOM_INFO_BAR_DATA_DIR` 覆盖），卸载不删——要清零去设置页的账单数据里导出或清除。
-
-## 卸载与回退
-
-在 DSH 插件页移除（或 `dsh plugin --profile web remove dsh-bottom-info-bar`）后**重启 DSH**：原生统计栏会自动恢复，插件代码不留残留。账本是有意保留的——想彻底清零，先在设置页「账单数据」里导出或清除，再卸载。只想退回上一版的话，在有新版本等待重启时、以及更新失败后，设置页的更新区会给出**回滚到上一版**。细节见 [docs/INSTALL.md](docs/INSTALL.md)。
+在 DSH 插件页移除，或运行 `dsh plugin --profile web remove dsh-bottom-info-bar`，然后重启 DSH，原生统计栏会回来。账本是故意留着的，想删干净就先去 **账单数据** 导出或清空。只想退回上一版的话，用更新区的 **回滚**。
 
 ## 常见问题
 
 **信息栏显示「未配置」或「刷新失败」，是坏了吗？**
 
-不是。读不到数据时信息栏会保留上一份成功快照，绝不显示假的 0%。先确认装好后**重启过 DSH**（只刷新页面不够）。把鼠标停在出问题的字段上能看到原因；触屏宿主（DSH Go）没有悬停，改看插件设置页。各服务商的凭据配置见 [docs/INSTALL.md](docs/INSTALL.md)。
+一般不是。先确认装完重启过 DSH。然后把鼠标停在那个字段上看原因（DSH Go 没有悬停，去设置页看）。刷新失败时信息栏会保留上一次读到的数。
 
-**阿里 Token Plan 照文档配了 AccessKey，还是「刷新失败」？**
+**阿里 Qwen Token Plan 配了 AccessKey 还是「刷新失败」？**
 
-多半是授权没配全——只授 `AliyunTokenPlanReadOnlyAccess` 不够。请由主账号为该 RAM 用户完成：
+多半是 RAM 用户权限没给全。用主账号做这三步：
 
-1. 在 RAM 控制台**同时**授予系统策略 `AliyunTokenPlanReadOnlyAccess` 与 `AliyunBSSReadOnlyAccess`；
-2. 到百炼控制台「账号管理」给该 RAM 用户分配管理员或订阅套餐权限——只授系统策略、漏掉这步分配，额度照样读不到（信息栏就会报刷新失败）；
-3. 个人版的月度百分比走控制台链路，还需一个自定义策略授予 `modelstudio:GenerateCLIAccessToken`。
+1. RAM 控制台里同时授予 `AliyunTokenPlanReadOnlyAccess` 和 `AliyunBSSReadOnlyAccess`。
+2. 百炼控制台「账号管理」里给这个 RAM 用户分配管理员或订阅套餐权限。漏了这步照样读不到额度。
+3. 个人版要看月度百分比，再加一条自定义策略，允许 `modelstudio:GenerateCLIAccessToken`。
 
-另外，推理套餐 Key（`sk-sp-…`）只能推理、读不到额度，必须改用阿里云 AccessKey（`ALIBABA_CLOUD_ACCESS_KEY_ID` / `ALIBABA_CLOUD_ACCESS_KEY_SECRET`），填在插件设置页「额度凭据」（默认折叠），或 DSH 凭据 / 同名环境变量。信息栏悬停只给笼统的「重新授权」提示，上面这份完整授权清单在设置页「额度凭据」卡片里也能看到；逐步说明见 [docs/INSTALL.md](docs/INSTALL.md)。
+套餐 Key（`sk-sp-…`）只能调模型、读不了额度，所以 AccessKey 是必须的。详细步骤见 [docs/INSTALL.md](docs/INSTALL.md)。
 
-## 语言
+**还是搞不定？** 提 issue，或者扫码进 DeepThinking 微信群。二维码会过期，扫不动了在 issue 里说一声。
 
-插件内置简体中文、繁体中文、英语、日语、韩语、西班牙语、葡萄牙语、法语、德语、意大利语、俄语、印地语和印度尼西亚语。默认跟随 DSH 的语言；也可以在本插件设置页的**语言**中单独选择，选择会保存在当前浏览器。墨西哥西班牙语、巴西葡萄牙语等地区变体使用对应的内置语言；不支持的语言显示英语。
+<img src="assets/wechat-group.png" width="160" alt="DeepThinking 微信群二维码">
 
 ## 开发
 
@@ -110,7 +221,7 @@ Codex 要多说一句：它的数字窗口是通过 Codex 官方客户端使用�
 
 ## 致谢
 
-感谢每一位提交代码、反馈问题的朋友。
+谢谢每一位提交代码和反馈问题的朋友。
 
 <a href="https://github.com/ObnubiladO"><img src="https://github.com/ObnubiladO.png?size=80" width="40" alt="ObnubiladO" title="ObnubiladO"></a> <a href="https://github.com/Guochaoo"><img src="https://github.com/Guochaoo.png?size=80" width="40" alt="Guochaoo" title="Guochaoo"></a> <a href="https://github.com/mrxxx66"><img src="https://github.com/mrxxx66.png?size=80" width="40" alt="mrxxx66" title="mrxxx66"></a> <a href="https://github.com/xyzs996"><img src="https://github.com/xyzs996.png?size=80" width="40" alt="xyzs996" title="xyzs996"></a> <a href="https://github.com/5643023"><img src="https://github.com/5643023.png?size=80" width="40" alt="5643023" title="5643023"></a> <a href="https://github.com/AUXUWA"><img src="https://github.com/AUXUWA.png?size=80" width="40" alt="AUXUWA" title="AUXUWA"></a> <a href="https://github.com/Amor-ai"><img src="https://github.com/Amor-ai.png?size=80" width="40" alt="Amor-ai" title="Amor-ai"></a> <a href="https://github.com/Attack825"><img src="https://github.com/Attack825.png?size=80" width="40" alt="Attack825" title="Attack825"></a> <a href="https://github.com/Chaos-ting"><img src="https://github.com/Chaos-ting.png?size=80" width="40" alt="Chaos-ting" title="Chaos-ting"></a> <a href="https://github.com/HisenWeb"><img src="https://github.com/HisenWeb.png?size=80" width="40" alt="HisenWeb" title="HisenWeb"></a> <a href="https://github.com/PuerJJJ"><img src="https://github.com/PuerJJJ.png?size=80" width="40" alt="PuerJJJ" title="PuerJJJ"></a> <a href="https://github.com/Superhero-king"><img src="https://github.com/Superhero-king.png?size=80" width="40" alt="Superhero-king" title="Superhero-king"></a> <a href="https://github.com/The-Iron-Axe"><img src="https://github.com/The-Iron-Axe.png?size=80" width="40" alt="The-Iron-Axe" title="The-Iron-Axe"></a> <a href="https://github.com/Vergil-long"><img src="https://github.com/Vergil-long.png?size=80" width="40" alt="Vergil-long" title="Vergil-long"></a> <a href="https://github.com/ddfrcsf-code"><img src="https://github.com/ddfrcsf-code.png?size=80" width="40" alt="ddfrcsf-code" title="ddfrcsf-code"></a> <a href="https://github.com/hu77baba-del"><img src="https://github.com/hu77baba-del.png?size=80" width="40" alt="hu77baba-del" title="hu77baba-del"></a> <a href="https://github.com/jt-at-home"><img src="https://github.com/jt-at-home.png?size=80" width="40" alt="jt-at-home" title="jt-at-home"></a> <a href="https://github.com/momusticks"><img src="https://github.com/momusticks.png?size=80" width="40" alt="momusticks" title="momusticks"></a> <a href="https://github.com/seudut"><img src="https://github.com/seudut.png?size=80" width="40" alt="seudut" title="seudut"></a> <a href="https://github.com/time1337qaq-jpg"><img src="https://github.com/time1337qaq-jpg.png?size=80" width="40" alt="time1337qaq-jpg" title="time1337qaq-jpg"></a> <a href="https://github.com/x1902016396-cell"><img src="https://github.com/x1902016396-cell.png?size=80" width="40" alt="x1902016396-cell" title="x1902016396-cell"></a> <a href="https://github.com/xiaijiangxue"><img src="https://github.com/xiaijiangxue.png?size=80" width="40" alt="xiaijiangxue" title="xiaijiangxue"></a> <a href="https://github.com/xsstomy"><img src="https://github.com/xsstomy.png?size=80" width="40" alt="xsstomy" title="xsstomy"></a> <a href="https://github.com/xuezhaoyu"><img src="https://github.com/xuezhaoyu.png?size=80" width="40" alt="xuezhaoyu" title="xuezhaoyu"></a> <a href="https://github.com/youjieze0"><img src="https://github.com/youjieze0.png?size=80" width="40" alt="youjieze0" title="youjieze0"></a> <a href="https://github.com/koebuta"><img src="https://github.com/koebuta.png?size=80" width="40" alt="koebuta" title="koebuta"></a> <a href="https://github.com/369962101-netizen"><img src="https://github.com/369962101-netizen.png?size=80" width="40" alt="369962101-netizen" title="369962101-netizen"></a>
 
@@ -120,8 +231,4 @@ Codex 要多说一句：它的数字窗口是通过 Codex 官方客户端使用�
 
 ## 许可证
 
-本项目及作者个人全部开源项目均采用 [MITNC-1.0（MIT + No Claude）](LICENSE) 许可证。
-
-[MIT](LICENSE) © 2026 songoao25
-
-节假日计价已覆盖国务院公布的 2026 年中国放假调休日期。后续年份需在年度通知公布后更新日历；未收录年份使用周一至周五/周末规则。调休上班的周末仍为空闲价，已冻结的历史费用保持不变。
+[MITNC-1.0（MIT + No Claude）](LICENSE) © 2026 songoao25
