@@ -15,9 +15,9 @@
 | `moonshotai-cn` | 是 | 真实余额 | 中国站，人民币账户桶；不与国际站串账 |
 | `openrouter`、`stepfun`、`xiaomi` | 是 | 真实余额 | 已核验的服务商账户端点 |
 | `openai` | 是 | 估算余额 | OpenAI 没有通用公开余额端点；估算值会明确标注 |
-| `openai-codex`、`opencode`、`opencode-go`、`dsh-opencode-go`、`zai`、`zai-coding-cn`、`xiaomi-token-plan-*`、`minimax`、`minimax-cn`、`qwen-token-plan`、`qwen-token-plan-cn`、`qwen-token-plan-individual`、`qwen-token-plan-individual-cn`、`qwen-token-plan-team`、`qwen-token-plan-team-cn`、`kimi-coding`、`vercel-ai-gateway` | 是 | 真实订阅/套餐数据 | 走各自已适配的额度来源；`dsh-opencode-go` 复用 `opencode-go` 订阅源并优先读取该插件的 `opencodeGoUsage` 服务；阿里 Token Plan 与 Kimi For Coding 的验证边界见文末小节 |
+| `openai-codex`、`opencode`、`opencode-go`、`dsh-opencode-go`、`zai`、`zai-coding-cn`、`xiaomi-token-plan-*`、`minimax`、`minimax-cn`、`qwen-token-plan`、`qwen-token-plan-cn`、`qwen-token-plan-individual`、`qwen-token-plan-individual-cn`、`qwen-token-plan-team`、`qwen-token-plan-team-cn`、`kimi-coding`、`vercel-ai-gateway`、`mistral` | 是 | 真实订阅/套餐数据 | 走各自已适配的额度来源；`dsh-opencode-go` 复用 `opencode-go` 订阅源并优先读取该插件的 `opencodeGoUsage` 服务；阿里 Token Plan 与 Kimi For Coding 的验证边界见文末小节 |
 | `together`、`fireworks`、`amazon-bedrock`、`cloudflare-ai-gateway`、`cloudflare-workers-ai`、`huggingface` | 是 | 真实本月账单 | 走服务商/云账户账单接口 |
-| `ant-ling`、`anthropic`、`azure-openai-responses`、`baseten`、`cerebras`、`github-copilot`、`google`、`google-vertex`、`groq`、`mistral`、`nvidia`、`xai` | 是 | 明确降级 | 当前没有可由 DSH 常规推理凭据安全、稳定读取的统一余额/配额接口；仍显示模型并保持本地账本 |
+| `ant-ling`、`anthropic`、`azure-openai-responses`、`baseten`、`cerebras`、`github-copilot`、`google`、`google-vertex`、`groq`、`nvidia`、`xai` | 是 | 明确降级 | 当前没有可由 DSH 常规推理凭据安全、稳定读取的统一余额/配额接口；仍显示模型并保持本地账本 |
 
 非 DSH 预置、但已适配订阅额度的自定义 provider：`openkodo`、`volcengine-ark` / `ark-agent-plan` / `ark-coding-plan`、`clinebot` / `clinepass` / `cline-pass`、`tokenhub-plan` / `tencent-tokenplan` / `tencent-token-plan`、`stepfun-plan` / `step-plan` / `stepfun-plan-intl`、`zenmux`、`nanogpt`、`synthetic`、`ollama-cloud` / `ollama`、`fireworks-nexus` / `nexus`，以及通用网关 `new-api` / `one-api` / `sub2api` / `packycode` / `packyapi` / `anyrouter` / `agentrouter`（站点地址与 Key 在插件设置页「额度凭据」填）。
 
@@ -25,7 +25,7 @@
 
 ## 为什么不直接把所有管理接口都接上
 
-“有一个管理 API”不等于“可拿当前模型 API Key 去读”。例如 Anthropic、Mistral 和 xAI 的用量/账单 API 都可能要求单独的组织管理员或管理密钥，有的还要求 team/workspace id；把普通推理密钥发送到这些端点既会失败，也会误导用户配置凭据。插件目前不自动猜测团队标识、不提升权限、不读取网页 Cookie，也不调用写操作。
+“有一个管理 API”不等于“可拿当前模型 API Key 去读”。例如 Anthropic 和 xAI 的用量/账单 API 都可能要求单独的组织管理员或管理密钥，有的还要求 team/workspace id；把普通推理密钥发送到这些端点既会失败，也会误导用户配置凭据。插件目前不自动猜测团队标识、不提升权限、不读取网页 Cookie，也不调用写操作。
 
 后续为某一服务商增加账户数据适配前，必须同时满足：官方稳定文档、只读端点、明确的最小权限凭据、可测试的响应样本、币种/时间范围语义，以及失败时不覆盖旧快照。否则维持“模型与账本 + 明确降级”。
 
@@ -47,7 +47,7 @@ Provider id `qwen-token-plan`、`qwen-token-plan-individual`（国际站 `ap-sou
 
 ### Kimi For Coding
 
-Provider id `kimi-coding`，凭据是订阅的专属 API Key（`KIMI_API_KEY`，DSH 里 kimi-coding 的凭据名；回退 `KIMI_CODING_API_KEY` / `MOONSHOT_API_KEY`），以 Bearer 调 `GET https://api.kimi.com/coding/v1/usages`，国内站失败时自动回退国际站 `https://api.kimi.ai/coding/v1/usages`；显示 5 小时与周两个窗口，401/403 按凭据失效提示，不显示 0%。Key 同样可以在插件设置页的「额度凭据」里填。Kimi 没有公开的官方文档，端点与字段来自三份独立社区实现的一致口径，属于非官方文档接口，可能随上游变化；解析失败时保留上一份快照并提示无法识别。验证程度：解析层有单测覆盖，端点本身未在本机用真实 Key 实测。
+Provider id `kimi-coding`，凭据是订阅的专属 API Key（`KIMI_API_KEY`，DSH 里 kimi-coding 的凭据名；回退 `KIMI_CODING_API_KEY` / `MOONSHOT_API_KEY`），以 Bearer 调 `GET https://api.kimi.com/coding/v1/usages`，国内站失败时自动回退国际站 `https://api.kimi.ai/coding/v1/usages`。2026-12-23 官方取消老套餐周额度限制，服务端切新结构 `usages` 对象（`limit_5h` / `limit_month_total` 月度共享总额 / `limit_month_code` 月编码子池，每条 `used_ratio` 0–1 与 `reset_time`），信息栏显示 5 小时、月总额与月 Code 三个窗口；顶层 `usage` 与 `limits[]` 退化为固定 100/100 的兼容残留，新结构可读时不再渲染（不显示假周窗口/假 0%），无新结构的旧形态仍按原口径解析。401/403 按凭据失效提示，不显示 0%。Key 同样可以在插件设置页的「额度凭据」里填。Kimi 没有公开的官方文档，端点与字段来自三份独立社区实现的一致口径，属于非官方文档接口，可能随上游变化；解析失败时保留上一份快照并提示无法识别。验证程度：解析层有单测覆盖，端点本身未在本机用真实 Key 实测。
 
 ### OpenKodo
 
@@ -85,3 +85,7 @@ Provider id `new-api` / `one-api` / `sub2api` / `packycode` / `packyapi` / `anyr
 ### Fireworks Nexus（2026-12-23 每日扫描）
 
 Provider id `fireworks-nexus` / `nexus`。Fireworks Nexus 是独立于平台按量计费的订阅（Pro $8/月含 $40 开源模型用量，另有 Max/Ultra/Team），含用量按 5 小时滚动窗 + 月窗重置。官方 Nexus CLI 在 DSH 里默认写 provider id `fireworks`，与平台账单同 id 同 `FIREWORKS_API_KEY`，信息栏三态互斥下 `fireworks` 保持账单口径；把 provider id 改成 `fireworks-nexus` 即显示订阅窗口（花费账户仍记在 fireworks）。字段口径来自官方开源 Nexus CLI（fw-ai-external/nexus-cli）credit-standing 源码逐项核对：`GET https://api.fireworks.ai/verifyApiKey` 从响应头 `x-fireworks-account-id` / `x-fireworks-developer-email` 定位账号与邮箱，`GET /v1/accounts/{a}/users?filter=email="…"` 定位座位，再 `GET /v1/accounts/{a}/users/{u}/nexusPlanUsage` 读 `rollingWindow.usedPercent`（5 小时窗）与 `monthly.usedPercent`（月窗），均为 0–100 已用百分比；官方解析不含重置时间，信息栏不编造重置倒计时。凭据复用推理 Key（`NEXUS_DSH_FIREWORKS_API_KEY` 优先、回退 `FIREWORKS_API_KEY`），只发往 `api.fireworks.ai`、不存储，邮箱只用于本次座位查询、不进错误信息。无 Key、401/403、无座位（服务账号 Key 无邮箱等）、404 无套餐、双窗读不到都明确提示并保留上一份快照，不显示假 0%。验证程度：官方 CLI 源码字段 + 解析单测与属性检查，未用真实 Key 端到端实测。
+
+### Mistral Vibe（2026-12-24 每日扫描）
+
+Provider id `mistral`（DSH 预置）。Mistral Vibe 订阅（Pro $14.99/月、Max $74.99/月为 Pro 的 5 倍用量、Team $24.99/席/月，2026-12-23 新增 Max 档）含 Vibe 用量与 API 月度 allowance 两池，Vibe 池另有周限（Pro/Max）与 5 小时窗。字段口径来自官方 Beta Billing 文档（docs.mistral.ai/api/endpoint/beta/billing）与官方开源 Vibe CLI（mistralai/mistral-vibe）`vibe/app_server/_billing.py` 逐项核对：`GET https://api.mistral.ai/v1/billing/budget` 返回 `vibe_budget` / `api_budget` 两池（`usage_percentage` 0–100、`initial_budget`、`currency`、`reset_at`、`windows[{name: month|seat_month|week|5h、counts_for、usage_percentage、resets_at}]`，官方 CLI 另读 `included` 判定 Vibe 额度、缺失时以 `initial_budget > 0` 判定，`initial_budget` 官方宣布 2027-01-15 移除）；`GET /v1/billing/subscription` 的 `plan_name`（FREE/INDIVIDUAL/EDU/TEAM，不区分 Pro/Max）只作套餐名。信息栏主显 Vibe 5 小时/周/月窗口（同名多窗按 `counts_for` 取用户自己，未知窗口名跳过不猜，窗口未开始 `resets_at: null` 不编倒计时）；API 池剩余金额在悬停明细，无 Vibe 额度时 API 池月百分比作月窗主显。凭据复用推理 Key `MISTRAL_API_KEY`，只发往 `api.mistral.ai`、不存储；官方文档写明无组织用量权限时返回用户自己座位的预算，无座位/座位月未生效返回 403（按无套餐提示），401 按凭据失效，404（平台不提供 billing）按无法识别保留上一份快照，双池无额度明确提示，不显示假 0%。验证程度：官方文档 + 官方 CLI 源码字段逐项核对、解析单测与属性检查，未用真实 Key 端到端实测。

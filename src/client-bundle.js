@@ -5211,6 +5211,7 @@ module.exports = {
         if (provider === 'new-api' || provider === 'one-api' || provider === 'sub2api' || provider === 'packycode' || provider === 'packyapi' || provider === 'anyrouter' || provider === 'agentrouter' || provider === 'custom-gateway') return 'New API / Sub2API';
         if (provider === 'vercel-ai-gateway') return 'Vercel AI Gateway';
         if (provider === 'fireworks-nexus' || provider === 'nexus') return 'Fireworks Nexus';
+        if (provider === 'mistral') return 'Mistral Vibe';
         return t('ui.subscription');
       }
 
