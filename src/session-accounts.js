@@ -130,7 +130,7 @@ export function cursorSessionCookie(raw) {
   if (typeof raw !== 'string' || raw.trim().length === 0) return null
   const text = raw.trim().replace(/^Cookie:\s*/i, '')
   if (text.indexOf('WorkosCursorSessionToken=') >= 0 || text.indexOf('=') >= 0) return text
-  const token = text.indexOf('%3A%3A') >= 0 || text.indexOf('::') >= 0 ? text.replace('::', '%3A%3A') : null
+  const token = text.indexOf('%3A%3A') >= 0 || text.indexOf('::') >= 0 ? text.replaceAll('::', '%3A%3A') : null
   if (token) return 'WorkosCursorSessionToken=' + token
   const payload = decodeJwtPayload(text)
   const sub = payload && typeof payload.sub === 'string' ? payload.sub : ''
