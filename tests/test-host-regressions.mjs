@@ -224,6 +224,24 @@ globalThis.fetch = async (url, options) => {
   await feedUsage(captured.llmListener, { inputTokens: 1000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 2000 }, { model: 'gpt-4o', provider: 'openai', sessionId: 's-usd' })
   const r = await invoke(captured.route, '/_dsh/dsh-bottom-info-bar/getUsageSummary', 'POST', usageBody('s-usd', 'openai', 'gpt-4o'))
   check('OpenAI 记账：本对话有 USD 花费', r.payload && r.payload.currentSession && r.payload.currentSession.costs && r.payload.currentSession.costs.USD > 0, JSON.stringify(r.payload && r.payload.currentSession))
+  check('OpenAI（账单制）：今天/全部花费按 USD 汇总（不再因没有余额账户而留空）', r.payload && r.payload.spendCurrency === 'USD' && r.payload.todaySpend > 0 && r.payload.totalSpend > 0,
+    JSON.stringify(r.payload && { spendCurrency: r.payload.spendCurrency, todaySpend: r.payload.todaySpend, totalSpend: r.payload.totalSpend }))
+  disposer()
+}
+// 无公开账户数据的服务商：模型有价目 → 照常汇总；未计价模型 → 汇总留空（不显示假 0）
+{
+  const { captured, ctx } = makeStub('github-copilot', 'gpt-4o')
+  const disposer = plugin.apply(ctx)
+  await new Promise((r) => setTimeout(r, 30))
+  await feedUsage(captured.llmListener, { inputTokens: 1000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 2000 }, { model: 'gpt-4o', provider: 'github-copilot', sessionId: 's-copilot' })
+  const r = await invoke(captured.route, '/_dsh/dsh-bottom-info-bar/getUsageSummary', 'POST', usageBody('s-copilot', 'github-copilot', 'gpt-4o'))
+  check('无公开账户数据 + 有价目模型：今天/全部花费按 USD 汇总', r.payload && r.payload.spendCurrency === 'USD' && r.payload.todaySpend > 0 && r.payload.totalSpend > 0,
+    JSON.stringify(r.payload && { spendCurrency: r.payload.spendCurrency, todaySpend: r.payload.todaySpend, totalSpend: r.payload.totalSpend }))
+  await feedUsage(captured.llmListener, { inputTokens: 1000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 2000 }, { model: 'llama-3.3-70b-versatile', provider: 'groq', sessionId: 's-groq' })
+  const g = await invoke(captured.route, '/_dsh/dsh-bottom-info-bar/getUsageSummary', 'POST', usageBody('s-groq', 'groq', 'llama-3.3-70b-versatile'))
+  check('无公开账户数据 + 未计价模型：本对话照常记 token', g.payload && g.payload.currentSession && g.payload.currentSession.tokens === 3000, JSON.stringify(g.payload && g.payload.currentSession))
+  check('无公开账户数据 + 未计价模型：今天/全部花费留空（不显示假 0）', g.payload && g.payload.spendCurrency === null && g.payload.todaySpend === null && g.payload.totalSpend === null,
+    JSON.stringify(g.payload && { spendCurrency: g.payload.spendCurrency, todaySpend: g.payload.todaySpend, totalSpend: g.payload.totalSpend }))
   disposer()
 }
 {
@@ -234,6 +252,7 @@ globalThis.fetch = async (url, options) => {
   const r = await invoke(captured.route, '/_dsh/dsh-bottom-info-bar/getUsageSummary', 'POST', usageBody('s-usd-or', 'openrouter', 'openai/gpt-4o'))
   check('OpenRouter 记账：本对话有 USD 花费', r.payload && r.payload.currentSession && r.payload.currentSession.costs && r.payload.currentSession.costs.USD > 0, JSON.stringify(r.payload && r.payload.currentSession))
   check('USD 余额制：今天花费 > 0（不显示 ¥0）', typeof r.payload.todaySpend === 'number' && r.payload.todaySpend > 0, 'todaySpend=' + r.payload.todaySpend)
+  check('USD 余额制：spendCurrency = USD（客户端与 Go 面板据此显示 $）', r.payload && r.payload.spendCurrency === 'USD', JSON.stringify(r.payload && r.payload.spendCurrency))
   check('USD 余额制：全部花费 > 0（不显示 ¥0）', typeof r.payload.totalSpend === 'number' && r.payload.totalSpend > 0, 'totalSpend=' + r.payload.totalSpend)
   // 币种隔离：追加一条 DeepSeek（CNY）记录，今天花费应保持不变
   await feedUsage(captured.llmListener, { inputTokens: 500, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 1000 }, { model: 'deepseek-v4-flash', provider: 'deepseek', sessionId: 's-cny' })

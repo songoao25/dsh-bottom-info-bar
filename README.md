@@ -39,7 +39,7 @@ Then restart DSH. Refreshing the page is not enough, because plugins load when t
   - **Plan quota**: what's left in each window, with a reset countdown. A used-up window stays on screen at 0% in red.
   - **Balance**: the real balance from the provider's API. Hover it to see paid and granted credit separately.
   - **Cloud bill**: this month's spend from the provider's billing API.
-- **Spend** for this session, today, the last 30 days and all time. The plugin counts this itself, starting when you install it, so older calls aren't included. Hover to see when counting started. For an exact number, check your provider's bill.
+- **Spend** for this session, today, the last 30 days and all time. The plugin counts this itself, starting when you install it, so older calls aren't included. Hover to see when counting started. If the plugin has no price for a model, it counts tokens only and leaves the money blank instead of showing 0. For an exact number, check your provider's bill.
 - The **peak / off-peak** period for time-of-day pricing. 2026 Chinese public holidays are included. Later years get added once the State Council publishes the calendar.
 - Time, date and your own text, if you turn them on.
 - Click the bar to switch between Full and Compact. On DSH 0.2.2+, Full also shows Harness's own activity and usage buttons above the plugin line. You can hide either button in settings.

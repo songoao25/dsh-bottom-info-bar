@@ -5406,6 +5406,8 @@ module.exports = {
       // usdSymbol：账户币种为美元时，hover 汇总行用 $ 前缀（本会话单值仍按其真实计价币种）
       function pushSessionCost(groups, trailingErrorGroups, usdSymbol) {
         const usg = renderedState.usage;
+        // 汇总币种以宿主给的 spendCurrency 为准（与今天/全部花费同源）；老宿主没有该字段时沿用调用方推断
+        if (usg && (usg.spendCurrency === 'USD' || usg.spendCurrency === 'CNY')) usdSymbol = usg.spendCurrency === 'USD';
         const errs = renderedState.errors || {};
         if (usg) {
           // 隐藏不占位（错误提示属于独立字段 usageError，两支互斥不受影响）
@@ -5941,7 +5943,7 @@ module.exports = {
           };
           const extraSlot = function (key, caption, value, tier) {
             if (value == null || !isFinite(value)) return;
-            const money = goMoneySlot('CNY', value);
+            const money = goMoneySlot(goUsage.spendCurrency === 'USD' ? 'USD' : 'CNY', value);
             goInsertExtra({ key: key, caption: caption, value: money.text, shrink: money.shrink, extra: tier });
           };
           extraSlot('today', t('field.todaySpend.label'), fieldVisible('todaySpend') ? goUsage.todaySpend : null, 1);
@@ -6012,9 +6014,10 @@ module.exports = {
           const costCNY = cs && cs.costs && cs.costs.CNY != null ? cs.costs.CNY : null;
           const costUSD = cs && cs.costs && cs.costs.USD != null ? cs.costs.USD : null;
           if (costCNY != null || costUSD != null) { if (fieldVisible('sessionCost')) spendRows.push({ k: t('ui.session'), v: goMoneyFull(costCNY != null ? 'CNY' : 'USD', costCNY != null ? costCNY : costUSD) }); }
-          if (usg.todaySpend != null && fieldVisible('todaySpend')) spendRows.push({ k: t('ui.today', { symbol: '¥', value: '' }).replace(/\s*¥?\s*$/, '').trim(), v: goMoneyFull('CNY', usg.todaySpend) });
-          if (usg.last30dSpend != null && fieldVisible('last30dSpend')) spendRows.push({ k: t('ui.lastDays', { symbol: '¥', value: '' }).replace(/\s*¥?\s*$/, '').trim(), v: goMoneyFull('CNY', usg.last30dSpend) });
-          if (usg.totalSpend != null) spendRows.push({ k: t('ui.allTime', { symbol: '¥', value: '' }).replace(/\s*¥?\s*$/, '').trim(), v: goMoneyFull('CNY', usg.totalSpend) });
+          const totalsCurrency = usg.spendCurrency === 'USD' ? 'USD' : 'CNY';
+          if (usg.todaySpend != null && fieldVisible('todaySpend')) spendRows.push({ k: t('ui.today', { symbol: '¥', value: '' }).replace(/\s*¥?\s*$/, '').trim(), v: goMoneyFull(totalsCurrency, usg.todaySpend) });
+          if (usg.last30dSpend != null && fieldVisible('last30dSpend')) spendRows.push({ k: t('ui.lastDays', { symbol: '¥', value: '' }).replace(/\s*¥?\s*$/, '').trim(), v: goMoneyFull(totalsCurrency, usg.last30dSpend) });
+          if (usg.totalSpend != null) spendRows.push({ k: t('ui.allTime', { symbol: '¥', value: '' }).replace(/\s*¥?\s*$/, '').trim(), v: goMoneyFull(totalsCurrency, usg.totalSpend) });
         }
         goSection(t('ui.spend'), spendRows);
         // 宿主原生统计行的全部指标：不再以宿主样式单独占一行，收进同一套行里。

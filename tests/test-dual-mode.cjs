@@ -314,6 +314,9 @@ check('client JWT 订阅卡：模型位取 DSH 目录模型名，不再被套餐
 check('client JWT 订阅卡：到期日期渲染（到期 YYYY-MM-DD）', clientSrc.includes("metric(t('ui.expires'), formatDate(sub.expiryAt))"), true);
 check('client JWT 订阅卡：套餐档位改到 hover（planLine 仍传给订阅服务标题）', clientSrc.includes("const planLine = subSnapshot && subSnapshot.plan ? t('ui.plan'"), true);
 check('client 账单型失败保留旧快照提示（bill.error || errors.billing）', billFn.includes('bill.error || errors.billing'), true);
+check('client 花费汇总币种以宿主 spendCurrency 为准（悬停今天/全部与主行今天）', clientSrc.includes("if (usg && (usg.spendCurrency === 'USD' || usg.spendCurrency === 'CNY')) usdSymbol = usg.spendCurrency === 'USD';"), true);
+check('client Go 面板今天/近 30 天/全部不再写死人民币', clientSrc.includes("const totalsCurrency = usg.spendCurrency === 'USD' ? 'USD' : 'CNY';") && !clientSrc.includes("goMoneyFull('CNY', usg.todaySpend)") && !clientSrc.includes("goMoneySlot('CNY', value)"), true);
+check('native 面板今天/近 30 天币种优先取 spendCurrency', fs.readFileSync(__dirname + '/../src/native.js', 'utf8').includes("usage && (usage.spendCurrency === 'USD' || usage.spendCurrency === 'CNY')"), true);
 check('client load 含 getBillingStatus 端点', clientSrc.includes("rpc('getBillingStatus'"), true);
 check('client mergeLoadResults 含 billing 键', clientSrc.includes("keys = ['balance', 'pricing', 'usage', 'billingMode', 'sub', 'billing']"), true);
 
