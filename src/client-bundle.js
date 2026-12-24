@@ -5239,6 +5239,8 @@ module.exports = {
         if (provider === 'google') return 'Google';
         if (provider === 'qianfan' || provider === 'baidu-qianfan') return 'Baidu Qianfan';
         if (provider === 'sensenova-token-plan') return 'SenseNova';
+        if (provider === 'comate') return 'Baidu Comate';
+        if (provider === 'meta') return 'Meta';
         return t('ui.subscription');
       }
 
@@ -5255,6 +5257,7 @@ module.exports = {
         if (provider === 'baseten') return 'Baseten';
         if (provider === 'qiniu') return 'Qiniu';
         if (provider === 'groq') return 'Groq';
+        if (provider === 'replit') return 'Replit';
         return t('ui.cloudBilling');
       }
 

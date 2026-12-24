@@ -60,6 +60,10 @@ const builtins = new Set([
   'readTraeCliToken', 'readWindsurfCachedPlan', 'readWorkbuddyLogin', 'sumGroqMonthCost', 'lovableWorkspaceId',
   'parseQianfanPlan', 'parseSensenovaPools', 'parseGeminiQuota', 'geminiProjectId', 'readGeminiOauthCreds',
   'parseRightcodeSummary', 'parseAicodemirrorWallet', 'readGeminiOauthClient',
+  'parseComateBalance', 'parseSiliconflowConsoleBalance', 'parseVolcengineBalance',
+  'parseMuseCliUsage', 'parseMuseKeyUsage', 'readMuseUsageJson', 'readMuseAccessToken', 'parseReplitUsage',
+  'parseHuaweiCloudBalance', 'parseUcloudBalance', 'parseAi302UserBalance', 'parseAi302Refresh',
+  'parseStreamlakeWallet', 'cookieValue', 'parseYoudaoRemaining', 'parseCtyunPlanUsage',
   // 版本身份（src/version.js 的导入：静态审计跟不进 ESM import，按名单放行）
   'openLedgerStore', 'packageVersion', 'parseSemver', 'PACKAGE_FILE', 'PACKAGE_DIR', 'UPDATE_REGISTRY_URL', 'PACKAGE_NAME',
   // 记账引擎与账本 worker 客户端（issue #260：价目/账户映射下沉、sqlite 移出主线程）

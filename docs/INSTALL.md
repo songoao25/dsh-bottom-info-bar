@@ -120,7 +120,7 @@ dsh --profile web --dump-config | grep -A2 dsh-bottom-info-bar
 - **Lovable**：Business 或 Enterprise 工作区的 `LOVABLE_API_KEY`（`lov_…`，需要 `workspaces:read`）填在「额度凭据」。信息栏显示官方接口返回的剩余 credits，不换算成美元。
 - **商汤 SenseNova**：在「额度凭据」填控制台 refresh token `SENSENOVA_REFRESH_TOKEN`，不要填大约 3 小时就过期的 access token。插件换短期令牌，并把轮换后的 refresh token 写回凭据。
 - **RightCode**：复用模型 Key，或同名 `RIGHTCODE_API_KEY`。信息栏读账户美元余额。
-- **已识别但暂无公开用量接口**：京东云 / 华为云 / 天翼云 Token Plan、硅基流动国际站、302.AI、Replit 等已登记显示名与账本币种，信息栏明确提示无公开账户数据；等有能稳定读到的只读路径后再适配，不猜接口、不编数。
+- **已识别但暂无公开用量接口**：京东云 Token Plan、Compshare、KwaiKAT、Cerebras、Ant Ling、NVIDIA、Azure、Vertex 已登记显示名与账本币种，信息栏明确提示无公开账户数据；等有能稳定读到的只读路径后再适配，不猜接口、不编数。华为云、UCloud、302.AI、StreamLake、有道、天翼云的读法见 README。
 
 不习惯在设置页填的话，也可以用同名环境变量（示例值换成自己的凭据，别提交到仓库）：
 

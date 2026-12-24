@@ -47,14 +47,14 @@ Then restart DSH. Refreshing the page is not enough, because plugins load when t
 
 ## Supported providers
 
-Search this page for your provider (Ctrl/Cmd+F). The list comes from the provider registry in `src/constants.js` and [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md): **87 providers**, of which 40 show plan quota, 19 show a balance, 11 show a cloud bill, and 17 have no public account data.
+Search this page for your provider (Ctrl/Cmd+F). The list comes from the provider registry in `src/constants.js` and [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md): **89 providers**, of which 43 show plan quota, 26 show a balance, 12 show a cloud bill, and 8 have no public account data.
 
 The credential column is the variable name the plugin reads. Most of them are the model key you already set in **DSH → Settings → Models**. Keys marked † are extra: put them in **Plugins → bottom-info-bar → Quota credentials**, in DSH's credentials, or in an environment variable with the same name.
 
-### Plan quota (40)
+### Plan quota (43)
 
 <details>
-<summary>Show all 40</summary>
+<summary>Show all 42</summary>
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -98,6 +98,9 @@ The credential column is the variable name the plugin reads. Most of them are th
 | Google | Tightest Gemini CLI model quota | Gemini CLI sign-in on this machine |
 | Baidu Qianfan | Token Plan personal usage | `QIANFAN_CONSOLE_COOKIE` † |
 | SenseNova | 5-hour and 7-day credit pools | `SENSENOVA_REFRESH_TOKEN` † |
+| Baidu Comate | Monthly points | `COMATE_CONSOLE_COOKIE` † |
+| Meta | 5-hour and weekly Muse Code allowance | Muse Code login, or `muse usage --json` |
+| CTYun | Current Token Plan used share | `CTYUN_SESSION_COOKIE` † |
 
 - **Codex** windows come from an undocumented endpoint that OpenAI's own Codex client uses, and OpenAI could change or close it. If you'd rather not rely on that, sign out of Codex CLI (or delete `~/.codex/auth.json`) and the bar shows only your plan.
 - **GitHub Copilot** remaining premium requests come from an undocumented endpoint that the official VS Code Copilot client uses. GitHub could change or close it.
@@ -112,10 +115,15 @@ The credential column is the variable name the plugin reads. Most of them are th
 - **Google** reads the Gemini CLI login in `~/.gemini/oauth_creds.json`, renews the access token with the OAuth client from the Gemini CLI installed on this machine, and shows the tightest model quota from `retrieveUserQuota`. The plugin does not ship that client. A Gemini API key cannot read this. Vertex stays separate.
 - **Baidu Qianfan** reads Token Plan personal usage from the console with `QIANFAN_CONSOLE_COOKIE`. The model key is redirected to the login page. The response can include the plan API key; the plugin drops it.
 - **SenseNova** exchanges `SENSENOVA_REFRESH_TOKEN` for a short-lived console token, then reads the default pool's 5-hour and 7-day windows. The refresh token rotates, so the plugin saves the new one. A 3-hour access token is not enough.
+- **Baidu Comate** reads `GET https://comate.baidu.com/api/user/agent/balance` with a Cookie that includes `BDUSS`. The bar adds seat, addon, gift, and standalone points. A License alone cannot read this. Without a Cookie the endpoint returns `UNAUTHORIZED`.
+- **Meta** is the Muse Code subscription in DSH. The plugin runs `muse usage --json` when that command exists. Otherwise it uses the local Muse login and `POST https://api.meta.ai/muse-code/key`, and reads `subs_usage` only when Meta returns it. A missing window is left blank. It does not send a model prompt.
+- **SiliconFlow international** reads `GET https://cloud.siliconflow.com/biz-server/api/v1/user/info` with the console Cookie and shows `totalBalance` in dollars. `GET https://api.siliconflow.com/v1/user/info` returns 410. Without a session the console redirects to the login page.
+- **Doubao** reads the Volcengine account balance with `QueryBalanceAcct`. The model key cannot do this. The number is the cloud account's available balance, which also pays for other Volcengine products.
+- **CTYun** reads `GET https://ctxirang.ctyun.cn/maas/modelService/programming/plan/order/list` with the console Cookie and shows `selfDevUsage.usagePercentage`. Without a session the endpoint returns login timeout. A model key cannot read this.
 
 </details>
 
-### Balance (19)
+### Balance (26)
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -138,8 +146,15 @@ The credential column is the variable name the plugin reads. Most of them are th
 | Lovable | Remaining workspace credits, not dollars | `LOVABLE_API_KEY` † |
 | RightCode | USD account balance | `RIGHTCODE_API_KEY` |
 | AICodeMirror | Subscription plus pay-as-you-go balance, in yuan | `AICODEMIRROR_SESSION_COOKIE` † |
+| SiliconFlow international | USD balance from the international console | `SILICONFLOW_SESSION_COOKIE` † |
+| Doubao | Volcengine account available balance, in yuan | `DOUBAO_ACCESS_KEY` + `DOUBAO_SECRET_KEY` †, or the Ark AK/SK |
+| Huawei Cloud MaaS | Cash balance minus arrears, in yuan. Not Token Plan remaining tokens | `HUAWEICLOUD_ACCESS_KEY` + `HUAWEICLOUD_SECRET_KEY` † |
+| UCloud | Account available balance, in yuan | `UCLOUD_PUBLIC_KEY` + `UCLOUD_PRIVATE_KEY` † |
+| 302.AI | Account balance in dollars | `AI302_REFRESH_TOKEN` † |
+| StreamLake | Pay-as-you-go wallet balance | `STREAMLAKE_SESSION_COOKIE` † |
+| Youdao Zhiyun | This period's remaining plan quota plus booster balance, in yuan | `YOUDAO_SESSION_COOKIE` † |
 
-### Cloud bill (11)
+### Cloud bill (12)
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -154,13 +169,14 @@ The credential column is the variable name the plugin reads. Most of them are th
 | Baseten | This month's Model APIs spend | `BASETEN_API_KEY` |
 | Qiniu | This month's spend for this key, at list price | `QINIU_API_KEY` |
 | Groq | This month's spend from the console activity log | `GROQ_SESSION_TOKEN` † |
+| Replit | This billing period's usage cost, before credits. Needs an Enterprise Admin `rpl_` key | `REPLIT_ADMIN_KEY` † |
 
-### No public account data (17)
+### No public account data (8)
 
 The plugin recognizes these, but they have no usage or balance path that can be read stably. The bar shows the model and your local spend, and says "no public account data". It never shows a made-up 0%. If one of them publishes a read-only usage API, it moves up into the tables above.
 
 <details>
-<summary>Show all 17</summary>
+<summary>Show all 8</summary>
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -169,18 +185,9 @@ The plugin recognizes these, but they have no usage or balance path that can be 
 | Cerebras | Model + local spend | — |
 | NVIDIA NIM | Model + local spend | — |
 | Ant Ling | Model + local spend | — |
-| Meta | Model + local spend | — |
-| Baidu Comate | Model + local spend | — |
 | JD Cloud Token Plan | Model + local spend | — |
-| Huawei Cloud MaaS | Model + local spend | — |
-| CTYun | Model + local spend | — |
-| Youdao Zhiyun | Model + local spend | — |
-| UCloud / Compshare | Model + local spend | — |
-| Doubao | Model + local spend | — |
-| SiliconFlow international | Model + local spend | — |
-| 302.AI | Model + local spend | — |
-| KwaiKAT / StreamLake | Model + local spend | — |
-| Replit | Model + local spend | — |
+| Compshare | Model + local spend | — |
+| KwaiKAT | Model + local spend | — |
 
 </details>
 

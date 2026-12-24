@@ -25,6 +25,8 @@ process.env.DSH_BOTTOM_INFO_BAR_AUGMENT_SESSION = join(dataDir, 'absent-augment.
 process.env.DSH_BOTTOM_INFO_BAR_AGY_USAGE = join(dataDir, 'absent-agy.json')
 process.env.DSH_BOTTOM_INFO_BAR_GEMINI_AUTH = join(dataDir, 'absent-gemini-oauth.json')
 process.env.DSH_BOTTOM_INFO_BAR_GEMINI_OAUTH_CLIENT = join(dataDir, 'absent-gemini-oauth-client.json')
+process.env.DSH_BOTTOM_INFO_BAR_MUSE_USAGE = join(dataDir, 'absent-muse-usage.json')
+process.env.DSH_BOTTOM_INFO_BAR_MUSE_AUTH = join(dataDir, 'absent-muse-auth.json')
 
 const LIB_HOST = join(ROOT, 'lib', 'index.js')
 const SRC_FILES = ['host.js', 'constants.js', 'client-bundle.js', 'locales.js', 'session-accounts.js'].map((f) => join(ROOT, 'src', f))
@@ -440,9 +442,16 @@ await withPlugin({ SILICONFLOW_CN_SESSION_COOKIE: '__SF_auth.session-token=sf-TE
   const r = await rpc(h, 'getBalanceSnapshot', sel('siliconflow-cn'))
   check('硅基流动中国站余额按 10^-12 元换成 12.34', r && r.data && r.data.total === 12.34 && r.data.currency === 'CNY', r && r.data)
 })
+handler = (e) => e.hostname === 'cloud.siliconflow.com'
+  ? { status: 200, body: { code: 20000, status: true, data: { balance: '0.88', chargeBalance: '88.00', totalBalance: '88.88', status: 'normal' } } }
+  : { status: 404, body: {} }
+await withPlugin({ SILICONFLOW_SESSION_COOKIE: '__SF_auth.session-token=sf-intl-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('siliconflow'))
+  check('硅基流动国际站显示控制台美元余额', r && r.data && r.data.total === 88.88 && r.data.currency === 'USD', r && r.data)
+})
 await withPlugin({}, async (h) => {
   const r = await rpc(h, 'getBalanceSnapshot', sel('siliconflow'))
-  check('硅基流动国际站仍无公开余额', r && r.accountDataUnavailable === true, r)
+  check('硅基流动国际站无 Cookie 不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
 })
 
 const groqJwt = 'aaa.' + Buffer.from(JSON.stringify({ 'https://groq.com/organization': { id: 'org_test' } })).toString('base64url') + '.sig'
@@ -557,7 +566,196 @@ await withPlugin({}, async (h) => {
   check('AICodeMirror 无 Cookie 不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
 })
 
-check('客户端账单品牌名已接上', clientSrc.includes("if (provider === 'anthropic') return 'Anthropic';") && clientSrc.includes("if (provider === 'github-copilot') return 'GitHub Copilot';") && clientSrc.includes("if (provider === 'v0') return 'v0';") && clientSrc.includes("if (provider === 'qoder-cn') return 'Qoder CN';") && clientSrc.includes("if (provider === 'cursor') return 'Cursor';") && clientSrc.includes("if (provider === 'groq') return 'Groq';"))
+handler = (e) => e.hostname === 'comate.baidu.com'
+  ? { status: 200, body: { status: 0, data: { seatPoints: { usedPoints: 25, totalPoints: 100 }, addonPoints: { usedPoints: 0, totalPoints: 0 }, giftPoints: { usedPoints: 0, totalPoints: 0 }, standalonePackPoints: { usedPoints: 0, totalPoints: 0 }, seatPointsNextUpdate: '2027-01-10 06:29:56' } } }
+  : { status: 404, body: {} }
+await withPlugin({ COMATE_CONSOLE_COOKIE: 'BDUSS=comate-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('comate'))
+  check('Comate 月窗口已用 25%', r && r.windows && r.windows[0] && r.windows[0].usedPercent === 25, r && r.windows)
+  const call = calls('comate.baidu.com')[0]
+  check('Comate 请求带 BDUSS Cookie', call && String(call.options.headers && call.options.headers.Cookie || '').indexOf('BDUSS=comate-TESTONLY') >= 0, call && call.options.headers)
+})
+handler = (e) => e.hostname === 'comate.baidu.com'
+  ? { status: 200, body: { status: 'UNAUTHORIZED', message: '没有授权!', data: null } }
+  : { status: 404, body: {} }
+await withPlugin({ COMATE_CONSOLE_COOKIE: 'BDUSS=comate-expired-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('comate'))
+  check('Comate 会话失效不编积分', r && !(r.windows && r.windows.length) && r.error, r)
+})
+
+handler = (e) => e.hostname === 'billing.volcengineapi.com'
+  ? { status: 200, body: { Result: { AvailableBalance: '77.01', CashBalance: '83.01' } } }
+  : { status: 404, body: {} }
+await withPlugin({ DOUBAO_ACCESS_KEY: 'ak-TESTONLY', DOUBAO_SECRET_KEY: 'sk-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('doubao'))
+  check('豆包显示火山可用余额 77.01 元', r && r.data && r.data.total === 77.01 && r.data.currency === 'CNY', r && r.data)
+  const call = calls('billing.volcengineapi.com')[0]
+  check('豆包余额请求带火山签名', call && String(call.options.headers && call.options.headers.Authorization || '').indexOf('HMAC-SHA256 Credential=ak-TESTONLY/') === 0, call && call.options.headers)
+})
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('doubao'))
+  check('豆包无 AK/SK 不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+
+{
+  const { writeFileSync } = await import('node:fs')
+  writeFileSync(process.env.DSH_BOTTOM_INFO_BAR_MUSE_USAGE, JSON.stringify({ schemaVersion: 1, allowance: { tier: 'Muse Code Everyday Usage', window: { usedPercent: 9, resetsAtMs: 1793961242000 }, weekly: { usedPercent: 3, resetsAtMs: 1794182400000 } }, reason: null }))
+}
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('meta'))
+  check('Meta 显示 Muse 5 小时已用 9%、周已用 3%', r && r.windows && r.windows[0] && r.windows[0].usedPercent === 9 && r.windows[1] && r.windows[1].usedPercent === 3, r && r.windows)
+})
+{
+  const { writeFileSync } = await import('node:fs')
+  writeFileSync(process.env.DSH_BOTTOM_INFO_BAR_MUSE_USAGE, JSON.stringify({ schemaVersion: 1, allowance: null, reason: 'api_key' }))
+}
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('meta'))
+  check('Meta 没有订阅额度时不编 0%', r && !(r.windows && r.windows.length) && r.error, r)
+})
+
+handler = (e) => e.hostname === 'api.replit.com'
+  ? { status: 200, body: { totalCostUsd: 10.5 } }
+  : { status: 404, body: {} }
+await withPlugin({ REPLIT_ADMIN_KEY: 'rpl_TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBillingStatus', sel('replit'))
+  check('Replit 显示本账期用量成本 10.5 美元', r && r.data && r.data.currentPeriodSpend === 10.5 && r.data.currency === 'USD', r && r.data)
+})
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getBillingStatus', sel('replit'))
+  check('Replit 无 Admin Key 不编花费', r && !(r.data && typeof r.data.currentPeriodSpend === 'number') && r.error, r)
+})
+
+handler = (e) => e.hostname === 'bss.myhuaweicloud.com'
+  ? { status: 200, body: { currency: 'CNY', debt_amount: 1.5, measure_id: 1, account_balances: [{ account_id: 'cash', account_type: 1, amount: 20, currency: 'CNY', measure_id: 1 }] } }
+  : { status: 404, body: {} }
+await withPlugin({ HUAWEICLOUD_ACCESS_KEY: 'ak-TESTONLY', HUAWEICLOUD_SECRET_KEY: 'sk-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('huaweicloud-maas'))
+  check('华为云显示现金余额减欠费 18.5 元', r && r.data && r.data.total === 18.5 && r.data.currency === 'CNY', r && r.data)
+  const call = calls('bss.myhuaweicloud.com')[0]
+  check('华为云余额请求带 SDK 签名', call && String(call.options.headers && call.options.headers.Authorization || '').indexOf('SDK-HMAC-SHA256 Access=ak-TESTONLY') === 0, call && call.options.headers)
+})
+handler = (e) => e.hostname === 'bss.myhuaweicloud.com'
+  ? { status: 200, body: { currency: 'CNY', debt_amount: 0, account_balances: [{ account_type: 2, amount: 9, currency: 'CNY' }] } }
+  : { status: 404, body: {} }
+await withPlugin({ HUAWEICLOUD_ACCESS_KEY: 'ak-TESTONLY', HUAWEICLOUD_SECRET_KEY: 'sk-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('huaweicloud-maas'))
+  check('华为云没有现金账户时不编 0', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('huaweicloud-maas'))
+  check('华为云无 AK/SK 不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+
+handler = (e) => e.hostname === 'api.ucloud.cn'
+  ? { status: 200, body: { RetCode: 0, Action: 'GetBalanceResponse', AccountInfo: { AmountAvailable: 12.3, Amount: 15 } } }
+  : { status: 404, body: {} }
+await withPlugin({ UCLOUD_PUBLIC_KEY: 'pub-TESTONLY', UCLOUD_PRIVATE_KEY: 'priv-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('ucloud'))
+  check('UCloud 显示可用余额 12.3 元', r && r.data && r.data.total === 12.3 && r.data.currency === 'CNY', r && r.data)
+  const call = calls('api.ucloud.cn')[0]
+  check('UCloud 余额请求带签名', call && String(call.url || '').indexOf('Signature=') >= 0 && String(call.url || '').indexOf('Action=GetBalance') >= 0, call && call.url)
+})
+await withPlugin({ UCLOUD_PUBLIC_KEY: 'pub-TESTONLY', UCLOUD_PRIVATE_KEY: 'priv-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('compshare'))
+  check('Compshare 不把 UCloud 现金余额显示成套餐余量', r && !(r.data && typeof r.data.total === 'number'), r)
+})
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('ucloud'))
+  check('UCloud 无密钥不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+
+handler = (e) => {
+  if (e.hostname === 'api.302.ai' && String(e.url || '').indexOf('/api/v1/auth/refresh') >= 0) {
+    return { status: 200, body: { code: 0, data: { access_token: 'access-TESTONLY', refresh_token: 'refresh-TESTONLY-2' } } }
+  }
+  if (e.hostname === 'api.302.ai' && String(e.url || '').indexOf('/user/info') >= 0) {
+    return { status: 200, body: { code: 0, data: { balance: '4.25' } } }
+  }
+  return { status: 404, body: {} }
+}
+await withPlugin({ AI302_REFRESH_TOKEN: 'refresh-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('302ai'))
+  check('302.AI 显示用户余额 4.25 美元', r && r.data && r.data.total === 4.25 && r.data.currency === 'USD', r && r.data)
+})
+handler = (e) => e.hostname === 'api.302.ai' || e.hostname === 'api.302ai.cn'
+  ? { status: 401, body: { code: 401, message: 'invalid refresh token' } }
+  : { status: 404, body: {} }
+await withPlugin({ AI302_REFRESH_TOKEN: 'refresh-expired-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('302ai'))
+  check('302.AI 刷新失败不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('302ai'))
+  check('302.AI 无 refresh token 不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+
+handler = (e) => e.hostname === 'console.streamlake.ai'
+  ? { status: 200, body: { responseData: { available: 6.5 } } }
+  : { status: 404, body: {} }
+await withPlugin({ STREAMLAKE_SESSION_COOKIE: 'sid=stream-TESTONLY; sl-csrf=csrf-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('streamlake'))
+  check('StreamLake 国际站显示可用余额 6.5 美元', r && r.data && r.data.total === 6.5 && r.data.currency === 'USD', r && r.data)
+  const call = calls('console.streamlake.ai')[0]
+  check('StreamLake 请求带 CSRF', call && call.options.headers && call.options.headers['X-CSRF-Token'] === 'csrf-TESTONLY', call && call.options.headers)
+})
+await withPlugin({ STREAMLAKE_SESSION_COOKIE: 'sid=stream-TESTONLY; sl-csrf=csrf-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('kwaikat'))
+  check('KwaiKAT 不把钱包余额显示成套餐余量', r && !(r.data && typeof r.data.total === 'number'), r)
+})
+await withPlugin({ STREAMLAKE_SESSION_COOKIE: 'sid=stream-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('streamlake'))
+  check('StreamLake 缺少 sl-csrf 不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+
+handler = (e) => {
+  if (e.hostname !== 'tokenplan.youdao.com') return { status: 404, body: {} }
+  if (String(e.url || '').indexOf('/subscription/current') >= 0) {
+    return { status: 200, body: { code: 0, data: { planId: 'pro', remainAmount: '12.50', grantAmount: '149' } } }
+  }
+  if (String(e.url || '').indexOf('/account/overview') >= 0) {
+    return { status: 200, body: { code: '20000', data: { walletBalance: '3.25' } } }
+  }
+  return { status: 404, body: {} }
+}
+await withPlugin({ YOUDAO_SESSION_COOKIE: 'thinkflow-session-token=youdao-TESTONLY; thinkflow-session-auth-header-key=X-Thinkflow-Token' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('youdao-zhiyun-token-plan'))
+  check('有道显示套餐剩余加加油包 15.75 元', r && r.data && r.data.total === 15.75 && r.data.currency === 'CNY', r && r.data)
+  const call = calls('tokenplan.youdao.com')[0]
+  check('有道请求带会话头', call && call.options.headers && call.options.headers['X-Thinkflow-Token'] === 'youdao-TESTONLY', call && call.options.headers)
+})
+handler = (e) => e.hostname === 'tokenplan.youdao.com'
+  ? { status: 403, body: { code: '40301', detailMsg: '403 access forbidden' } }
+  : { status: 404, body: {} }
+await withPlugin({ YOUDAO_SESSION_COOKIE: 'thinkflow-session-token=youdao-expired-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('youdao-zhiyun-token-plan'))
+  check('有道会话失效不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getBalanceSnapshot', sel('youdao-zhiyun-token-plan'))
+  check('有道无 Cookie 不编余额', r && !(r.data && typeof r.data.total === 'number') && r.error, r)
+})
+
+handler = (e) => e.hostname === 'ctxirang.ctyun.cn'
+  ? { status: 200, body: { code: 200, data: { planName: '编程Token Plan', quotaType: 'POINTS', selfDevUsage: { remaining: 750, quota: 3000, used: 2250, usagePercentage: 75 } } } }
+  : { status: 404, body: {} }
+await withPlugin({ CTYUN_SESSION_COOKIE: 'SESSION=ctyun-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('ctyun'))
+  check('天翼云显示套餐已用 75%', r && r.windows && r.windows[0] && r.windows[0].usedPercent === 75, r && r.windows)
+})
+handler = (e) => e.hostname === 'ctxirang.ctyun.cn'
+  ? { status: 200, body: { code: 401, message: '登录超时', data: { loginStatus: false } } }
+  : { status: 404, body: {} }
+await withPlugin({ CTYUN_SESSION_COOKIE: 'SESSION=ctyun-expired-TESTONLY' }, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('ctyun'))
+  check('天翼云登录超时不编额度', r && !(r.windows && r.windows.length) && r.error, r)
+})
+await withPlugin({}, async (h) => {
+  const r = await rpc(h, 'getSubscriptionSnapshot', sel('ctyun'))
+  check('天翼云无 Cookie 不编额度', r && !(r.windows && r.windows.length) && r.error, r)
+})
+
+check('客户端账单品牌名已接上', clientSrc.includes("if (provider === 'anthropic') return 'Anthropic';") && clientSrc.includes("if (provider === 'github-copilot') return 'GitHub Copilot';") && clientSrc.includes("if (provider === 'v0') return 'v0';") && clientSrc.includes("if (provider === 'qoder-cn') return 'Qoder CN';") && clientSrc.includes("if (provider === 'cursor') return 'Cursor';") && clientSrc.includes("if (provider === 'groq') return 'Groq';") && clientSrc.includes("if (provider === 'replit') return 'Replit';"))
 check('客户端能显示魔粒单位', clientSrc.includes('bal.data.unit'))
 
 console.log(failures === 0 ? '结果：全部 PASS' : '结果：' + failures + ' 项 FAIL')

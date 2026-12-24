@@ -873,6 +873,322 @@ export function parseAicodemirrorWallet(body) {
   return { currency: 'CNY', total: Math.round((subscription + bonus) / 10) / 100 }
 }
 
+function finiteNumber(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  if (typeof value !== 'string' || !/^-?\d+(\.\d+)?$/.test(value.trim())) return null
+  const n = Number(value)
+  return Number.isFinite(n) ? n : null
+}
+
+function beijingResetMs(text) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/.exec(String(text || '').trim())
+  if (!m) return null
+  const ms = Date.parse(m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':' + m[6] + '+08:00')
+  return Number.isFinite(ms) ? ms : null
+}
+
+// Comate GET /api/user/agent/balance：四桶积分。没有总量时不编 0。
+export function parseComateBalance(body) {
+  if (!body || typeof body !== 'object') return null
+  const status = String(body.status || '').toUpperCase()
+  if (status === 'UNAUTHORIZED' || status === 'FORBIDDEN') return null
+  const data = body.data && typeof body.data === 'object' ? body.data : null
+  if (!data) return null
+  const keys = ['seatPoints', 'addonPoints', 'giftPoints', 'standalonePackPoints']
+  let used = 0
+  let total = 0
+  let saw = false
+  for (const key of keys) {
+    const raw = data[key]
+    if (!raw || typeof raw !== 'object') continue
+    const bucketTotal = finiteNumber(raw.totalPoints != null ? raw.totalPoints : raw.total)
+    const bucketUsed = finiteNumber(raw.usedPoints != null ? raw.usedPoints : raw.used)
+    if (bucketTotal == null || bucketUsed == null || bucketTotal < 0 || bucketUsed < 0) continue
+    saw = true
+    total += bucketTotal
+    used += bucketUsed
+  }
+  const usedPercent = usedPercentOf(used, total)
+  if (!saw || usedPercent == null) return null
+  return {
+    plan: 'Comate',
+    windows: [{ key: 'monthly', label: '月', usedPercent: usedPercent, resetsAt: beijingResetMs(data.seatPointsNextUpdate) }],
+  }
+}
+
+// 硅基流动控制台 GET /biz-server/api/v1/user/info。金额是十进制字符串。
+export function parseSiliconflowConsoleBalance(body, currency) {
+  if (!body || typeof body !== 'object' || Number(body.code) !== 20000) return null
+  const data = body.data && typeof body.data === 'object' ? body.data : null
+  if (!data) return null
+  const total = finiteNumber(data.totalBalance)
+  if (total == null) return null
+  return { currency: currency, total: Math.round(total * 100) / 100 }
+}
+
+// 火山费用中心 QueryBalanceAcct：AvailableBalance 是可用余额字符串，单位元。
+export function parseVolcengineBalance(body) {
+  if (!body || typeof body !== 'object' || !body.Result || typeof body.Result !== 'object') return null
+  const total = finiteNumber(body.Result.AvailableBalance)
+  if (total == null) return null
+  return { currency: 'CNY', total: Math.round(total * 100) / 100 }
+}
+
+function musePercent(value) {
+  const n = finiteNumber(value)
+  if (n == null || n < 0) return null
+  return Math.round(Math.max(0, Math.min(100, n)))
+}
+
+function museResetMs(value) {
+  const n = finiteNumber(value)
+  if (n == null || n < 0) return null
+  return n < 1e12 ? n * 1000 : n
+}
+
+function museWindow(raw, key, label, percentKey, resetKey) {
+  if (!raw || typeof raw !== 'object') return null
+  const usedPercent = musePercent(raw[percentKey])
+  if (usedPercent == null) return null
+  return { key: key, label: label, usedPercent: usedPercent, resetsAt: museResetMs(raw[resetKey]) }
+}
+
+// muse usage --json，schemaVersion 1。allowance 为空时不编额度。
+export function parseMuseCliUsage(body) {
+  if (!body || typeof body !== 'object' || Number(body.schemaVersion) !== 1) return null
+  const allowance = body.allowance
+  if (!allowance || typeof allowance !== 'object') return null
+  const windows = []
+  const session = museWindow(allowance.window, 'five_hour', '5小时', 'usedPercent', 'resetsAtMs')
+  const weekly = museWindow(allowance.weekly, 'seven_day', '周', 'usedPercent', 'resetsAtMs')
+  if (session) windows.push(session)
+  if (weekly) windows.push(weekly)
+  if (windows.length === 0) return null
+  const plan = typeof allowance.tier === 'string' && allowance.tier ? allowance.tier : 'Muse Code'
+  return { plan: plan, windows: windows }
+}
+
+// POST /muse-code/key 的 subs_usage。缺字段时返回 null，不把缺失当成 0%。
+export function parseMuseKeyUsage(body) {
+  if (!body || typeof body !== 'object') return null
+  if (body.is_subs_active === false || body.require_payment === true) return null
+  const usage = body.subs_usage
+  if (!usage || typeof usage !== 'object') return null
+  const windows = []
+  const session = museWindow(usage.window, 'five_hour', '5小时', 'used_percent', 'resets_at')
+  const weekly = museWindow(usage.weekly, 'seven_day', '周', 'used_percent', 'resets_at')
+  if (session) windows.push(session)
+  if (weekly) windows.push(weekly)
+  if (windows.length === 0) return null
+  const plan = typeof body.subs_tier_name === 'string' && body.subs_tier_name ? body.subs_tier_name : 'Muse Code'
+  return { plan: plan, windows: windows }
+}
+
+export function museAuthFile() {
+  const override = process.env.DSH_BOTTOM_INFO_BAR_MUSE_AUTH
+  if (typeof override === 'string' && override.length > 0) return override
+  const xdg = process.env.XDG_CONFIG_HOME
+  if (typeof xdg === 'string' && xdg.startsWith('/')) return join(xdg, 'muse', 'auth.json')
+  return join(homedir(), '.config', 'muse', 'auth.json')
+}
+
+export function readMuseAccessToken() {
+  const parsed = readJsonFile(museAuthFile())
+  const meta = parsed && parsed.providers && parsed.providers.meta && typeof parsed.providers.meta === 'object' ? parsed.providers.meta : null
+  if (!meta) return null
+  const token = typeof meta.access_token === 'string' ? meta.access_token.trim() : ''
+  if (!token) return null
+  const expires = finiteNumber(meta.expires_at)
+  if (expires != null) {
+    const ms = expires < 1e12 ? expires * 1000 : expires
+    if (ms <= Date.now()) return null
+  }
+  return token
+}
+
+export function readMuseUsageJson() {
+  const override = process.env.DSH_BOTTOM_INFO_BAR_MUSE_USAGE
+  if (typeof override === 'string' && override.length > 0) {
+    try { return JSON.parse(readFileSync(override, 'utf8')) } catch (err) { return null }
+  }
+  try {
+    const help = execFileSync('muse', ['--help'], { encoding: 'utf8', timeout: 8000, env: museCliEnv() })
+    if (String(help).indexOf('usage') < 0) return null
+    const out = execFileSync('muse', ['usage', '--json'], { encoding: 'utf8', timeout: 15000, env: museCliEnv() })
+    const start = out.indexOf('{')
+    if (start < 0) return null
+    return JSON.parse(out.slice(start))
+  } catch (err) {
+    return null
+  }
+}
+
+function museCliEnv() {
+  return Object.assign({}, process.env, { MUSE_NO_AUTO_UPDATE: '1', MUSE_LOGIN: '0', MUSE_LAUNCHER_INSTALL: '0' })
+}
+
+// Replit Admin API GET /v1/usage：当前账期的 gross ledger cost，不是剩余 credits。
+export function parseReplitUsage(body) {
+  if (!body || typeof body !== 'object') return null
+  const spend = finiteNumber(body.totalCostUsd)
+  if (spend == null || spend < 0) return null
+  return { spend: Math.round(spend * 100) / 100, currency: 'USD' }
+}
+
+function signedAmount(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  if (typeof value !== 'string' || !/^-?\d+(\.\d+)?$/.test(value.trim())) return null
+  const n = Number(value)
+  return Number.isFinite(n) ? n : null
+}
+
+// 华为云 BSS ShowCustomerAccountBalances。只取现金账户（type 1）减欠费，
+// 这是预付费「可用额度 = 现金余额 - 欠费」。不把信用、奖励金、保证金加进去。
+// 没有现金账户时返回 null，不把缺失写成 0。
+export function parseHuaweiCloudBalance(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  if (typeof body.error_code === 'string' && body.error_code.length > 0) return null
+  if (body.measure_id != null && Number(body.measure_id) !== 1) return null
+  if (!Array.isArray(body.account_balances)) return null
+  let cash = null
+  for (const row of body.account_balances) {
+    if (!row || typeof row !== 'object' || Number(row.account_type) !== 1) continue
+    if (row.measure_id != null && Number(row.measure_id) !== 1) return null
+    const amount = signedAmount(row.amount)
+    if (amount == null) return null
+    cash = amount
+    break
+  }
+  const debt = signedAmount(body.debt_amount)
+  if (cash == null || debt == null) return null
+  return { currency: 'CNY', total: Math.round((cash - debt) * 100) / 100 }
+}
+
+// UCloud GetBalance。优先 AccountInfo.AmountAvailable；官方示例是扁平结构且可能没有该字段，
+// 这时才用 Amount。AmountCredit 在官方示例里不是数字，不能拿来当余额。
+export function parseUcloudBalance(body) {
+  if (!body || typeof body !== 'object' || Number(body.RetCode) !== 0) return null
+  const info = body.AccountInfo && typeof body.AccountInfo === 'object' ? body.AccountInfo : body
+  const available = signedAmount(info.AmountAvailable)
+  const amount = available != null ? available : signedAmount(info.Amount)
+  if (amount == null) return null
+  return { currency: 'CNY', total: Math.round(amount * 100) / 100 }
+}
+
+// 302 控制台 GET /user/info。余额在 data.balance。缺字段或无法解析时返回 null。
+export function parseAi302UserBalance(body) {
+  if (!body || typeof body !== 'object') return null
+  const code = body.code
+  if (code === -1 || code === 2004) return null
+  if (typeof code === 'number' && code !== 0 && code !== 200) return null
+  const data = body.data && typeof body.data === 'object' ? body.data : null
+  if (!data) return null
+  const total = signedAmount(data.balance)
+  if (total == null) return null
+  return { currency: 'USD', total: Math.round(total * 100) / 100 }
+}
+
+export function parseAi302Refresh(body) {
+  if (!body || typeof body !== 'object' || Number(body.code) !== 0) return null
+  const data = body.data && typeof body.data === 'object' ? body.data : null
+  if (!data) return null
+  const access = typeof data.access_token === 'string' ? data.access_token.trim() : ''
+  const refresh = typeof data.refresh_token === 'string' ? data.refresh_token.trim() : ''
+  if (!access || !refresh) return null
+  return { access: access, refresh: refresh }
+}
+
+// StreamLake 控制台 DescribeWalletBalance。页面读 responseData.available。
+export function parseStreamlakeWallet(body, currency) {
+  if (!body || typeof body !== 'object') return null
+  const root = body.responseData && typeof body.responseData === 'object' ? body
+    : (body.data && typeof body.data === 'object' ? body.data : null)
+  if (!root || !root.responseData || typeof root.responseData !== 'object') return null
+  const total = signedAmount(root.responseData.available)
+  if (total == null) return null
+  return { currency: currency, total: Math.round(total * 100) / 100 }
+}
+
+function youdaoAmount(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  if (typeof value !== 'string' || value.trim().length === 0) return null
+  const n = Number(value.trim())
+  return Number.isFinite(n) ? n : null
+}
+
+function youdaoSuccess(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return false
+  const code = body.code
+  if (code == null || code === '') return true
+  const text = String(code)
+  return text === '0' || text === '20000'
+}
+
+// 有道 Token Plan：/subscription/current 的 remainAmount 是本期套餐剩余额度，
+// /account/overview 的 walletBalance 是加油包余额。两者都是控制台显示的人民币额度。
+// 缺字段不写成 0。没有生效套餐时，只在加油包余额是有限数字时采用它。
+export function parseYoudaoRemaining(subscriptionBody, overviewBody) {
+  if (!youdaoSuccess(subscriptionBody) || !youdaoSuccess(overviewBody)) return null
+  const overview = overviewBody.data && typeof overviewBody.data === 'object' ? overviewBody.data : null
+  if (!overview) return null
+  const sub = subscriptionBody.data && typeof subscriptionBody.data === 'object' && !Array.isArray(subscriptionBody.data)
+    ? subscriptionBody.data
+    : null
+  const planId = sub && typeof sub.planId === 'string' ? sub.planId.trim() : ''
+  let planRemain = null
+  if (planId) {
+    planRemain = youdaoAmount(sub.remainAmount)
+    if (planRemain == null || planRemain < 0) return null
+  }
+  let wallet = null
+  if (Object.prototype.hasOwnProperty.call(overview, 'walletBalance')) {
+    wallet = youdaoAmount(overview.walletBalance)
+    if (wallet == null || wallet < 0) return null
+  }
+  if (planRemain == null && wallet == null) return null
+  const total = (planRemain == null ? 0 : planRemain) + (wallet == null ? 0 : wallet)
+  return { currency: 'CNY', total: Math.round(total * 100) / 100 }
+}
+
+// 天翼云编程 Token Plan：GET /modelService/programming/plan/order/list。
+// 控制台用 selfDevUsage.usagePercentage 表示已用比例；没有该字段时，用 remaining 和 quota 计算。
+// 缺额度不写成 0%。
+export function parseCtyunPlanUsage(body) {
+  if (!body || typeof body !== 'object' || Number(body.code) !== 200) return null
+  const data = body.data && typeof body.data === 'object' && !Array.isArray(body.data) ? body.data : null
+  if (!data) return null
+  const usage = data.selfDevUsage && typeof data.selfDevUsage === 'object' ? data.selfDevUsage : null
+  if (!usage) return null
+  const quotaType = data.quotaType
+  if (quotaType !== 'TOKENS' && quotaType !== 'POINTS') return null
+  let usedPercent = null
+  const pct = signedAmount(usage.usagePercentage)
+  if (pct != null && pct >= 0 && pct <= 100) usedPercent = Math.round(pct)
+  else {
+    const remaining = signedAmount(usage.remaining)
+    const quota = signedAmount(usage.quota)
+    if (remaining == null || quota == null || quota <= 0 || remaining < 0) return null
+    usedPercent = Math.round(Math.max(0, Math.min(100, ((quota - remaining) / quota) * 100)))
+  }
+  const plan = typeof data.planName === 'string' && data.planName.trim() ? data.planName.trim() : 'CTYun Token Plan'
+  return { plan: plan, windows: [{ key: 'monthly', label: '月', usedPercent: usedPercent, resetsAt: null }] }
+}
+
+export function cookieValue(cookie, name) {
+  if (typeof cookie !== 'string' || typeof name !== 'string' || name.length === 0) return null
+  const parts = cookie.split(';')
+  for (const part of parts) {
+    const text = part.trim()
+    const eq = text.indexOf('=')
+    if (eq <= 0) continue
+    if (text.slice(0, eq) === name) {
+      const value = text.slice(eq + 1).trim()
+      return value.length > 0 ? value : null
+    }
+  }
+  return null
+}
+
 export function readAgyUsageJson() {
   const override = process.env.DSH_BOTTOM_INFO_BAR_AGY_USAGE
   if (typeof override === 'string' && override.length > 0) {

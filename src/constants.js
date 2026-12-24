@@ -3,9 +3,9 @@
 // v1.7：新增小米 MiMo Token Plan 三集群（月度 Credits 额度窗）
 // v1.16.0：新增 MiniMax（海螺）Token Plan 双站点（Global minimax / CN minimax-cn，5 小时 + 周窗口）
 // v1.22.0：新增阿里 Token Plan 中国站/国际站（百炼 Credits 订阅，月度窗口）与 Kimi For Coding（5 小时 + 周窗口）
-export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'dsh-opencode-go', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'qwen-token-plan-team', 'qwen-token-plan-team-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass', 'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl', 'zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'ollama', 'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter', 'vercel-ai-gateway', 'fireworks-nexus', 'nexus', 'mistral', 'github-copilot', 'v0', 'qoder', 'qoder-cn', 'cursor', 'trae', 'codebuddy', 'workbuddy', 'workbuddy-global', 'scnet', 'scnet-token-plan', 'longcat', 'jetbrains-ai', 'zed', 'windsurf', 'devin', 'augment', 'antigravity', 'perplexity', 'google', 'qianfan', 'baidu-qianfan', 'sensenova-token-plan']
+export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'dsh-opencode-go', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'qwen-token-plan-team', 'qwen-token-plan-team-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass', 'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl', 'zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'ollama', 'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter', 'vercel-ai-gateway', 'fireworks-nexus', 'nexus', 'mistral', 'github-copilot', 'v0', 'qoder', 'qoder-cn', 'cursor', 'trae', 'codebuddy', 'workbuddy', 'workbuddy-global', 'scnet', 'scnet-token-plan', 'longcat', 'jetbrains-ai', 'zed', 'windsurf', 'devin', 'augment', 'antigravity', 'perplexity', 'google', 'qianfan', 'baidu-qianfan', 'sensenova-token-plan', 'comate', 'meta', 'ctyun']
 // 云账单 provider 集合：这些 provider 走"账单型"显示（本月真实花费 / 预算%），与余额型/额度型互斥（FR-14）
-export const BILLING_PROVIDERS = ['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface', 'openai', 'anthropic', 'xai', 'baseten', 'qiniu', 'groq']
+export const BILLING_PROVIDERS = ['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface', 'openai', 'anthropic', 'xai', 'baseten', 'qiniu', 'groq', 'replit']
 
 // ---------- v1.24.0：额度数据源凭据目录（单一生源） ----------
 // 为什么要有这张表：插件支持的额度来源越来越多，凭据名、官方渠道、验证程度如果散落在
@@ -840,6 +840,128 @@ export const CREDENTIAL_CATALOG = [
     ],
   },
   {
+    id: 'comate',
+    label: 'Baidu Comate',
+    mode: 'subscription',
+    providers: ['comate'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'COMATE_CONSOLE_COOKIE', labelKey: 'ui.credentialComateCookieLabel', hintKey: 'ui.credentialComateCookieHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'meta',
+    label: 'Meta',
+    mode: 'subscription',
+    providers: ['meta'],
+    official: false,
+    verification: 'third-party',
+    credentials: [],
+  },
+  {
+    id: 'siliconflow',
+    label: 'SiliconFlow',
+    mode: 'balance',
+    providers: ['siliconflow'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'SILICONFLOW_SESSION_COOKIE', labelKey: 'ui.credentialSiliconflowCookieLabel', hintKey: 'ui.credentialSiliconflowCookieHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'doubao',
+    label: 'Doubao',
+    mode: 'balance',
+    providers: ['doubao'],
+    official: true,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'DOUBAO_ACCESS_KEY', labelKey: 'ui.credentialVolcengineIdLabel', hintKey: 'ui.credentialDoubaoKeyHint', inline: true },
+      { ref: 'DOUBAO_SECRET_KEY', labelKey: 'ui.credentialVolcengineSecretLabel', hintKey: 'ui.credentialDoubaoKeyHint', inline: true },
+    ],
+  },
+  {
+    id: 'replit',
+    label: 'Replit',
+    mode: 'billing',
+    providers: ['replit'],
+    official: true,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'REPLIT_ADMIN_KEY', labelKey: 'ui.credentialReplitAdminLabel', hintKey: 'ui.credentialReplitAdminHint', inline: true },
+    ],
+  },
+  {
+    id: 'huaweicloud-maas',
+    label: 'Huawei Cloud MaaS',
+    mode: 'balance',
+    providers: ['huaweicloud-maas'],
+    official: true,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'HUAWEICLOUD_ACCESS_KEY', labelKey: 'ui.credentialHuaweiIdLabel', hintKey: 'ui.credentialHuaweiKeyHint', inline: true },
+      { ref: 'HUAWEICLOUD_SECRET_KEY', labelKey: 'ui.credentialHuaweiSecretLabel', hintKey: 'ui.credentialHuaweiKeyHint', inline: true },
+    ],
+  },
+  {
+    id: 'ucloud',
+    label: 'UCloud',
+    mode: 'balance',
+    providers: ['ucloud'],
+    official: true,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'UCLOUD_PUBLIC_KEY', labelKey: 'ui.credentialUcloudPublicLabel', hintKey: 'ui.credentialUcloudKeyHint', inline: true },
+      { ref: 'UCLOUD_PRIVATE_KEY', labelKey: 'ui.credentialUcloudPrivateLabel', hintKey: 'ui.credentialUcloudKeyHint', inline: true },
+    ],
+  },
+  {
+    id: '302ai',
+    label: '302.AI',
+    mode: 'balance',
+    providers: ['302ai'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'AI302_REFRESH_TOKEN', labelKey: 'ui.credentialAi302RefreshLabel', hintKey: 'ui.credentialAi302RefreshHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'streamlake',
+    label: 'StreamLake',
+    mode: 'balance',
+    providers: ['streamlake'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'STREAMLAKE_SESSION_COOKIE', labelKey: 'ui.credentialStreamlakeCookieLabel', hintKey: 'ui.credentialStreamlakeCookieHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'youdao-zhiyun',
+    label: 'Youdao Zhiyun',
+    mode: 'balance',
+    providers: ['youdao-zhiyun-token-plan'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'YOUDAO_SESSION_COOKIE', labelKey: 'ui.credentialYoudaoCookieLabel', hintKey: 'ui.credentialYoudaoCookieHint', inline: true, session: true },
+    ],
+  },
+  {
+    id: 'ctyun',
+    label: 'CTYun',
+    mode: 'subscription',
+    providers: ['ctyun'],
+    official: false,
+    verification: 'third-party',
+    credentials: [
+      { ref: 'CTYUN_SESSION_COOKIE', labelKey: 'ui.credentialCtyunCookieLabel', hintKey: 'ui.credentialCtyunCookieHint', inline: true, session: true },
+    ],
+  },
+  {
     id: 'amazon-bedrock',
     label: 'AWS Bedrock',
     mode: 'billing',
@@ -1048,7 +1170,7 @@ export const PROVIDER_IDENTITY = {
   'sensenova-token-plan': { account: 'sensenova', subscription: 'sensenova', billing: null },
   'jdcloud-token-plan': { account: 'jdcloud', subscription: null, billing: null },
   'huaweicloud-maas': { account: 'huaweicloud-maas', subscription: null, billing: null },
-  'ctyun': { account: 'ctyun', subscription: null, billing: null },
+  'ctyun': { account: 'ctyun', subscription: 'ctyun', billing: null },
   'qiniu': { account: 'qiniu', subscription: null, billing: 'qiniu' },
   'youdao-zhiyun-token-plan': { account: 'youdao-zhiyun', subscription: null, billing: null },
   'ucloud': { account: 'ucloud', subscription: null, billing: null },
@@ -1060,7 +1182,7 @@ export const PROVIDER_IDENTITY = {
   'workbuddy-global': { account: 'workbuddy-global', subscription: 'workbuddy-global', billing: null },
   'qoder': { account: 'qoder', subscription: 'qoder', billing: null },
   'qoder-cn': { account: 'qoder-cn', subscription: 'qoder-cn', billing: null },
-  'comate': { account: 'comate', subscription: null, billing: null },
+  'comate': { account: 'comate', subscription: 'comate', billing: null },
   'cubence': { account: 'cubence', subscription: null, billing: null },
   'rightcode': { account: 'rightcode', subscription: null, billing: null },
   'yescode': { account: 'yescode', subscription: null, billing: null },
@@ -1072,7 +1194,7 @@ export const PROVIDER_IDENTITY = {
   'augment': { account: 'augment', subscription: 'augment', billing: null },
   'jetbrains-ai': { account: 'jetbrains-ai', subscription: 'jetbrains-ai', billing: null },
   'zed': { account: 'zed', subscription: 'zed', billing: null },
-  'replit': { account: 'replit', subscription: null, billing: null },
+  'replit': { account: 'replit', subscription: null, billing: 'replit' },
   'lovable': { account: 'lovable', subscription: null, billing: null },
   'v0': { account: 'v0', subscription: 'v0', billing: null },
   'perplexity': { account: 'perplexity', subscription: 'perplexity', billing: null },
@@ -1085,7 +1207,7 @@ export const PROVIDER_IDENTITY = {
   '302ai': { account: '302ai', subscription: null, billing: null },
   'radius': { account: 'radius', subscription: null, billing: null },
   'typesafe': { account: 'typesafe', subscription: null, billing: null },
-  'meta': { account: 'meta', subscription: null, billing: null },
+  'meta': { account: 'meta', subscription: 'meta', billing: null },
   // SCNet Token Plan 与美团 LongCat 的余量用控制台会话读取。快手 KwaiKAT
   // Coding Plan 无公开用量接口；ModelScope 只有免费魔方额度、无付费订阅。
   'scnet': { account: 'scnet', subscription: 'scnet-token-plan', billing: null },
