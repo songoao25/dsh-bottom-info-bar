@@ -149,7 +149,7 @@ check('订阅 provider 集合配置正确', JSON.stringify(SUBSCRIPTION_PROVIDER
   'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl',
   // 2026-12-19 全量清仓：ZenMux/NanoGPT/Synthetic/Ollama Cloud/通用网关
   'zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'ollama',
-  'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter', 'vercel-ai-gateway', 'fireworks-nexus', 'nexus']));
+  'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter', 'vercel-ai-gateway', 'fireworks-nexus', 'nexus', 'mistral']));
 check('账单 provider 集合配置正确', JSON.stringify(BILLING_PROVIDERS), JSON.stringify(['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface']));
 check('provider=huggingface → billing', detectBillingMode('huggingface', 'auto').mode, 'billing');
 

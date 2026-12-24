@@ -55,6 +55,8 @@ const kimiWindowFromDetail = extractFn('kimiWindowFromDetail')
 const kimiUsageWindowKey = extractFn('kimiUsageWindowKey')
 const parseKimiCodingUsages = extractFn('parseKimiCodingUsages')
 const parseFireworksNexusUsage = extractFn('parseFireworksNexusUsage')
+const MISTRAL_PLAN_NAMES = { FREE: 'Mistral Free', INDIVIDUAL: 'Mistral Individual', EDU: 'Mistral EDU', TEAM: 'Mistral Team' }
+const parseMistralUsage = extractFn('parseMistralUsage')
 
 let pass = 0
 let fail = 0
@@ -198,6 +200,39 @@ const kimiWeekly = parseKimiCodingUsages({
   usage: { limit: '1000', remaining: '250', resetTime: new Date(Date.now() + 3 * 24 * 3600000).toISOString() },
 }, WINDOW_LABELS)
 check('Kimi 老会员顶层 usage 仍是周窗口', windowsOf(kimiWeekly), [['seven_day', 75]])
+// 2026-12-23 官方取消周限制后新结构（公开 issue 实测形态）：usages 三键
+// used_ratio + 顶层 usage/limits 兼容残留固定 100/100，只认新结构。
+const kimiFresh = parseKimiCodingUsages({
+  usage: { limit: '100', remaining: '100', resetTime: '2026-12-27T03:34:42.542350Z' },
+  limits: [{ window: { duration: 300, timeUnit: 'TIME_UNIT_MINUTE' }, detail: { limit: '100', remaining: '100', resetTime: '2026-12-23T15:34:42.542350Z' } }],
+  usages: {
+    limit_5h: { used_ratio: 0.001, reset_time: '2026-12-23T15:34:41Z' },
+    limit_month_total: { used_ratio: 0.4599, reset_time: '2027-01-01T00:00:00Z' },
+    limit_month_code: { used_ratio: 0.4471, reset_time: '2027-01-01T00:00:00Z' },
+  },
+}, WINDOW_LABELS)
+check('Kimi 新结构 5h + 月总额 + 月 Code（残留不渲染）', windowsOf(kimiFresh), [['five_hour', 0], ['monthly', 46], ['monthly', 45]])
+check('Kimi 新结构无假周窗口', kimiFresh.windows.some((w) => w.key === 'seven_day'), false)
+check('Kimi 月 Code 窗标签区分', kimiFresh.windows[2].label, '月 Code')
+check('Kimi 新结构重置时间取 reset_time', kimiFresh.windows[1].resetsAt, Date.parse('2027-01-01T00:00:00Z'))
+check('Kimi 新结构单月窗可读', windowsOf(parseKimiCodingUsages({
+  usages: { limit_month_total: { used_ratio: 0.5, reset_time: '2027-01-01T00:00:00Z' } },
+}, WINDOW_LABELS)), [['monthly', 50]])
+check('Kimi used_ratio 超 1 截断 100', windowsOf(parseKimiCodingUsages({
+  usages: { limit_5h: { used_ratio: 1.4, reset_time: null } },
+}, WINDOW_LABELS)), [['five_hour', 100]])
+check('Kimi 新结构 ratio 全坏且无旧字段返回 null', parseKimiCodingUsages({
+  usages: { limit_5h: { used_ratio: -0.2 }, limit_month_total: {} },
+}, WINDOW_LABELS), null)
+let kimiPropertyOk = true
+let kimiPrev = -1
+for (let r = 0; r <= 2.01; r += 0.07) {
+  const parsed = parseKimiCodingUsages({ usages: { limit_month_total: { used_ratio: r } } }, WINDOW_LABELS)
+  const pct = parsed && parsed.windows[0].usedPercent
+  if (pct == null || pct < 0 || pct > 100 || pct < kimiPrev) kimiPropertyOk = false
+  kimiPrev = pct
+}
+check('属性：Kimi used_ratio 百分比恒在 [0,100] 且单调', kimiPropertyOk, true)
 
 // ---------- Fireworks Nexus（官方 Nexus CLI credit-standing 字段口径） ----------
 const nexus = parseFireworksNexusUsage({
@@ -229,14 +264,74 @@ for (let p = -20; p <= 160; p += 3.7) {
 }
 check('属性：Nexus 百分比恒在 [0,100]、负数无窗口', nexusPropertyOk, true)
 
+// ---------- Mistral Vibe（官方 Beta Billing 文档 + 官方 Vibe CLI 源码字段） ----------
+const mistral = parseMistralUsage({
+  vibe_budget: {
+    currency: 'EUR', initial_budget: 255, payg_enabled: false, reset_at: '2027-01-01T00:00:00Z',
+    usage_percentage: 42.5,
+    windows: [
+      { name: 'month', counts_for: 'customer', usage_percentage: 42.5, resets_at: '2027-01-01T00:00:00Z', amount: 255, used: 108.38 },
+      { name: 'week', counts_for: 'user', usage_percentage: 63.2, resets_at: '2026-12-28T09:00:00Z', amount: 80, used: 50.56 },
+      { name: '5h', counts_for: 'user', usage_percentage: 12.4, resets_at: null, amount: 30, used: 3.72 },
+      { name: 'seat_month', counts_for: 'seat', usage_percentage: 99, resets_at: '2027-01-01T00:00:00Z', amount: 255, used: 252 },
+    ],
+  },
+  api_budget: {
+    currency: 'EUR', initial_budget: 25.5, payg_enabled: false, reset_at: '2027-01-01T00:00:00Z',
+    usage_percentage: 14.14, windows: [],
+  },
+}, { plan_name: 'INDIVIDUAL', vibe_payg_enabled: false }, WINDOW_LABELS)
+check('Mistral Vibe 5h/周/月三窗（seat_month 跳过）', windowsOf(mistral), [['five_hour', 12], ['seven_day', 63], ['monthly', 43]])
+check('Mistral 套餐名按 plan_name 映射不编造档位', mistral.plan, 'Mistral Individual')
+check('Mistral 5h 窗未开始重置不编造', mistral.windows[0].resetsAt, null)
+check('Mistral API 池剩余进 balance 明细', [mistral.balance, mistral.balanceCurrency], [21.89, 'EUR'])
+const mistralCountsFor = parseMistralUsage({
+  vibe_budget: {
+    initial_budget: 300, usage_percentage: 50, reset_at: '2027-01-01T00:00:00Z',
+    windows: [
+      { name: 'week', counts_for: 'customer', usage_percentage: 90, resets_at: '2026-12-28T09:00:00Z' },
+      { name: 'week', counts_for: 'user', usage_percentage: 30, resets_at: '2026-12-28T09:00:00Z' },
+    ],
+  },
+}, null, WINDOW_LABELS)
+check('Mistral 同名多窗取用户自己 counts_for', windowsOf(mistralCountsFor), [['seven_day', 30]])
+check('Mistral 无 subscription 套餐名兜底', mistralCountsFor.plan, 'Mistral Vibe')
+check('Mistral windows 空走顶层月窗', windowsOf(parseMistralUsage({
+  vibe_budget: { initial_budget: 300, usage_percentage: 25, reset_at: '2027-01-01T00:00:00Z', windows: [] },
+}, { plan_name: 'TEAM' }, WINDOW_LABELS)), [['monthly', 25]])
+const mistralApiOnly = parseMistralUsage({
+  vibe_budget: { included: false, initial_budget: 0, usage_percentage: 0, reset_at: '2027-01-01T00:00:00Z', windows: [] },
+  api_budget: { currency: 'USD', initial_budget: 50, usage_percentage: 40, reset_at: '2027-01-01T00:00:00Z', windows: [] },
+}, { plan_name: 'INDIVIDUAL' }, WINDOW_LABELS)
+check('Mistral 无 Vibe 额度时 API 池月窗主显', windowsOf(mistralApiOnly), [['monthly', 40]])
+check('Mistral API 月窗主显不重复 balance', mistralApiOnly.balance, null)
+const mistralFree = parseMistralUsage({
+  vibe_budget: { included: false, initial_budget: 0, usage_percentage: 0, reset_at: '2027-01-01T00:00:00Z', windows: [] },
+  api_budget: { initial_budget: 0, usage_percentage: 0, reset_at: '2027-01-01T00:00:00Z', windows: [] },
+}, { plan_name: 'FREE' }, WINDOW_LABELS)
+check('Mistral 双池无额度走 noPlan 不显示假 0%', [mistralFree.windows.length, mistralFree.noPlan, mistralFree.plan], [0, true, 'Mistral Free'])
+check('Mistral 垃圾响应 null', parseMistralUsage({ hello: 1 }, null, WINDOW_LABELS), null)
+check('Mistral 百分比超 100 截断', windowsOf(parseMistralUsage({
+  vibe_budget: { initial_budget: 100, usage_percentage: 130, reset_at: null, windows: [] },
+}, null, WINDOW_LABELS)), [['monthly', 100]])
+let mistralPropertyOk = true
+let mistralPrev = -1
+for (let p = 0; p <= 160; p += 3.7) {
+  const parsed = parseMistralUsage({ vibe_budget: { initial_budget: 100, usage_percentage: p, reset_at: null, windows: [] } }, null, WINDOW_LABELS)
+  const pct = parsed && parsed.windows[0] && parsed.windows[0].usedPercent
+  if (pct == null || pct < 0 || pct > 100 || pct < mistralPrev) mistralPropertyOk = false
+  mistralPrev = pct
+}
+check('属性：Mistral 百分比恒在 [0,100] 且单调', mistralPropertyOk, true)
+
 // ---------- 登记一致性（constants 静态核对） ----------
-for (const id of ['zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'new-api', 'sub2api', 'packycode', 'qwen-token-plan-team', 'fireworks-nexus', 'nexus']) {
+for (const id of ['zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'new-api', 'sub2api', 'packycode', 'qwen-token-plan-team', 'fireworks-nexus', 'nexus', 'mistral']) {
   check('订阅集合含 ' + id, constantsSrc.includes("'" + id + "'"), true)
 }
 for (const id of ['qianfan', 'xfyun-coding', 'sensenova-token-plan', 'jdcloud-token-plan', 'huaweicloud-maas', 'ctyun', 'youdao-zhiyun-token-plan', 'codebuddy', 'qoder-cn', 'cubence', 'rightcode', 'cursor', 'antigravity', 'devin', 'augment', 'jetbrains-ai', 'perplexity', 'kilo', 'venice', 'radius', 'meta', 'scnet', 'scnet-token-plan', 'longcat', 'modelscope', 'kwaikat', 'streamlake']) {
   check('B 档身份登记含 ' + id, constantsSrc.includes("'" + id + "': { account:"), true)
 }
-for (const ref of ['ZENMUX_MANAGEMENT_API_KEY', 'NANOGPT_API_KEY', 'SYNTHETIC_API_KEY', 'OLLAMA_API_KEY', 'CUSTOM_GATEWAY_BASE_URL', 'CUSTOM_GATEWAY_API_KEY', 'AI_GATEWAY_API_KEY', 'NEXUS_DSH_FIREWORKS_API_KEY']) {
+for (const ref of ['ZENMUX_MANAGEMENT_API_KEY', 'NANOGPT_API_KEY', 'SYNTHETIC_API_KEY', 'OLLAMA_API_KEY', 'CUSTOM_GATEWAY_BASE_URL', 'CUSTOM_GATEWAY_API_KEY', 'AI_GATEWAY_API_KEY', 'NEXUS_DSH_FIREWORKS_API_KEY', 'MISTRAL_API_KEY']) {
   check('凭据目录含 ' + ref, constantsSrc.includes(ref), true)
 }
 
