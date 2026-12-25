@@ -1753,8 +1753,7 @@ function readCodexAuthFile(filePath) {
   return { ok: true, auth: auth }
 }
 
-// ================= v1.7 纯函数（FR-8/9/10/11/12/13/14；供单测直接提取） =================
-
+// ================= v1.7 纯函数（FR-8/9/10/11/12/13/14；供单测直接提取） ==========
 // ---------- FR-8 / D7：本地 JWT 解码（纯本地，零网络） ----------
 // 解码 JWT payload：base64url → base64（补 padding）→ Buffer → JSON；任何一步失败返回 null
 function decodeJwtPayload(token) {
@@ -2014,6 +2013,41 @@ function parseXiaomiPaygBalance(body) {
     granted: granted == null ? 0 : granted,
     toppedUp: toppedUp == null ? 0 : toppedUp,
     plan: data.plan != null ? data.plan : null,
+  }
+}
+
+// Atlas Cloud 账户余额（官方 Billing Public API，2026-12-25 每日扫描）：
+// GET https://api.atlascloud.ai/public/v1/balance，Bearer 模型 API Key
+// （apikey-…，management key 官方不接受）。官方示例响应：
+// { object:'balance', scope:'account', account:{id,name,type},
+//   available:{value:'125.500000',currency:'usd'}, cash:{value,currency},
+//   bonus:{value,currency}, subscription_bonus:{value,currency},
+//   frozen:{value,currency}, credit_grant:{status,granted,used,
+//   remaining_overdraft,overdrawn}, request_id }，金额为六位小数字符串。
+// total 取 available.value（容忍 number/string）；available 缺失、负数或
+// 币种不是 usd 一律返回 null（保留旧快照，不拿异币种冒充 USD）。
+// granted = bonus + subscription_bonus（缺失/异币种/坏值按 0），
+// toppedUp = cash。注意：显示的是账户余额，Coding Plan 点数是独立额度、
+// 不在账户余额内，官方无只读接口读周/月点数，这里不编造。
+function parseAtlasCloudBalance(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  const available = body.available
+  if (!available || typeof available !== 'object') return null
+  if (typeof available.currency !== 'string' || available.currency.toLowerCase() !== 'usd') return null
+  const total = parseFiniteNonNegativeAmount(available.value)
+  if (total == null) return null
+  function bucket(name) {
+    const entry = body[name]
+    if (!entry || typeof entry !== 'object') return 0
+    if (typeof entry.currency === 'string' && entry.currency.toLowerCase() !== 'usd') return 0
+    const amount = parseFiniteNonNegativeAmount(entry.value)
+    return amount == null ? 0 : amount
+  }
+  return {
+    currency: 'USD',
+    total: total,
+    granted: bucket('bonus') + bucket('subscription_bonus'),
+    toppedUp: bucket('cash'),
   }
 }
 
@@ -2464,10 +2498,8 @@ function normalizeAccountStatus(kind, raw, fallbackCurrency) {
   return null
 }
 
-// ============================================================================================
-// v1.22.0：阿里 Token Plan（百炼 Credits 订阅）与 Kimi For Coding 的额度解析
-// ============================================================================================
-// 阿里 Token Plan 没有 API Key 数据面额度端点：套餐 Key（sk-sp-…）只授权推理，额度只能用
+// =====================================================================================// v1.22.0：阿里 Token Plan（百炼 Credits 订阅）与 Kimi For Coding 的额度解析
+// =====================================================================================// 阿里 Token Plan 没有 API Key 数据面额度端点：套餐 Key（sk-sp-…）只授权推理，额度只能用
 // 「阿里云 AccessKey（RAM 只读）」查。两条链路都只读、都不读网页 Cookie：
 //   ① 官方 OpenAPI GetSubscriptionStats（官方文档化，AliyunTokenPlanReadOnlyAccess 即可）
 //      返回订阅周期与每类席位的总/剩余 Credits（绝对额度；团队版语义完整，个人版是否返回
@@ -3897,6 +3929,16 @@ export default {
       cerebras: {
         id: 'cerebras', displayName: 'Cerebras', credential: 'CEREBRAS_SESSION_COOKIE', currency: 'USD',
         platformBalance: function () { return fetchCerebrasBalance(); },
+      },
+      // Atlas Cloud 账户余额（官方 Billing Public API）：模型 API Key 以
+      // Bearer 只发往 api.atlascloud.ai、不存储。显示账户余额，Coding Plan
+      // 点数是独立额度、不在余额内（官方无只读点数接口，不编造）。
+      // atlas-cloud 别名经 PROVIDER_IDENTITY 归到同一账户键 atlascloud。
+      atlascloud: {
+        id: 'atlascloud', displayName: 'Atlas Cloud', credential: 'ATLASCLOUD_API_KEY', currency: 'USD',
+        balanceAPI: 'https://api.atlascloud.ai/public/v1/balance',
+        estimate: false,
+        parseBalance: parseAtlasCloudBalance,
       },
     };
 
@@ -7744,6 +7786,12 @@ export default {
       cerebras: 'Cerebras',
       nvidia: 'NVIDIA NIM',
       'ant-ling': 'Ant Ling',
+      atlascloud: 'Atlas Cloud',
+      'atlas-cloud': 'Atlas Cloud',
+      opendesign: 'OpenDesign',
+      'open-design': 'OpenDesign',
+      byteplus: 'BytePlus ModelArk',
+      'byteplus-modelark': 'BytePlus ModelArk',
     };
 
     // ---------- DSH 模型/服务商目录名与能力缓存（M5：与模型切换器完全一致） ----------
