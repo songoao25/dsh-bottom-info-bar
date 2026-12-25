@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.44.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.43.0...v1.44.0) (2026-12-25)
+
+
+### Features
+
+* support Atlas Cloud balance and register OpenDesign and BytePlus ModelArk ([#408](https://github.com/songoao25/dsh-bottom-info-bar/issues/408)) ([2a3c74b](https://github.com/songoao25/dsh-bottom-info-bar/commit/2a3c74be310136232ab2d572eb2675d0bc50b776))
+
 ## [1.43.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.42.0...v1.43.0) (2026-12-24)
 
 
