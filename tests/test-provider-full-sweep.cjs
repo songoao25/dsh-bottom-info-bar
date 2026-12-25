@@ -57,6 +57,7 @@ const parseKimiCodingUsages = extractFn('parseKimiCodingUsages')
 const parseFireworksNexusUsage = extractFn('parseFireworksNexusUsage')
 const MISTRAL_PLAN_NAMES = { FREE: 'Mistral Free', INDIVIDUAL: 'Mistral Individual', EDU: 'Mistral EDU', TEAM: 'Mistral Team' }
 const parseMistralUsage = extractFn('parseMistralUsage')
+const parseAtlasCloudBalance = extractFn('parseAtlasCloudBalance')
 
 let pass = 0
 let fail = 0
@@ -324,14 +325,60 @@ for (let p = 0; p <= 160; p += 3.7) {
 }
 check('属性：Mistral 百分比恒在 [0,100] 且单调', mistralPropertyOk, true)
 
+// ---------- Atlas Cloud 余额（官方 Billing Public API 示例字段） ----------
+const atlas = parseAtlasCloudBalance({
+  object: 'balance', scope: 'account',
+  account: { id: 'acc_1', name: 'demo', type: 'personal' },
+  available: { value: '125.500000', currency: 'usd' },
+  cash: { value: '100.000000', currency: 'usd' },
+  bonus: { value: '20.500000', currency: 'usd' },
+  subscription_bonus: { value: '5.000000', currency: 'usd' },
+  frozen: { value: '0.000000', currency: 'usd' },
+  credit_grant: { status: 'none', granted: '0.000000', used: '0.000000', remaining_overdraft: '0.000000', overdrawn: false },
+  request_id: 'req_1',
+})
+check('Atlas 官方示例 total=available', [atlas.currency, atlas.total], ['USD', 125.5])
+check('Atlas granted=bonus+subscription_bonus', atlas.granted, 25.5)
+check('Atlas toppedUp=cash', atlas.toppedUp, 100)
+check('Atlas available 容忍 number', parseAtlasCloudBalance({ available: { value: 42.25, currency: 'usd' } }).total, 42.25)
+check('Atlas 明细桶缺失按 0', (() => { const p = parseAtlasCloudBalance({ available: { value: '10.000000', currency: 'usd' } }); return [p.granted, p.toppedUp] })(), [0, 0])
+check('Atlas available 缺失返回 null 保留旧快照', parseAtlasCloudBalance({ cash: { value: '1.000000', currency: 'usd' } }), null)
+check('Atlas available 负数返回 null', parseAtlasCloudBalance({ available: { value: '-1.000000', currency: 'usd' } }), null)
+check('Atlas available 异币种不冒充 USD 返回 null', parseAtlasCloudBalance({ available: { value: '10.000000', currency: 'cny' } }), null)
+check('Atlas available 币种缺失返回 null', parseAtlasCloudBalance({ available: { value: '10.000000' } }), null)
+check('Atlas 垃圾响应 null', parseAtlasCloudBalance({ hello: 1 }), null)
+check('Atlas 明细桶异币种不计入 granted', parseAtlasCloudBalance({
+  available: { value: '10.000000', currency: 'usd' },
+  bonus: { value: '7.000000', currency: 'eur' },
+  subscription_bonus: { value: '3.000000', currency: 'usd' },
+}).granted, 3)
+let atlasPropertyOk = true
+let atlasPrevGranted = -1
+for (let bonus = 0; bonus <= 100; bonus += 3.7) {
+  const parsed = parseAtlasCloudBalance({
+    available: { value: String(bonus + 50), currency: 'usd' },
+    cash: { value: '50.000000', currency: 'usd' },
+    bonus: { value: String(bonus), currency: 'usd' },
+    subscription_bonus: { value: '2.500000', currency: 'usd' },
+  })
+  if (!parsed || parsed.total < 0 || parsed.granted < 0 || parsed.toppedUp < 0) atlasPropertyOk = false
+  else if (parsed.granted < atlasPrevGranted) atlasPropertyOk = false
+  else atlasPrevGranted = parsed.granted
+}
+check('属性：Atlas 金额恒 ≥0 且 granted 随 bonus 单调不减', atlasPropertyOk, true)
+
 // ---------- 登记一致性（constants 静态核对） ----------
 for (const id of ['zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'new-api', 'sub2api', 'packycode', 'qwen-token-plan-team', 'fireworks-nexus', 'nexus', 'mistral']) {
   check('订阅集合含 ' + id, constantsSrc.includes("'" + id + "'"), true)
 }
-for (const id of ['qianfan', 'xfyun-coding', 'sensenova-token-plan', 'jdcloud-token-plan', 'huaweicloud-maas', 'ctyun', 'youdao-zhiyun-token-plan', 'codebuddy', 'qoder-cn', 'cubence', 'rightcode', 'cursor', 'antigravity', 'devin', 'augment', 'jetbrains-ai', 'perplexity', 'kilo', 'venice', 'radius', 'meta', 'scnet', 'scnet-token-plan', 'longcat', 'modelscope', 'kwaikat', 'streamlake']) {
+for (const id of ['qianfan', 'xfyun-coding', 'sensenova-token-plan', 'jdcloud-token-plan', 'huaweicloud-maas', 'ctyun', 'youdao-zhiyun-token-plan', 'codebuddy', 'qoder-cn', 'cubence', 'rightcode', 'cursor', 'antigravity', 'devin', 'augment', 'jetbrains-ai', 'perplexity', 'kilo', 'venice', 'radius', 'meta', 'scnet', 'scnet-token-plan', 'longcat', 'modelscope', 'kwaikat', 'streamlake', 'opendesign', 'open-design', 'byteplus', 'byteplus-modelark']) {
   check('B 档身份登记含 ' + id, constantsSrc.includes("'" + id + "': { account:"), true)
 }
-for (const ref of ['ZENMUX_MANAGEMENT_API_KEY', 'NANOGPT_API_KEY', 'SYNTHETIC_API_KEY', 'OLLAMA_API_KEY', 'CUSTOM_GATEWAY_BASE_URL', 'CUSTOM_GATEWAY_API_KEY', 'AI_GATEWAY_API_KEY', 'NEXUS_DSH_FIREWORKS_API_KEY', 'MISTRAL_API_KEY']) {
+for (const id of ['atlascloud', 'atlas-cloud']) {
+  check('Atlas 身份登记含 ' + id + '（余额模式，不进订阅集合）',
+    constantsSrc.includes("'" + id + "': { account: 'atlascloud', subscription: null, billing: null }"), true)
+}
+for (const ref of ['ZENMUX_MANAGEMENT_API_KEY', 'NANOGPT_API_KEY', 'SYNTHETIC_API_KEY', 'OLLAMA_API_KEY', 'CUSTOM_GATEWAY_BASE_URL', 'CUSTOM_GATEWAY_API_KEY', 'AI_GATEWAY_API_KEY', 'NEXUS_DSH_FIREWORKS_API_KEY', 'MISTRAL_API_KEY', 'ATLASCLOUD_API_KEY']) {
   check('凭据目录含 ' + ref, constantsSrc.includes(ref), true)
 }
 

@@ -47,7 +47,7 @@ dsh plugin --profile web add dsh-bottom-info-bar
 
 ## 支持的服务商
 
-按 Ctrl/Cmd+F 搜你的服务商。名单取自 `src/constants.js` 里的服务商登记表和 [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md)：**共 89 家**，套餐额度 43 家、余额 28 家、云账单 13 家、无公开账户数据 5 家。
+按 Ctrl/Cmd+F 搜你的服务商。名单取自 `src/constants.js` 里的服务商登记表和 [docs/PROVIDER-COMPATIBILITY.md](docs/PROVIDER-COMPATIBILITY.md)：**共 92 家**，套餐额度 43 家、余额 29 家、云账单 13 家、无公开账户数据 7 家。
 
 「凭据」一列是插件读取的变量名，大多就是你在 **DSH → 设置 → 模型** 里已经填过的模型 Key。带 † 的要另外准备：填在 **插件 → bottom-info-bar → 额度凭据**，或 DSH 凭据、同名环境变量里。
 
@@ -123,7 +123,7 @@ dsh plugin --profile web add dsh-bottom-info-bar
 
 </details>
 
-### 余额（28）
+### 余额（29）
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
@@ -155,6 +155,7 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | 网易有道智云 | 本期套餐剩余额度加加油包余额，人民币 | `YOUDAO_SESSION_COOKIE` † |
 | 蚂蚁百灵 | 可用余额，人民币 | `ANTLING_SESSION_COOKIE` † |
 | Cerebras | 预付余额，美元 | `CEREBRAS_SESSION_COOKIE` † |
+| Atlas Cloud | 美元账户余额。Coding Plan 点数是独立额度，不在余额内 | `ATLASCLOUD_API_KEY` |
 
 ### 云账单（13）
 
@@ -174,12 +175,12 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | Replit | 本账期用量成本，未扣 credits。要用 Enterprise Admin 的 `rpl_` Key | `REPLIT_ADMIN_KEY` † |
 | Azure OpenAI | Cost Management 里的本月 Azure OpenAI 花费。要用带 Cost Management Reader 的 Entra 服务主体 | `AZURE_TENANT_ID` + `AZURE_CLIENT_ID` + `AZURE_CLIENT_SECRET` + `AZURE_SUBSCRIPTION_ID` † |
 
-### 无公开账户数据（5）
+### 无公开账户数据（7）
 
 这些服务商插件认得，但没有能稳定读到的用量或余额路径。信息栏显示模型和本地记的花费，并写明「无公开账户数据」，不会显示编出来的 0%。哪家放出只读用量接口，就挪到上面的表里。
 
 <details>
-<summary>展开全部 5 家</summary>
+<summary>展开全部 7 家</summary>
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
@@ -188,6 +189,8 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | 京东云 Token Plan | 模型 + 本地花费 | — |
 | Compshare | 模型 + 本地花费 | — |
 | 快手 KwaiKAT | 模型 + 本地花费 | — |
+| OpenDesign | 模型 + 本地花费 | — |
+| BytePlus ModelArk | 模型 + 本地花费 | — |
 
 </details>
 
@@ -207,6 +210,12 @@ dsh plugin --profile web add dsh-bottom-info-bar
 ![时间与日期：只设时区](assets/settings-time.zh-CN.webp)
 
 **数据存在哪。** 每次模型回复记一笔账：token 数乘单价，单价在回复完成时锁定。不记对话内容。账本放在 `~/.dsh/dsh-bottom-info-bar/`（在 `DSH_HOME` 下，可用 `DSH_BOTTOM_INFO_BAR_DATA_DIR` 改位置），卸载插件也不会删。存储和恢复细节见 [docs/LEDGER.md](docs/LEDGER.md)。
+
+Codex 要多说一句：它的数字窗口是通过 Codex 官方客户端使用的内部用量接口读取的，该接口没有公开文档，OpenAI 未来可能调整或关闭。介意的用户可以不登录 Codex CLI（或删除 `~/.codex/auth.json`），届时 Codex 只显示套餐信息。
+
+## 花费与更新
+
+账本需要 DSH 内部运行环境为 Node.js 22.13 或更新版本。账目和历史会话保存在本机磁盘，按需分批读取，导出直接下载。升级会迁移旧账，但保留旧文件供恢复核对；详见 [账本存储与恢复](docs/LEDGER.md)。
 
 ## 卸载
 

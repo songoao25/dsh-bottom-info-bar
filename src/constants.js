@@ -354,6 +354,20 @@ export const CREDENTIAL_CATALOG = [
     detectRefs: ['OPENROUTER_API_KEY'],
   },
   {
+    id: 'atlascloud',
+    label: 'Atlas Cloud',
+    mode: 'balance',
+    providers: ['atlascloud', 'atlas-cloud'],
+    official: true,
+    verification: 'third-party',
+    // 官方 Billing Public API（GET api.atlascloud.ai/public/v1/balance）只接受
+    // 模型 API Key（apikey-…），management key 不接受；复用 DSH 设置 → 模型
+    // 里配的那把，不重复输入。显示的是账户余额：Coding Plan 点数是独立额度、
+    // 不在账户余额内，官方无只读接口读周/月点数，不编造。
+    credentials: [{ ref: 'ATLASCLOUD_API_KEY', inline: false }],
+    detectRefs: ['ATLASCLOUD_API_KEY'],
+  },
+  {
     id: 'stepfun',
     label: 'StepFun',
     mode: 'balance',
@@ -1058,6 +1072,8 @@ export const PROVIDER_DEFAULT_CURRENCY = {
   'radius': 'USD', 'typesafe': 'USD', 'meta': 'USD',
   'scnet': 'CNY', 'scnet-token-plan': 'CNY', 'longcat': 'CNY', 'modelscope': 'CNY',
   'kwaikat': 'USD', 'streamlake': 'USD',
+  'atlascloud': 'USD', 'atlas-cloud': 'USD', 'opendesign': 'USD', 'open-design': 'USD',
+  'byteplus': 'USD', 'byteplus-modelark': 'USD',
   'qwen-token-plan-team': 'USD', 'qwen-token-plan-team-cn': 'CNY',
 }
 
@@ -1252,6 +1268,22 @@ export const PROVIDER_IDENTITY = {
   'modelscope': { account: 'modelscope', subscription: null, billing: null },
   'kwaikat': { account: 'streamlake', subscription: null, billing: null },
   'streamlake': { account: 'streamlake', subscription: null, billing: null },
+  // 2026-12-25 每日扫描：Atlas Cloud 账户余额（官方 Billing Public API，
+  // GET /public/v1/balance，模型 API Key 可读）。余额模式判定靠账户键命中
+  // host 的 PROVIDERS 表（atlascloud），不进订阅/账单集合。Coding Plan 点数
+  // 是独立额度、不在账户余额内，官方无只读接口，不编造点数窗口。
+  'atlascloud': { account: 'atlascloud', subscription: null, billing: null },
+  'atlas-cloud': { account: 'atlascloud', subscription: null, billing: null },
+  // 2026-12-25 每日扫描 B 档诚实降级：OpenDesign Go 订阅有 5h/7d/月窗，但
+  // 用量只在 Cloud 控制台，控制面需登录产生的 vela_ctrl 控制钥、推理 Key 被
+  // 官方拒绝读账单——不接会话类凭据，只登记身份显示无公开账户数据。
+  'opendesign': { account: 'opendesign', subscription: null, billing: null },
+  'open-design': { account: 'opendesign', subscription: null, billing: null },
+  // 2026-12-25 每日扫描 B 档诚实降级：BytePlus ModelArk（字节国际站）Coding
+  // Plan Lite/Pro 有 5h/周/月请求额度，但用量只在控制台 Activation
+  // Management 页，无公开只读用量接口；与国内火山方舟 ark 源不串。
+  'byteplus': { account: 'byteplus', subscription: null, billing: null },
+  'byteplus-modelark': { account: 'byteplus', subscription: null, billing: null },
   // Vercel AI Gateway：同一 credits 接口含 Token Pass 订阅窗口与预付余额，
   // 走订阅源（有 Token Pass 显示窗口、无则显示预付余额，与智谱同型）。
   'vercel-ai-gateway': { account: 'vercel-ai-gateway', subscription: 'vercel-ai-gateway', billing: null },
