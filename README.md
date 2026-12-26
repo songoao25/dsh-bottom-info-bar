@@ -54,7 +54,7 @@ The credential column is the variable name the plugin reads. Most of them are th
 ### Plan quota (43)
 
 <details>
-<summary>Show all 43</summary>
+<summary>Show all 44</summary>
 
 | Provider | Bar shows | Credential |
 | --- | --- | --- |
@@ -74,6 +74,7 @@ The credential column is the variable name the plugin reads. Most of them are th
 | ZenMux | 5-hour, weekly | `ZENMUX_MANAGEMENT_API_KEY` † |
 | NanoGPT | Weekly; monthly during a trial | `NANOGPT_API_KEY` |
 | Synthetic | Weekly | `SYNTHETIC_API_KEY` |
+| Morph Ultra | Daily allowance | `MORPH_API_KEY` |
 | Ollama Cloud | 5-hour and weekly, or monthly credits on newer plans | `OLLAMA_API_KEY` |
 | Vercel AI Gateway | Token Pass 5-hour and monthly; prepaid balance if you have no Token Pass | `AI_GATEWAY_API_KEY` |
 | Fireworks Nexus | 5-hour, monthly (no reset time) | `NEXUS_DSH_FIREWORKS_API_KEY` or `FIREWORKS_API_KEY` |

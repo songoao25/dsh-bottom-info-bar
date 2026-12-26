@@ -341,7 +341,7 @@ const SUBSCRIPTION_PROVIDERS = /*__SUBSCRIPTION_PROVIDERS__*/[];
 const BILLING_PROVIDERS = /*__BILLING_PROVIDERS__*/[];
 // 窗口标签：模块顶层用硬编码中文兜底（避免加载时触发 translate）；
 // apply 内部会重新计算以响应当前语言偏好（见 windowLabels 定义）。
-const WINDOW_LABELS = { five_hour: '5 小时', seven_day: '周', monthly: '月' }
+const WINDOW_LABELS = { five_hour: '5 小时', daily: '日', seven_day: '周', monthly: '月' }
 // 订阅窗口预警阈值由客户端本判定（剩余 ≤20% → 警示红 + 无框“低”字，见 client 的 LOW_QUOTA_PERCENT）；
 // host 仅下发额度/重置数据，不重复判定，故移除原 WINDOW_ALERT_PERCENT=90 的死常量。
 const CODEX_PLAN_NAMES = { plus: 'ChatGPT Plus', pro: 'ChatGPT Pro', team: 'ChatGPT Team', enterprise: 'ChatGPT Enterprise' }
@@ -1198,6 +1198,41 @@ function parseVercelAiGatewayUsage(body, windowLabels) {
     balanceCurrency: 'USD',
     balanceResetsAt: monthlyResetsAt,
     prepaidBalance: prepaid,
+  }
+}
+
+// Morph Ultra：GET https://api.morphllm.com/api/v1/account/usage（推理 Key）。
+// 官方文档（docs.morphllm.com/api-reference/endpoint/account-usage-get，
+// 2026-12-02 更新）响应含 currency:"USD" 与 ultraDailyAllowance
+// {date,limit,spent,resetsAt}：limit/spent 为 USD（API 标价口径，日限额以
+// 接口 limit 为准、不硬编码），resetsAt 为次日 00:00 UTC；Ultra 不覆盖该
+// Key 或无日限额时 ultraDailyAllowance 为 null → 无套餐明确提示，不显示
+// 假 0%。currency 非 USD、limit<=0/缺失/非数字、spent 缺失/负数/非数字、
+// 形态对不上 → null 保留旧快照。spent 超过 limit 时百分比钳到 100、
+// 剩余金额下限 0；resetsAt 缺失不编倒计时。
+const MORPH_USAGE_URL = 'https://api.morphllm.com/api/v1/account/usage'
+function parseMorphUsage(body, windowLabels) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  if (typeof body.currency !== 'string' || body.currency.trim().toUpperCase() !== 'USD') return null
+  if (!('ultraDailyAllowance' in body)) return null
+  const allowance = body.ultraDailyAllowance
+  if (allowance == null) return { plan: 'Morph Ultra', windows: [], noPlan: true }
+  if (typeof allowance !== 'object' || Array.isArray(allowance)) return null
+  const limit = parseFiniteNonNegativeAmount(allowance.limit)
+  const spent = parseFiniteNonNegativeAmount(allowance.spent)
+  if (limit == null || limit <= 0 || spent == null) return null
+  const wl = windowLabels || WINDOW_LABELS
+  const resetsAt = normalizeResetAt(allowance.resetsAt)
+  return {
+    plan: 'Morph Ultra',
+    windows: [{
+      key: 'daily', label: wl.daily,
+      usedPercent: Math.round(Math.max(0, Math.min(100, (spent / limit) * 100))),
+      resetsAt: resetsAt,
+    }],
+    balance: Math.max(0, limit - spent),
+    balanceCurrency: 'USD',
+    balanceResetsAt: resetsAt,
   }
 }
 
@@ -3270,7 +3305,7 @@ export default {
   apply(ctx) {
     const t = hostLocale.createHostTranslator(ctx);
     // 窗口标签：在 apply 内部按当前语言偏好重新计算（模块顶层 WINDOW_LABELS 仅作安全兜底）。
-    const windowLabels = { five_hour: t('host.hour'), seven_day: t('ui.weekly'), monthly: t('ui.monthly') };
+    const windowLabels = { five_hour: t('host.hour'), daily: t('ui.daily'), seven_day: t('ui.weekly'), monthly: t('ui.monthly') };
     // 版本查询不在这里预热：apply 位于宿主启动关键路径上，任何多余的网络请求都会和宿主自己的
     // boot 抢 IO（issue #260）。latestVersion() 由第一次真正需要它的 RPC（信息栏/设置页）触发，
     // 缓存 TTL 逻辑不变。
@@ -4956,6 +4991,14 @@ export default {
         providerId: 'ollama-cloud', providerName: 'Ollama Cloud',
         credentialNames: ['OLLAMA_API_KEY'],
         url: OLLAMA_BALANCE_URL, parse: parseOllamaCloudUsage,
+      })
+    }
+
+    function fetchMorphUsage() {
+      return fetchBearerSubscriptionUsage({
+        providerId: 'morph', providerName: 'Morph',
+        credentialNames: ['MORPH_API_KEY'],
+        url: MORPH_USAGE_URL, parse: parseMorphUsage,
       })
     }
 
@@ -7384,6 +7427,7 @@ export default {
       zenmux: 'zenmux',
       nanogpt: 'nanogpt',
       synthetic: 'synthetic',
+      morph: 'morph',
       'ollama-cloud': 'ollama-cloud',
       'custom-gateway': 'new-api',
       'vercel-ai-gateway': 'vercel-ai-gateway',
@@ -7443,6 +7487,7 @@ export default {
       zenmux: { fetch: function () { return fetchZenMuxUsage().then(function (r) { return annotateSubscriptionNoKey('zenmux', r); }); } },
       nanogpt: { fetch: function () { return fetchNanoGptUsage().then(function (r) { return annotateSubscriptionNoKey('nanogpt', r); }); } },
       synthetic: { fetch: function () { return fetchSyntheticUsage().then(function (r) { return annotateSubscriptionNoKey('synthetic', r); }); } },
+      morph: { fetch: function () { return fetchMorphUsage().then(function (r) { return annotateSubscriptionNoKey('morph', r); }); } },
       'ollama-cloud': { fetch: function () { return fetchOllamaCloudUsage().then(function (r) { return annotateSubscriptionNoKey('ollama-cloud', r); }); } },
       'custom-gateway': { fetch: function () { return fetchCustomGatewayUsage().then(function (r) { return annotateSubscriptionNoKey('new-api', r); }); } },
       'vercel-ai-gateway': { fetch: function () { return fetchVercelAiGatewayUsage().then(function (r) { return annotateSubscriptionNoKey('vercel-ai-gateway', r); }); } },
@@ -7716,6 +7761,8 @@ export default {
       zenmux: 'ZenMux',
       nanogpt: 'NanoGPT',
       synthetic: 'Synthetic',
+      morph: 'Morph',
+      morphllm: 'Morph',
       'ollama-cloud': 'Ollama Cloud',
       ollama: 'Ollama Cloud',
       'new-api': 'New API',

@@ -148,12 +148,12 @@ check('订阅 provider 集合配置正确', JSON.stringify(SUBSCRIPTION_PROVIDER
   'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass',
   'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl',
   // 2026-12-19 全量清仓：ZenMux/NanoGPT/Synthetic/Ollama Cloud/通用网关
-  'zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'ollama',
+  'zenmux', 'nanogpt', 'synthetic', 'morph', 'morphllm', 'ollama-cloud', 'ollama',
   'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter', 'vercel-ai-gateway', 'fireworks-nexus', 'nexus', 'mistral', 'github-copilot', 'v0', 'qoder', 'qoder-cn', 'cursor', 'trae', 'codebuddy', 'workbuddy', 'workbuddy-global', 'scnet', 'scnet-token-plan', 'longcat', 'jetbrains-ai', 'zed', 'windsurf', 'devin', 'augment', 'antigravity', 'perplexity', 'google', 'qianfan', 'baidu-qianfan', 'sensenova-token-plan', 'comate', 'meta', 'ctyun']));
 check('账单 provider 集合配置正确', JSON.stringify(BILLING_PROVIDERS), JSON.stringify(['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface', 'openai', 'anthropic', 'xai', 'baseten', 'qiniu', 'groq', 'replit', 'azure-openai-responses']));
 check('provider=huggingface → billing', detectBillingMode('huggingface', 'auto').mode, 'billing');
 
-check('窗口标签表配置正确', JSON.stringify(WINDOW_LABELS), JSON.stringify({ five_hour: '5 小时', seven_day: '周', monthly: '月' }));
+check('窗口标签表配置正确', JSON.stringify(WINDOW_LABELS), JSON.stringify({ five_hour: '5 小时', daily: '日', seven_day: '周', monthly: '月' }));
 
 // ---- 2) OpenCode Go 响应解析 ----
 const ogFull = { usage: {

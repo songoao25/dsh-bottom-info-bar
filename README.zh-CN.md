@@ -54,7 +54,7 @@ dsh plugin --profile web add dsh-bottom-info-bar
 ### 套餐额度（43）
 
 <details>
-<summary>展开全部 43 家</summary>
+<summary>展开全部 44 家</summary>
 
 | 服务商 | 信息栏显示 | 凭据 |
 | --- | --- | --- |
@@ -74,6 +74,7 @@ dsh plugin --profile web add dsh-bottom-info-bar
 | ZenMux | 5 小时、周 | `ZENMUX_MANAGEMENT_API_KEY` † |
 | NanoGPT | 周；试用期显示月 | `NANOGPT_API_KEY` |
 | Synthetic | 周 | `SYNTHETIC_API_KEY` |
+| Morph Ultra | 每日额度 | `MORPH_API_KEY` |
 | Ollama Cloud | 5 小时和周，新套餐是月度 Credits | `OLLAMA_API_KEY` |
 | Vercel AI Gateway | Token Pass 5 小时和月；没订 Token Pass 显示预付余额 | `AI_GATEWAY_API_KEY` |
 | Fireworks Nexus | 5 小时、月（无重置时间） | `NEXUS_DSH_FIREWORKS_API_KEY` 或 `FIREWORKS_API_KEY` |

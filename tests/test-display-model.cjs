@@ -512,13 +512,13 @@ try {
     registryIds.every((id) => modeUnion.indexOf(id) !== -1)
     && modeUnion.every((id) => registryIds.indexOf(id) !== -1 || NOTICE_RENDER_ONLY.indexOf(id) !== -1), true);
   const gateLiterals = [...clientSrc.matchAll(/fieldVisible\('([A-Za-z0-9]+)'\)/g)].map((m) => m[1]);
-  const indirect = ['anchorGroup', 'subServiceGroup', 'billingServiceGroup', 'subWindow5h', 'subWindowWeek', 'subWindowMonth'];
+  const indirect = ['anchorGroup', 'subServiceGroup', 'billingServiceGroup', 'subWindow5h', 'subWindowDay', 'subWindowWeek', 'subWindowMonth'];
   check('渲染层门控字面量全部落在表里（防开关管不住的字段）',
     [...new Set(gateLiterals)].every((id) => modeUnion.indexOf(id) !== -1), true);
   check('锚点三字段走 anchorId 参数门控（非字面量，显式登记）',
     ['anchorGroup', 'subServiceGroup', 'billingServiceGroup'].every((id) => clientSrc.includes("pushIdentityGroups(groups, '" + id + "'")), true);
-  check('订阅窗口三字段走 WINDOW_META 间接门控（非字面量，显式登记）',
-    ['subWindow5h', 'subWindowWeek', 'subWindowMonth'].every((id) => clientSrc.includes("'" + id + "'") && clientSrc.includes('windowMeta(')), true);
+  check('订阅窗口四字段走 WINDOW_META 间接门控（非字面量，显式登记）',
+    ['subWindow5h', 'subWindowDay', 'subWindowWeek', 'subWindowMonth'].every((id) => clientSrc.includes("'" + id + "'") && clientSrc.includes('windowMeta(')), true);
   const directGated = modeUnion.filter((id) => indirect.indexOf(id) === -1 && NOTICE_RENDER_ONLY.indexOf(id) === -1);
   check('表里其余每个 id 都在渲染层有直接门控',
     directGated.every((id) => gateLiterals.indexOf(id) !== -1), true);

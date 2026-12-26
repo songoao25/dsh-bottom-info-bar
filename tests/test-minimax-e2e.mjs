@@ -821,7 +821,7 @@ function sliceBetween(src, startMarker, endMarker) {
   check('设置区源码可切出', !!sectionFn && sectionFn.length > 200, sectionFn && sectionFn.length)
   if (sectionFn) {
     check('三个订阅窗口全关时设置区整块隐藏',
-      /const windowsOn = \['subWindow5h', 'subWindowWeek', 'subWindowMonth'\]\.some/.test(sectionFn) && /if \(!windowsOn\) return null;/.test(sectionFn))
+      /const windowsOn = \['subWindow5h', 'subWindowDay', 'subWindowWeek', 'subWindowMonth'\]\.some/.test(sectionFn) && /if \(!windowsOn\) return null;/.test(sectionFn))
   }
 }
 {
