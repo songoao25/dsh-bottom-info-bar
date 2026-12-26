@@ -11,7 +11,7 @@
 | 旧 DSH，没有 `pluginManager` 更新 API | 本插件的兜底自更新 | 同上；只处理 profile 里的实体安装目录 |
 | `link:` / `file:` 本地源码安装 | 用户自己的 git / 构建流程 | 不改用户工作副本；`link:` 不在兜底范围 |
 
-`resolveDshUpdateRoute` 来自共享包 `dsh-plugin-update-kit`（源码在 [songoao25/dsh-plugin-update-kit](https://github.com/songoao25/dsh-plugin-update-kit) v0.1.0）。本仓库的 `src/update-kit.js` 是它 `src/index.js` 的 vendored 副本；`src/self-update.js` 只保留底部信息栏自己的白名单、包名、registry 和旧环境变量名适配。
+`resolveDshUpdateRoute` 来自共享包 `dsh-plugin-update-kit`（源码在 [songoao25/dsh-plugin-update-kit](https://github.com/songoao25/dsh-plugin-update-kit) v0.1.1）。本仓库的 `src/update-kit.js` 是它 `src/index.js` 的 vendored 副本；`src/self-update.js` 只保留底部信息栏自己的白名单、包名、registry 和旧环境变量名适配。
 
 ## 兜底引擎比旧实现加固了什么
 

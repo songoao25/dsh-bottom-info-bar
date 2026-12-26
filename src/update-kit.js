@@ -551,7 +551,11 @@ function normalizeRegistry(value) {
 }
 
 function registryPathFor(packageName) {
-  return packageName.startsWith('@') ? packageName.replace('/', '%2f') : encodeURIComponent(packageName)
+  const parts = packageName.split('/')
+  return parts.map((part, index) => {
+    const text = index === 0 && part.startsWith('@') ? '@' + encodeURIComponent(part.slice(1)) : encodeURIComponent(part)
+    return text
+  }).join('%2f')
 }
 
 function npmTarballUrl(registry, packageName, version, advertised) {
