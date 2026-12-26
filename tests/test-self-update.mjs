@@ -25,6 +25,7 @@ import {
   extractPackageFiles,
   isAllowedPayloadPath,
   parseSemver,
+  selfUpdateIntervalMs,
   parseTar,
   resolveSafePath,
   verifyPayload,
@@ -1251,6 +1252,37 @@ ok('host / client 接线：三分类唯一实现在引擎，旧页面仍认 rest
   assert.match(client, /const restartTitle = restartKind === 'rollback'/)
   assert.match(client, /title: restartTitle,/)
   assert.doesNotMatch(client, /title: t\('ui\.updatePendingRestart'/)
+})
+
+
+await okAsync('原生更新接管：host 先问 pluginManager，registry / 固定 commit git 不再自更新；client 隐藏重复卡片', async () => {
+  const host = readFileSync(join(root, 'src', 'host.js'), 'utf8')
+  const client = readFileSync(join(root, 'src', 'client-bundle.js'), 'utf8')
+  assert.match(host, /resolveDshUpdateRoute\(ctx, PACKAGE_NAME\)/, '必须复用共享 kit 的路由判定')
+  assert.match(host, /hostManagedUpdate = route && route\.backend === 'host'/)
+  assert.match(host, /if \(selfUpdater && !\(await detectHostManagedUpdate\(\)\)\) \{/, '手动检查 / 安装也必须让位给宿主')
+  assert.match(host, /const managedByHost = await detectHostManagedUpdate\(\)/)
+  assert.match(host, /managedByHost: managedByHost,/)
+  assert.match(host, /disabled: state\.disabled === true \|\| managedByHost/)
+  assert.match(host, /reason: 'host-managed'/)
+  assert.match(client, /if \(state && state\.managedByHost === true\) return null;/, '原生接管时不显示第二套更新入口')
+  const { resolveDshUpdateRoute } = await import('../src/self-update.js')
+  const route = await resolveDshUpdateRoute({ get: () => ({ listBundles: async () => [{ name: PACKAGE_NAME, update: 'registry', version: '1.0.0' }] }) }, PACKAGE_NAME)
+  assert.equal(route.backend, 'host')
+  assert.equal(route.strategy, 'registry')
+  const fallback = await resolveDshUpdateRoute({ get: () => ({ listBundles: async () => [{ name: PACKAGE_NAME, source: 'github:songoao25/dsh-bottom-info-bar', version: '1.0.0' }] }) }, PACKAGE_NAME)
+  assert.equal(fallback.backend, 'self')
+})
+
+ok('长期运行：周期检查默认 6 小时可关，失败 15 分钟重试；延迟仍兼容旧环境变量', () => {
+  assert.equal(selfUpdateIntervalMs({}, () => 0), 6 * 60 * 60 * 1000)
+  assert.equal(selfUpdateIntervalMs({ DSH_BOTTOM_INFO_BAR_SELF_UPDATE_INTERVAL_MS: '0' }, () => 0), 0)
+  assert.equal(selfUpdateIntervalMs({ DSH_BOTTOM_INFO_BAR_SELF_UPDATE_INTERVAL_MS: '0' }, () => 1), 0, '0 关闭必须不受抖动影响')
+  assert.equal(selfUpdateIntervalMs({ DSH_BOTTOM_INFO_BAR_SELF_UPDATE_INTERVAL_MS: '60000' }, () => 0), 60000)
+  const host = readFileSync(join(root, 'src', 'host.js'), 'utf8')
+  assert.match(host, /const SELF_UPDATE_INTERVAL_MS = selfUpdateIntervalMs\(process\.env\)/)
+  assert.match(host, /failedCheck \? Math\.min\(SELF_UPDATE_DEFAULT_RETRY_MS, SELF_UPDATE_INTERVAL_MS\) : SELF_UPDATE_INTERVAL_MS/)
+  assert.match(host, /if \(timer && typeof timer\.unref === 'function'\) timer\.unref\(\)/)
 })
 
 console.log('\n自更新引擎单测：' + passed + ' PASS / ' + failed + ' FAIL')

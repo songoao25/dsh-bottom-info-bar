@@ -32,6 +32,7 @@ import {
 import { PACKAGE_DIR, PACKAGE_FILE, UPDATE_REGISTRY_URL, compareSemver, packageVersion } from './version.js'
 // 自更新引擎（宿主没有「更新」动作，插件自己更新自己；见 docs/DECISIONS-AUTO-UPDATE.md）
 import { classifyRestart, createSelfUpdater, selfUpdateDelayMs } from './self-update.js'
+import { SELF_UPDATE_DEFAULT_RETRY_MS, resolveDshUpdateRoute, selfUpdateIntervalMs } from './self-update.js'
 // 更新亮点通知（2026-12-23 方向一「一句话」）：数据与判定全在 whats-new.js 纯逻辑里，
 // host 只负责状态落盘与把结论塞进更新状态 payload，客户端不做版本比较。
 import { dismissWhatsNew, evaluateWhatsNew, markWhatsNewRecordSeen, pendingWhatsNewEntries } from './whats-new.js'
@@ -3329,6 +3330,26 @@ export default {
     // 页面里点「检查更新」仍只检查；安装必须由确认动作触发。
     let updatePageVisited = false
     let selfUpdater = null
+    // DSH 0.2.2-rc.1 起，官方插件管理器会为「registry / 固定 commit 的 git」安装提供更新：
+    // 依赖树、engines.dsh 兼容性、取消与失败恢复都由宿主负责。这类安装不能再由插件自己覆盖
+    // 包文件，否则绕过宿主检查。探测失败 / 旧宿主 / GitHub 分支安装继续走自更新。
+    let hostManagedUpdate = false
+    let hostUpdateProbe = null
+    function detectHostManagedUpdate() {
+      if (hostUpdateProbe) return hostUpdateProbe
+      const probe = Promise.resolve().then(function () {
+        return resolveDshUpdateRoute(ctx, PACKAGE_NAME)
+      }).then(function (route) {
+        hostManagedUpdate = route && route.backend === 'host'
+        // 服务尚未就绪时不要永久缓存「旧宿主」结论；下一次状态读取再探。
+        const transient = route && route.backend === 'self'
+          && (route.reason === 'host-update-api-unavailable' || route.reason === 'host-inventory-failed' || route.reason === 'bundle-not-listed')
+        if (transient) hostUpdateProbe = null
+        return hostManagedUpdate
+      }).catch(function () { hostUpdateProbe = null; return false })
+      hostUpdateProbe = probe
+      return probe
+    }
     if (SELF_UPDATE_ENABLED) {
       selfUpdater = createSelfUpdater({
         packageDir: PACKAGE_DIR,
@@ -3338,16 +3359,36 @@ export default {
         log: function (message) { try { console.warn('[dsh-bottom-info-bar] ' + message) } catch (err) { /* 日志失败无害 */ } },
       })
       selfUpdater.loadState()
+      // 首次检查避开宿主启动窗口；长期不重启的 DSH 也不能永远只查一次，所以每轮结束后
+      // 按间隔重排（0 = 关闭周期检查）。检查失败 15 分钟后重试，不在网络坏时按小时硬等。
       // 定时器随插件生命周期清理：宿主 ctx 提供 effect；桩 ctx / 老宿主没有时退回直接挂定时器
       // （unref 保证不会拖住进程退出）。读 ctx.effect 一律包在 try 里 —— cordis 4 的 Context 是
       // Proxy，某些形态下读未声明的属性会抛 "without inject"，这一点本仓库已踩过三次。
+      const SELF_UPDATE_INTERVAL_MS = selfUpdateIntervalMs(process.env)
       const scheduleSelfUpdate = function () {
-        const timer = setTimeout(function () {
-          if (updatePageVisited) return
-          selfUpdater.run().catch(function () { /* 状态已落盘，无需上抛 */ })
-        }, SELF_UPDATE_DELAY_MS)
-        if (timer && typeof timer.unref === 'function') timer.unref()
-        return function () { clearTimeout(timer) }
+        let disposed = false
+        let timer = null
+        const arm = function (delay) {
+          if (disposed) return
+          timer = setTimeout(tick, delay)
+          if (timer && typeof timer.unref === 'function') timer.unref()
+        }
+        const tick = function () {
+          if (disposed || updatePageVisited) return
+          let failedCheck = false
+          detectHostManagedUpdate().then(function (managed) {
+            if (disposed || managed || updatePageVisited) return null
+            return selfUpdater.run().then(function (state) {
+              if (state && state.latest === null) failedCheck = true
+            })
+          }).catch(function () { failedCheck = true }).then(function () {
+            if (disposed || updatePageVisited || hostManagedUpdate) return
+            if (SELF_UPDATE_INTERVAL_MS <= 0) return
+            arm(failedCheck ? Math.min(SELF_UPDATE_DEFAULT_RETRY_MS, SELF_UPDATE_INTERVAL_MS) : SELF_UPDATE_INTERVAL_MS)
+          })
+        }
+        arm(SELF_UPDATE_DELAY_MS)
+        return function () { disposed = true; if (timer) clearTimeout(timer) }
       }
       try {
         if (typeof ctx.effect === 'function') ctx.effect(scheduleSelfUpdate, 'dsh-bottom-info-bar: self update')
@@ -3400,6 +3441,7 @@ export default {
       }
     }
     async function updateStatePayload() {
+      const managedByHost = await detectHostManagedUpdate()
       const latest = await latestVersion()
       const current = packageVersion()
       const state = selfUpdateState()
@@ -3417,6 +3459,8 @@ export default {
       })
       return Object.assign({}, state, {
         latest: latest,
+        managedByHost: managedByHost,
+        disabled: state.disabled === true || managedByHost,
         diskVersion: current,
         available: !!latest && compareSemver(latest, current) > 0,
         pendingRestart: delta !== 0,
@@ -8780,7 +8824,7 @@ export default {
       // 走引擎而不是读 host 的 TTL 缓存：用户点了按钮就必须真去问一次（缓存命中时那次
       // 查询可能要等 15 分钟才过期，等于按钮什么都没干）。
       checkUpdate: async function () {
-        if (selfUpdater) {
+        if (selfUpdater && !(await detectHostManagedUpdate())) {
           const state = await selfUpdater.run({ mode: 'check', manual: true })
           // 顺手把这次问到的版本灌进缓存，让信息栏与后续状态读取立刻与检查结果一致。
           if (state && typeof state.latest === 'string') {
@@ -8798,7 +8842,7 @@ export default {
       // 全自动模式不需要它 —— 那条路由启动流程自己走 install。
       // force=true 表示「我明确要装这个版本」，用于解除回滚后的暂缓（holdVersion）。
       installUpdate: async function (args) {
-        if (selfUpdater) {
+        if (selfUpdater && !(await detectHostManagedUpdate())) {
           const force = !!(args && typeof args === 'object' && args.force === true)
           const state = await selfUpdater.run({ mode: 'install', manual: true, force: force })
           if (state && typeof state.latest === 'string') {
@@ -8815,7 +8859,7 @@ export default {
       },
       // 更新方式（全自动 / 手动）。手动方式下自动流程只查不装，必须由用户点「更新到 X」。
       setUpdateAuto: async function (args) {
-        if (selfUpdater) {
+        if (selfUpdater && !(await detectHostManagedUpdate())) {
           const enabled = !(args && args.enabled === false)
           selfUpdater.setAutoUpdate(enabled)
         }
@@ -8825,7 +8869,8 @@ export default {
       // 结果里额外带回 rollback 结论：失败（没有备份 / 没有可回滚版本）必须让界面说出来，
       // 不能点一下什么都没发生。
       rollbackUpdate: async function () {
-        const result = selfUpdater ? selfUpdater.rollback() : { restored: false, reason: 'disabled' }
+        const managed = await detectHostManagedUpdate()
+        const result = managed ? { restored: false, reason: 'host-managed' } : (selfUpdater ? selfUpdater.rollback() : { restored: false, reason: 'disabled' })
         return Object.assign({}, await updateStatePayload(), { rollback: result })
       },
       // 更新亮点 × 关闭：条目永不再弹；返回完整 payload 让界面立刻对齐。

@@ -41,12 +41,14 @@
     "docs/DETAIL.md",
     "docs/DETAIL.zh.md",
     "docs/DETAIL.zh-Hant.md",
+    "docs/UPDATE-KIT.md",
     "LICENSE"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
     "prepublishOnly": "npm run build",
-    "test": "node tests/run-all.mjs"
+    "test": "node tests/run-all.mjs",
+    "sync:update-kit": "node scripts/sync-update-kit.mjs"
   },
   "dsh": {
     "bundle": {
