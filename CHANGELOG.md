@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.46.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.45.1...v1.46.0) (2026-12-26)
+
+
+### Features
+
+* automate DSH native updates for registry installs ([#415](https://github.com/songoao25/dsh-bottom-info-bar/issues/415)) ([f4e68a4](https://github.com/songoao25/dsh-bottom-info-bar/commit/f4e68a4cef33a06dd31b6531dd23942f7f5f0ab8))
+
 ## [1.45.1](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.45.0...v1.45.1) (2026-12-26)
 
 
