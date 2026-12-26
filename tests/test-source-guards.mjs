@@ -52,6 +52,7 @@ const SOURCE_FILES = [
   'src/constants.js',
   'src/locales.js',
   'src/self-update.js',
+  'src/update-kit.js',
   'src/version.js',
 ]
 
@@ -135,7 +136,7 @@ check(
 // LEDGER.md documents user-visible storage, safe migration, export and recovery.
 // 2026-11-12：+DETAIL*.md —— 插件页「详细介绍」的短文档（DSH 0.2.2 起由 locale meta.detail 指定），
 // 面向用户，和 INSTALL.md 一样属于仓库该留的说明。
-const ALLOWED_DOCS = ['INSTALL.md', 'PROVIDER-COMPATIBILITY.md', 'UI-STYLE.md', 'LEDGER.md', 'DETAIL.md', 'DETAIL.zh.md', 'DETAIL.zh-Hant.md']
+const ALLOWED_DOCS = ['INSTALL.md', 'PROVIDER-COMPATIBILITY.md', 'UI-STYLE.md', 'LEDGER.md', 'DETAIL.md', 'DETAIL.zh.md', 'DETAIL.zh-Hant.md', 'UPDATE-KIT.md']
 let extraDocs = []
 try {
   extraDocs = readdirSync(join(root, 'docs')).filter((f) => f.endsWith('.md') && !ALLOWED_DOCS.includes(f))

@@ -202,7 +202,7 @@ Settings are under **Plugins → bottom-info-bar** and save as you change them.
 - **Information to show**: a switch and color for every field, split into native and plugin fields, with search. Plugin fields are grouped by billing type, so you only need the block that matches your provider.
 - **Quota credentials**: where the † keys from the tables go. Collapsed by default. Values are saved to DSH's credential store, not the plugin config.
 - **Billing data**: export the ledger as CSV, or clear it.
-- **Version & updates**: automatic (the default; downloads in the background, applies on the next restart) or manual (only tells you). You can roll back a bad release here. After a bigger update the bar shows a one-line note you can dismiss; older notes stay in the update history.
+- **Version & updates**: when DSH itself manages updates for a registry or pinned-Git install (DSH 0.2.2-rc.1+), this card is hidden and the update lives on the DSH Plugins page. For GitHub-branch or legacy installs, the card offers automatic (the default; downloads in the background, applies on the next restart) or manual (only tells you). You can roll back a bad release here. After a bigger update the bar shows a one-line note you can dismiss; older notes stay in the update history.
 - Also here: time zones, whether quota shows as used or left, and display currency.
 - **Language**: follows DSH by default, or pick one here. Built in: English, Simplified and Traditional Chinese, Japanese, Korean, Spanish, Portuguese, French, German, Italian, Russian, Hindi and Indonesian. Anything else falls back to English.
 
