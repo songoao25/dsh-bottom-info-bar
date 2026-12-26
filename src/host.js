@@ -6,7 +6,7 @@
 // DSH_BOTTOM_INFO_BAR_DATA_DIR 覆盖目录），重启/中断后真实累计花费不丢失。
 // 订阅额度：本插件只读令牌（~/.codex/auth.json / opencode auth.json）查询额度、仅作显示；
 // 令牌的绑定/续期/写回由独立插件 dsh-chatgpt-sub 维护，本插件不写回、不续期、不注入凭据。
-import { appendFileSync, chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, realpathSync, renameSync, rmSync, statSync, writeSync } from 'node:fs'
+import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, realpathSync, renameSync, rmSync, statSync, writeSync } from 'node:fs'
 import { createHash, createHmac, randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
@@ -32,7 +32,7 @@ import {
 import { PACKAGE_DIR, PACKAGE_FILE, PACKAGE_NAME, UPDATE_REGISTRY_URL, compareSemver, packageVersion } from './version.js'
 // 自更新引擎（宿主没有「更新」动作，插件自己更新自己；见 docs/DECISIONS-AUTO-UPDATE.md）
 import { classifyRestart, createSelfUpdater, selfUpdateDelayMs } from './self-update.js'
-import { SELF_UPDATE_DEFAULT_RETRY_MS, autoUpdateThroughDshHost, resolveDshUpdateRoute, selfUpdateIntervalMs } from './self-update.js'
+import { SELF_UPDATE_DEFAULT_RETRY_MS, resolveDshUpdateRoute, selfUpdateIntervalMs } from './self-update.js'
 // 更新亮点通知（2026-12-23 方向一「一句话」）：数据与判定全在 whats-new.js 纯逻辑里，
 // host 只负责状态落盘与把结论塞进更新状态 payload，客户端不做版本比较。
 import { dismissWhatsNew, evaluateWhatsNew, markWhatsNewRecordSeen, pendingWhatsNewEntries } from './whats-new.js'
@@ -3330,16 +3330,10 @@ export default {
     // 页面里点「检查更新」仍只检查；安装必须由确认动作触发。
     let updatePageVisited = false
     let selfUpdater = null
-    // DSH 0.2.2-rc.1 起，官方插件管理器会为「registry / 固定 commit 的 git」安装提供更新：
-    // 依赖树、engines.dsh 兼容性、取消与失败恢复都由宿主负责。这类安装不能再由插件自己覆盖
-    // 包文件，否则绕过宿主检查。探测失败 / 旧宿主 / GitHub 分支安装继续走自更新。
+    // DSH 0.2.2-rc.1 起，官方插件管理器会为「registry / 固定 commit 的 git」安装提供更新。
+    // 1.47.0 起改回双通道：默认走本插件自己的全自动更新；「DSH 官方更新」是用户显式
+    // 选择的另一条路。这里只探测宿主是否支持官方更新，供设置页展示和切换，不再默认让位。
     let hostUpdateProbe = null
-    function appendHostUpdateLog(entry) {
-      try {
-        mkdirSync(DATA_DIR, { recursive: true })
-        appendFileSync(join(DATA_DIR, 'update-log.jsonl'), JSON.stringify(Object.assign({ ts: Date.now(), backend: 'host' }, entry)) + '\n')
-      } catch (err) { /* 诊断日志失败不影响更新 */ }
-    }
     function detectHostUpdateRoute() {
       if (hostUpdateProbe) return hostUpdateProbe
       const probe = Promise.resolve().then(function () {
@@ -3356,38 +3350,6 @@ export default {
     }
     function detectHostManagedUpdate() {
       return detectHostUpdateRoute().then(function (route) { return !!(route && route.backend === 'host') })
-    }
-    // 官方自动更新适配：registry 安装只让 DSH 自己算版本、校验兼容性、卸载重装与失败恢复；
-    // 本插件只负责定时触发（listVersions → updateBundle），不再自己替换文件。
-    // 需要重启的重启生效；HMR 生效时宿主会直接装好并重新加载。
-    function runHostAutoUpdateCycle(route) {
-      const before = selfUpdater ? selfUpdater.getState() : null
-      const running = before ? before.runningVersion : packageVersion()
-      if (packageVersion() !== running) return Promise.resolve({ handled: true, installed: false, skipped: 'restart-required' })
-      const autoInstall = !before || before.autoUpdate !== false
-      return autoUpdateThroughDshHost(ctx, PACKAGE_NAME, {
-        route: route,
-        runningVersion: running,
-        autoInstall: autoInstall,
-        requestId: randomUUID(),
-      }).then(function (result) {
-        if (!result || result.handled !== true) return result
-        if (result.listed && result.listed.status !== 'listed') {
-          appendHostUpdateLog({ event: 'host-check-failed', problem: result.listed.problem || 'unknown', reason: result.listed.reason || '' })
-          return result
-        }
-        if (result.installed === true) {
-          appendHostUpdateLog({ event: 'host-updated', version: result.latest, application: result.result && result.result.application })
-        } else if (result.result && result.result.ok !== true) {
-          appendHostUpdateLog({ event: 'host-update-failed', version: result.latest, error: result.result.error || result.result.application || 'failed' })
-        } else if (result.available === true && autoInstall === false) {
-          appendHostUpdateLog({ event: 'host-update-available', version: result.latest, mode: 'manual' })
-        }
-        return result
-      }).catch(function (error) {
-        appendHostUpdateLog({ event: 'host-update-failed', version: null, error: error && error.message ? error.message : String(error) })
-        return { handled: true, installed: false, available: false, failed: true }
-      })
     }
     if (SELF_UPDATE_ENABLED) {
       selfUpdater = createSelfUpdater({
@@ -3415,22 +3377,25 @@ export default {
         const tick = function () {
           if (disposed || updatePageVisited) return
           let failedCheck = false
-          detectHostUpdateRoute().then(function (route) {
-            if (disposed || updatePageVisited) return null
-            // 宿主能管 registry 安装：定时检查 + 按模式自动/手动可用，但安装永远交给宿主。
-            if (route && route.backend === 'host') {
-              if (route.strategy !== 'registry') return null
-              return runHostAutoUpdateCycle(route).then(function (result) {
-                if (!result || result.failed === true) failedCheck = true
-                else if (result.listed && result.listed.status !== 'listed') failedCheck = true
-                else if (result.result && result.result.ok !== true) failedCheck = true
-              })
-            }
-            // 旧宿主 / GitHub 分支等宿主不能管的安装：继续走原来的兜底自更新。
+          const before = selfUpdater.getState()
+          const selfCycle = function () {
             return selfUpdater.run().then(function (state) {
               if (state && state.latest === null) failedCheck = true
             })
-          }).catch(function () { failedCheck = true }).then(function () {
+          }
+          // 默认路径：不管宿主是否支持官方更新，都用本插件自己的全自动引擎。
+          // 只有用户显式选择「DSH 官方更新」且宿主确实能管时才停手；若官方不可用则继续用本插件兜底。
+          let cycle
+          if (before.updateSource !== 'official') {
+            cycle = selfCycle()
+          } else {
+            cycle = detectHostManagedUpdate().then(function (managed) {
+              if (disposed || updatePageVisited) return null
+              if (managed) return null
+              return selfCycle()
+            })
+          }
+          cycle.catch(function () { failedCheck = true }).then(function () {
             if (disposed || updatePageVisited) return
             if (SELF_UPDATE_INTERVAL_MS <= 0) return
             arm(failedCheck ? Math.min(SELF_UPDATE_DEFAULT_RETRY_MS, SELF_UPDATE_INTERVAL_MS) : SELF_UPDATE_INTERVAL_MS)
@@ -3451,7 +3416,7 @@ export default {
       if (selfUpdater) return selfUpdater.getState()
       const current = packageVersion()
       return {
-        autoUpdate: false, pendingVersion: null, updatedAt: null, lastError: null, lastCheckAt: null,
+        autoUpdate: false, updateSource: 'self', pendingVersion: null, updatedAt: null, lastError: null, lastCheckAt: null,
         runningVersion: current, diskVersion: current, updated: false, disabled: true, lastErrorKind: null,
       }
     }
@@ -3494,6 +3459,11 @@ export default {
       const latest = await latestVersion()
       const current = packageVersion()
       const state = selfUpdateState()
+      // 更新来源双通道：默认 self（本插件自己的全自动更新）；official 需用户显式选择且宿主可用。
+      // 官方不可用时 effective 回退为 self，避免插件在界面显示「交给官方」却没人负责更新。
+      const requestedSource = state.updateSource === 'official' ? 'official' : 'self'
+      const updateSource = requestedSource === 'official' && managedByHost ? 'official' : 'self'
+      const officialActive = updateSource === 'official'
       // 方向由 host 判定（客户端不做版本比较）：'update' 说明磁盘已是新版、'rollback' 说明用户
       // 回滚过、磁盘比运行版本旧，两者都只有重启才生效，但文案要分开。
       // 判据是「两者不等」而不是「disk 更高」：回滚之后 disk 低于 running，同样只有重启才生效。
@@ -3509,8 +3479,12 @@ export default {
       return Object.assign({}, state, {
         latest: latest,
         managedByHost: managedByHost,
-        rollbackSupported: !managedByHost,
-        disabled: state.disabled === true || managedByHost,
+        officialAvailable: managedByHost,
+        updateSource: updateSource,
+        updateSourceRequested: requestedSource,
+        // 自更新在本插件本地留备份；切到官方后由宿主负责恢复，本地不再摆回滚按钮。
+        rollbackSupported: !officialActive,
+        disabled: state.disabled === true,
         diskVersion: current,
         available: !!latest && compareSemver(latest, current) > 0,
         pendingRestart: delta !== 0,
@@ -8874,7 +8848,8 @@ export default {
       // 走引擎而不是读 host 的 TTL 缓存：用户点了按钮就必须真去问一次（缓存命中时那次
       // 查询可能要等 15 分钟才过期，等于按钮什么都没干）。
       checkUpdate: async function () {
-        if (selfUpdater && !(await detectHostManagedUpdate())) {
+        const before = await updateStatePayload()
+        if (before.updateSource === 'self' && selfUpdater) {
           const state = await selfUpdater.run({ mode: 'check', manual: true })
           // 顺手把这次问到的版本灌进缓存，让信息栏与后续状态读取立刻与检查结果一致。
           if (state && typeof state.latest === 'string') {
@@ -8892,7 +8867,8 @@ export default {
       // 全自动模式不需要它 —— 那条路由启动流程自己走 install。
       // force=true 表示「我明确要装这个版本」，用于解除回滚后的暂缓（holdVersion）。
       installUpdate: async function (args) {
-        if (selfUpdater && !(await detectHostManagedUpdate())) {
+        const before = await updateStatePayload()
+        if (before.updateSource === 'self' && selfUpdater) {
           const force = !!(args && typeof args === 'object' && args.force === true)
           const state = await selfUpdater.run({ mode: 'install', manual: true, force: force })
           if (state && typeof state.latest === 'string') {
@@ -8909,9 +8885,19 @@ export default {
       },
       // 更新方式（全自动 / 手动）。手动方式下自动流程只查不装，必须由用户点「更新到 X」。
       setUpdateAuto: async function (args) {
-        if (selfUpdater && !(await detectHostManagedUpdate())) {
+        if (selfUpdater) {
           const enabled = !(args && args.enabled === false)
           selfUpdater.setAutoUpdate(enabled)
+        }
+        return updateStatePayload()
+      },
+      // 更新来源（双通道）：self = 本插件全自动更新（默认）；official = DSH 官方更新。
+      // 官方更新只在宿主确实能管当前安装时接受；GitHub 分支 / 旧宿主选择 official 会保持 self。
+      setUpdateSource: async function (args) {
+        if (selfUpdater) {
+          const requested = args && args.source === 'official' ? 'official' : 'self'
+          const allowed = requested === 'official' ? await detectHostManagedUpdate() : true
+          selfUpdater.setUpdateSource(allowed ? requested : 'self')
         }
         return updateStatePayload()
       },
@@ -8919,8 +8905,11 @@ export default {
       // 结果里额外带回 rollback 结论：失败（没有备份 / 没有可回滚版本）必须让界面说出来，
       // 不能点一下什么都没发生。
       rollbackUpdate: async function () {
-        const managed = await detectHostManagedUpdate()
-        const result = managed ? { restored: false, reason: 'host-managed' } : (selfUpdater ? selfUpdater.rollback() : { restored: false, reason: 'disabled' })
+        // 只有本插件自己的引擎产生的备份才能回滚；用户切到官方通道后由宿主负责恢复。
+        const before = await updateStatePayload()
+        const result = before.updateSource === 'official'
+          ? { restored: false, reason: 'official-managed' }
+          : (selfUpdater ? selfUpdater.rollback() : { restored: false, reason: 'disabled' })
         return Object.assign({}, await updateStatePayload(), { rollback: result })
       },
       // 更新亮点 × 关闭：条目永不再弹；返回完整 payload 让界面立刻对齐。
@@ -9229,7 +9218,7 @@ export default {
     // connection 服务统一完成，插件不能根据 Origin/Host 自行判断。
     // 更新四件套都走 POST：installUpdate / runUpdateCheck 会替换包内文件，setUpdateAuto 与
     // rollbackUpdate 会改状态，checkUpdate 会写「上次检查时间」并触发一次网络查询。
-    const MUTATING = { getBalanceSnapshot: true, setInfoDensity: true, getSubscriptionSnapshot: true, getBillingStatus: true, setFieldConfig: true, resetFieldConfig: true, resetFieldColors: true, clearUsageRecords: true, checkUpdate: true, enterUpdatePage: true, installUpdate: true, runUpdateCheck: true, setUpdateAuto: true, rollbackUpdate: true, setCredential: true, clearCredential: true };
+    const MUTATING = { getBalanceSnapshot: true, setInfoDensity: true, getSubscriptionSnapshot: true, getBillingStatus: true, setFieldConfig: true, resetFieldConfig: true, resetFieldColors: true, clearUsageRecords: true, checkUpdate: true, enterUpdatePage: true, installUpdate: true, runUpdateCheck: true, setUpdateAuto: true, setUpdateSource: true, rollbackUpdate: true, setCredential: true, clearCredential: true };
     function invalidArgument(message) {
       const err = new Error(message);
       err.status = 400;
