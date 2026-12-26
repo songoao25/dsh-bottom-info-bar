@@ -852,9 +852,11 @@ function installStyles() {
       .bi-root > .bi-row2 { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; width: 100%; }
       .bi-native-row > span, .bi-row2 > span { white-space: nowrap; }
       /* 圆环与最后一个内容节点同组：换行时一起走，绝不单独占一行（见 attachContextMeter） */
-      .bi-tail { display: inline-flex; align-items: center; flex: 0 0 auto; max-width: 100%; white-space: nowrap; }
+      .bi-tail { display: inline-flex; align-items: center; flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: nowrap; }
+      .bi-tail > span { min-width: 0; max-width: 100%; }
       /* 只有模型组可在窄宽度折行；服务商与模型详情仍成组，不会让圆点落在行尾。 */
-      .bi-row2 > .bi-model-group { white-space: normal; }
+      .bi-row2 > .bi-model-group, .bi-tail .bi-model-group { white-space: normal; }
+      .bi-tail .bi-err, .bi-tail .bi-stale { min-width: 0; max-width: 100%; }
       /* 组间 6px、模型内部圆点 4px：保留分组层级，同时避免过大的留白把这一行文字拉散。 */
       .bi-sep { color: var(--bi-separator); margin: 0 6px; }
       /* 服务商名等一般强调：加粗 600 */
@@ -1869,10 +1871,12 @@ function bibSetInstallStyles() {
       .bib-set-btn:focus-visible { outline: 2px solid var(--bib-set-brand); outline-offset: 2px; }
       .bib-set-btn:disabled { opacity: 0.5; cursor: default; }
       .bib-set-notice { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; flex: 1 1 auto; min-width: 0; }
-      .bib-set-data-actions { display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; box-sizing: border-box; margin: 0; padding: 0; }
+      .bib-set-data-actions { display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; box-sizing: border-box; margin: 0; padding: 0; container-type: inline-size; }
       /* 账单数据行同样是设置卡内的标准行几何（8px 10px 内衬 + 圆角 hover，无线）。 */
       .bib-set-data-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--bib-row-gap); width: 100%; min-width: 0; padding: var(--bib-row-pad-block) var(--bib-row-pad-inline); border: 0; border-radius: var(--bib-control-radius); transition: background-color 120ms ease; }
       .bib-set-data-row:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.06)); }
+      /* 插件页卡片实际宽度 = 视口 − 侧栏 − 页面内边距；以容器宽度（不是 viewport）为准，避免 768–1040 桌面窄窗把文案列压成 0。 */
+      @container (max-width: 700px) { .bib-set-data-row { grid-template-columns: 1fr; gap: 10px; } .bib-set-data-button-group { justify-content: flex-start; } }
       .bib-set-data-copy { min-width: 0; }
       .bib-set-data-title { margin: 0 0 2px; color: var(--dsw-alias-label-primary); font-size: var(--bib-row-label-size); font-weight: var(--bib-row-label-weight); line-height: var(--bib-row-label-line); }
       .bib-set-data-desc { margin: 0; color: var(--dsw-alias-label-tertiary); font-size: var(--bib-row-hint-size); line-height: var(--bib-row-hint-line); }
@@ -1892,8 +1896,8 @@ function bibSetInstallStyles() {
          hover 仍保持该深档（绝不加 filter/brightness 提亮），浅深主题同一条规则、不跟随
          --dsw-alias-brand-primary 变浅。以上数值由 tests/test-quota-display-mode.js 用真实
          sRGB 相对亮度计算锁死——真实计算，不用字符串断言代替。 */
-      .bib-set-quota-mode { display: inline-flex; align-items: center; gap: 2px; width: fit-content; max-width: 100%; min-width: 0; box-sizing: border-box; padding: 2px; border: 0.5px solid var(--dsw-alias-border-l4, rgba(128,128,128,0.4)); border-radius: var(--bib-control-radius); background: var(--dsw-alias-bg-layer-3, transparent); }
-      .bib-set-quota-mode-opt { appearance: none; font: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; min-width: 72px; height: var(--bib-btn-height); padding: 0 var(--bib-input-pad-inline); border: 0; border-radius: calc(var(--bib-control-radius) - 2px); background: transparent; color: var(--dsw-alias-label-primary); font-size: var(--bib-input-size); line-height: var(--bib-btn-line); transition: background-color 120ms ease, color 120ms ease; }
+      .bib-set-quota-mode { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 2px; width: fit-content; max-width: 100%; min-width: 0; box-sizing: border-box; padding: 2px; border: 0.5px solid var(--dsw-alias-border-l4, rgba(128,128,128,0.4)); border-radius: var(--bib-control-radius); background: var(--dsw-alias-bg-layer-3, transparent); }
+      .bib-set-quota-mode-opt { appearance: none; font: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex: 0 1 auto; min-width: 72px; max-width: 100%; min-height: var(--bib-btn-height); height: auto; padding: 4px var(--bib-input-pad-inline); border: 0; border-radius: calc(var(--bib-control-radius) - 2px); background: transparent; color: var(--dsw-alias-label-primary); font-size: var(--bib-input-size); line-height: var(--bib-btn-line); white-space: normal; text-align: center; transition: background-color 120ms ease, color 120ms ease; }
       .bib-set-quota-mode-opt:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.08)); }
       .bib-set-quota-mode-opt:focus-visible { outline: 2px solid var(--bib-set-brand); outline-offset: 1px; }
       .bib-set-quota-mode-opt[aria-checked="true"] { background: var(--bib-set-brand-strong); color: #fff; font-weight: 600; }
@@ -1925,8 +1929,8 @@ function bibSetInstallStyles() {
         :root[data-dsh-app-layout] .bib-go-switch--on, :root[data-dsh-go-island] .bib-go-switch--on { background: var(--dshgo-accent); box-shadow: none; }
       :root[data-dsh-app-layout] .bib-go-switch-thumb, :root[data-dsh-go-island] .bib-go-switch-thumb { position: absolute; top: 2px; left: 2px; width: var(--dshgo-switch-thumb, 28px); height: var(--dshgo-switch-thumb, 28px); display: flex; align-items: center; justify-content: center; border-radius: var(--dshgo-radius-pill, 999px); background: #fff; color: var(--dshgo-accent); transition: transform 160ms ease; }
       :root[data-dsh-app-layout] .bib-go-switch--on .bib-go-switch-thumb, :root[data-dsh-go-island] .bib-go-switch--on .bib-go-switch-thumb { transform: translateX(20px); }
-      :root[data-dsh-app-layout] .bib-go-seg, :root[data-dsh-go-island] .bib-go-seg { display: inline-flex; align-items: center; gap: 2px; padding: 3px; height: var(--dshgo-seg-h, 36px); box-sizing: border-box; border-radius: var(--dshgo-radius-segment, 18px); background: var(--dshgo-surface-low); border: var(--dshgo-hairline, 0.5px) solid var(--dshgo-line); }
-      :root[data-dsh-app-layout] .bib-go-seg-opt, :root[data-dsh-go-island] .bib-go-seg-opt { appearance: none; height: var(--dshgo-seg-thumb, 30px); padding: 0 12px; border: 0; border-radius: calc(var(--dshgo-radius-segment, 18px) - 2px); background: transparent; color: var(--dshgo-muted); font: inherit; font-size: var(--dshgo-font-setting, 14px); font-weight: 400; cursor: pointer; white-space: nowrap; }
+      :root[data-dsh-app-layout] .bib-go-seg, :root[data-dsh-go-island] .bib-go-seg { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 3px; min-height: var(--dshgo-seg-h, 36px); max-width: 100%; min-width: 0; box-sizing: border-box; border-radius: var(--dshgo-radius-segment, 18px); background: var(--dshgo-surface-low); border: var(--dshgo-hairline, 0.5px) solid var(--dshgo-line); }
+      :root[data-dsh-app-layout] .bib-go-seg-opt, :root[data-dsh-go-island] .bib-go-seg-opt { appearance: none; flex: 1 1 auto; min-width: 0; max-width: 100%; min-height: var(--dshgo-seg-thumb, 30px); height: auto; padding: 4px 10px; border: 0; border-radius: calc(var(--dshgo-radius-segment, 18px) - 2px); background: transparent; color: var(--dshgo-muted); font: inherit; font-size: var(--dshgo-font-setting, 14px); font-weight: 400; line-height: 1.25; cursor: pointer; white-space: normal; text-align: center; }
       :root[data-dsh-app-layout] .bib-go-seg-opt--active, :root[data-dsh-go-island] .bib-go-seg-opt--active { background: var(--dshgo-accent-soft); color: var(--dshgo-ink); font-weight: 600; }
       :root[data-dsh-app-layout] .bib-go-btn, :root[data-dsh-go-island] .bib-go-btn { appearance: none; min-height: var(--dshgo-control-h, 44px); padding: 0 16px; border: var(--dshgo-hairline, 0.5px) solid var(--dshgo-line); border-radius: var(--dshgo-radius-control, 14px); background: var(--dshgo-surface); color: var(--dshgo-ink); font: inherit; font-size: var(--dshgo-font-row, 15px); font-weight: 600; cursor: pointer; }
       :root[data-dsh-app-layout] .bib-go-btn--primary, :root[data-dsh-go-island] .bib-go-btn--primary { border-color: transparent; background: var(--dshgo-accent); color: #fff; }
@@ -1941,7 +1945,8 @@ function bibSetInstallStyles() {
       :root[data-dsh-app-layout] .bib-go-actions, :root[data-dsh-go-island] .bib-go-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; min-width: 0; padding: 8px 16px; }
       @media (max-width: 600px) {
         :root[data-dsh-app-layout] .bib-go-srow--stack, :root[data-dsh-go-island] .bib-go-srow--stack { flex-direction: column; align-items: stretch; gap: 8px; }
-        :root[data-dsh-app-layout] .bib-go-srow--stack .bib-go-srow-control, :root[data-dsh-go-island] .bib-go-srow--stack .bib-go-srow-control { flex: none; justify-content: flex-start; }
+        :root[data-dsh-app-layout] .bib-go-srow--stack .bib-go-srow-control, :root[data-dsh-go-island] .bib-go-srow--stack .bib-go-srow-control { flex: none; justify-content: flex-start; width: 100%; min-width: 0; max-width: 100%; }
+        :root[data-dsh-app-layout] .bib-go-srow--stack .bib-go-seg, :root[data-dsh-go-island] .bib-go-srow--stack .bib-go-seg { width: 100%; box-sizing: border-box; }
       }
       /* 预览卡与真实卡同一套几何（2026-11-13 用户指出）：56 高、20 圆角、16 页边、
          三列按 content 均分且无 chevron；不再用 28px 箭头列和每列 12px 内边距把比例拉歪。 */
@@ -2583,7 +2588,7 @@ function bibSetQuotaMode(props) {
   const current = options.some(function (option) { return option.value === normalized; })
     ? normalized
     : options[0].value;
-  if (BIB_SET_NATIVE_SEGMENTED) {
+  if (BIB_SET_NATIVE_SEGMENTED && props.useNative !== false) {
     return React.createElement(BIB_SET_NATIVE_SEGMENTED, {
       id: props.id || 'bib-set-quota-mode',
       value: current,
@@ -3261,6 +3266,10 @@ function bibSetVersionSection(props) {
   // 默认来源是本插件（self）；只有用户显式选了 official 且宿主可用才停用本插件的自动更新。
   const officialAvailable = state.managedByHost === true;
   const officialActive = officialAvailable && state.updateSource === 'official';
+  // 宿主可管的 registry 安装：默认来源由本插件调度 DSH 安装引擎，避免直接改 node_modules 被 pnpm 还原。
+  const hostAutoMode = officialAvailable && !officialActive && state.hostAuto === true;
+  // 固定 commit 的 Git 安装：宿主不提供版本列表，本插件不抢写，提示走插件索引/官方页。
+  const hostGitMode = officialAvailable && !officialActive && state.hostManagedGit === true;
   // 「手动更新」= 自动下载关掉了。方向必须按 `=== false` 判定：任何非 false 的值都算全自动。
   const manual = state.autoUpdate === false;
   const shown = function (value) { return typeof value === 'string' && value.length > 0 ? value : t('ui.versionUnknown'); };
@@ -3274,6 +3283,8 @@ function bibSetVersionSection(props) {
     officialAvailable ? React.createElement('div', { className: 'bib-set-data-button-group' },
       React.createElement(bibSetQuotaMode, {
         id: BIB_SET_UPDATE_SOURCE_ID,
+        // 更新来源是长文案二选一；走可换行的自绘 radiogroup，避免原生 tablist 不换行把窄卡片撑破 / 产生悬空 aria-controls。
+        useNative: false,
         label: t('ui.updateSourceTitle'),
         value: officialActive ? 'official' : 'self',
         disabled: busy,
@@ -3345,6 +3356,41 @@ function bibSetVersionSection(props) {
   ];
   const checkedAt = bibSetRelativeTime(state.lastCheckAt);
   if (checkedAt) facts.push(t('ui.versionLastCheck', { time: checkedAt }));
+
+  // 宿主托管的 registry 安装（默认自动更新）：状态只读展示，实际安装由本插件调度器调用宿主 updateBundle。
+  // 不再摆本地安装/回滚按钮 —— 那些只属于本插件自更新引擎，且直接写文件会被 pnpm 按 lockfile 还原。
+  if (hostAutoMode || hostGitMode) {
+    let infoTitle;
+    let infoDesc;
+    if (hostGitMode) {
+      infoTitle = t('ui.updateHostGitTitle');
+      infoDesc = t('ui.versionRunning', { version: shown(state.runningVersion) }) + ' · ' + t('ui.updateHostGitNotice');
+    } else {
+      if (disabled) infoTitle = t('ui.updateDisabled');
+      else if (restartKind === 'update') infoTitle = t('ui.updatePendingRestart', { version: shown(state.diskVersion) });
+      else if (restartKind === 'rollback') infoTitle = t('ui.updateRolledBack', { version: shown(state.diskVersion) });
+      else if (restartKind === 'downgrade') infoTitle = t('ui.updateDowngradePending', { version: shown(state.diskVersion), running: shown(state.runningVersion) });
+      else if (state.lastError) infoTitle = t('ui.updateFailed');
+      else if (available) infoTitle = t('ui.updateAutoPending', { version: latest });
+      else infoTitle = t('ui.updateUpToDate');
+      infoDesc = (disabled
+        ? t('ui.versionRunning', { version: shown(state.runningVersion) }) + ' · ' + t('ui.updateDisabledWhy')
+        : facts.join(' · ')) + ' · ' + t('ui.updateAutoManaged');
+    }
+    return React.createElement('section', { className: 'bib-set-card bib-set-card--panel', 'aria-labelledby': 'bib-set-version-title' },
+      bibSetCardHeader({
+        static: true,
+        titleId: 'bib-set-version-title',
+        title: t('ui.versionAndUpdateTitle'),
+        description: t('ui.versionAndUpdateDesc'),
+      }),
+      React.createElement('div', { className: 'bib-set-data-actions' },
+        sourceRow,
+        React.createElement('div', { className: 'bib-set-data-row' },
+          React.createElement('div', { className: 'bib-set-data-copy' },
+            React.createElement('p', { className: 'bib-set-data-title' }, infoTitle),
+            React.createElement('p', { className: 'bib-set-data-desc' }, infoDesc)))));
+  }
   // 动作按钮：两个动词分开就是这一轮的全部要点 ——
   // 「检查更新」只问不装（纯读），「更新到 X」才装。全自动模式下同样给出「检查更新」：
   // 它现在是无害的，而用户想立刻确认有没有新版时不必为此切换更新方式。
@@ -3415,6 +3461,7 @@ function bibSetVersionSection(props) {
         React.createElement('div', { className: 'bib-set-data-button-group' },
           React.createElement(bibSetQuotaMode, {
             id: BIB_SET_UPDATE_MODE_ID,
+            useNative: false,
             label: t('ui.autoUpdateTitle'),
             value: manual ? 'manual' : 'auto',
             // 更新动作在途时锁住分段控件（与旁边两个按钮的 disabled 同步），避免切换方式与在途写操作打架。
@@ -3616,7 +3663,10 @@ function BibSetDshGoPage(props) {
   const upSelfDisabled = update.disabled === true;
   const upOfficialAvailable = update.managedByHost === true;
   const upOfficialMode = upOfficialAvailable && update.updateSource === 'official';
-  const upDisabled = upSelfDisabled || upOfficialMode;
+  const upHostAuto = upOfficialAvailable && !upOfficialMode && update.hostAuto === true;
+  const upHostGit = upOfficialAvailable && !upOfficialMode && update.hostManagedGit === true;
+  const upHostReadOnly = upHostAuto || upHostGit;
+  const upDisabled = upSelfDisabled || upOfficialMode || upHostReadOnly;
   const upManual = update.autoUpdate === false;
   const upShown = function (v) { return typeof v === 'string' && v.length > 0 ? v : t('ui.versionUnknown'); };
   const upRestartKind = bibSetRestartKind(update);
@@ -3629,6 +3679,15 @@ function BibSetDshGoPage(props) {
   let upStatus = t(upLatest ? 'ui.updateUpToDate' : 'ui.updateErrorCheckFailed');
   if (upSelfDisabled) upStatus = t('ui.updateDisabled');
   else if (upOfficialMode) upStatus = t('ui.updateSourceOfficialActive');
+  else if (upHostGit) upStatus = t('ui.updateHostGitTitle');
+  else if (upHostAuto) {
+    if (upRestartKind === 'update') upStatus = t('ui.updatePendingRestart', { version: upShown(update.diskVersion) });
+    else if (upRestartKind === 'rollback') upStatus = t('ui.updateRolledBack', { version: upShown(update.diskVersion) });
+    else if (upRestartKind === 'downgrade') upStatus = t('ui.updateDowngradePending', { version: upShown(update.diskVersion), running: upShown(update.runningVersion) });
+    else if (update.lastError) upStatus = t('ui.updateFailed');
+    else if (upAvailable) upStatus = t('ui.updateAutoPending', { version: upLatest });
+    else upStatus = t('ui.updateUpToDate');
+  }
   else if (upBusy && upPhase === 'install' && upLatest) upStatus = t('ui.updateInstalling', { version: upLatest });
   else if (upRestartKind === 'update') upStatus = t('ui.updatePendingRestart', { version: upShown(update.diskVersion) });
   else if (upRestartKind === 'rollback') upStatus = t('ui.updateRolledBack', { version: upShown(update.diskVersion) });
@@ -3660,7 +3719,11 @@ function BibSetDshGoPage(props) {
       ? t('ui.versionRunning', { version: upShown(update.runningVersion) }) + ' · ' + t('ui.updateDisabledWhy')
       : upOfficialMode
         ? t('ui.versionRunning', { version: upShown(update.runningVersion) }) + ' · ' + t('ui.updateSourceOfficialDesc')
-        : upFacts.join(' · '),
+        : upHostGit
+          ? t('ui.versionRunning', { version: upShown(update.runningVersion) }) + ' · ' + t('ui.updateHostGitNotice')
+          : upHostAuto
+            ? upFacts.join(' · ') + ' · ' + t('ui.updateAutoManaged')
+            : upFacts.join(' · '),
   });
   const upSourceRow = (!upNull && !upSelfDisabled && upOfficialAvailable)
     ? React.createElement(BibSetGoRow, {

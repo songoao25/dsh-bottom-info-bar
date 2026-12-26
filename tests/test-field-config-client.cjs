@@ -854,7 +854,7 @@ check('构建产物含被注入的字段注册表与插件配置页注册（非�
 
   // ③ 原生 SegmentedControl：只透传调用点给的布局类，外观全归宿主
   const segFn = extractFunctionFrom(clientSrc, 'bibSetQuotaMode');
-  const segNative = segFn.slice(segFn.indexOf('if (BIB_SET_NATIVE_SEGMENTED) {'), segFn.indexOf('const refs = React.useRef({});'));
+  const segNative = segFn.slice(segFn.indexOf('if (BIB_SET_NATIVE_SEGMENTED'), segFn.indexOf('const refs = React.useRef({});'));
   check('原生 SegmentedControl 只透传 props.className（自绘类 .bib-set-quota-mode* 只服务兜底）',
     segNative.length > 0 && segNative.includes('className: props.className')
     && !segNative.includes('bib-set-quota-mode-opt'), true);
