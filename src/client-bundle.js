@@ -3019,7 +3019,7 @@ const BIB_SET_SECTIONS = [
   { id: 'pricing', render: function (deps) { return bibSetPricingCatalogSection({ pricingCatalog: deps.pricingCatalog }); } },
   { id: 'credentials', render: function (deps) { return bibSetCredentialsSection({ credentialState: deps.credentialState, credentialDrafts: deps.credentialDrafts, credentialBusyRef: deps.credentialBusyRef, credentialFeedback: deps.credentialFeedback, onCredentialDraft: deps.onCredentialDraft, onCredentialSave: deps.onCredentialSave, onCredentialClear: deps.onCredentialClear }); } },
   { id: 'data', render: function (deps) { return bibSetDataCard({ busy: deps.busy, onExport: deps.runExport, onClear: deps.runClearRecords }); } },
-  { id: 'version', render: function (deps) { return bibSetVersionSection({ state: deps.updateState, error: deps.updateError, busy: deps.updateBusy, phase: deps.updatePhase, onToggleAuto: deps.onToggleUpdateAuto, onCheck: deps.onCheckUpdate, onInstall: deps.onInstallUpdate, onForce: deps.onForceUpdate, onRollback: deps.onRollbackUpdate, onWhatsNewRecordSeen: deps.onWhatsNewRecordSeen }); } },
+  { id: 'version', render: function (deps) { return bibSetVersionSection({ state: deps.updateState, error: deps.updateError, busy: deps.updateBusy, phase: deps.updatePhase, onToggleAuto: deps.onToggleUpdateAuto, onSelectSource: deps.onSelectUpdateSource, onCheck: deps.onCheckUpdate, onInstall: deps.onInstallUpdate, onForce: deps.onForceUpdate, onRollback: deps.onRollbackUpdate, onWhatsNewRecordSeen: deps.onWhatsNewRecordSeen }); } },
 ];
 function bibSetSectionNodes(deps) {
   return BIB_SET_SECTIONS.map(function (section) {
@@ -3181,6 +3181,7 @@ function bibSetRestartKind(state) {
 //   等于立即安装、设置页还会被弹回顶部（用户原话：「我刚刚的测试发现，点了一下检查更新，
 //   它就直接装好了」）。语义拆开之后，检查是纯读动作，按钮放在哪里都无害，也就不必再按方式隐藏。
 const BIB_SET_UPDATE_MODE_ID = 'bib-set-update-mode';
+const BIB_SET_UPDATE_SOURCE_ID = 'bib-set-update-source';
 // 更新亮点条目标题：中英两语随包，当前语言缺失回退 en → zh（zh-hant 用简体）。
 function whatsNewEntryTitle(entry) {
   const title = entry && entry.title ? entry.title : {};
@@ -3230,9 +3231,8 @@ function bibSetWhatsNewRecord(props) {
 }
 function bibSetVersionSection(props) {
   const state = props.state;
-  // DSH 原生更新接管时（0.2.2-rc.1+ 的 registry / 固定 commit git 安装）不显示第二套更新入口，
-  // 避免同一页面出现两个安装按钮、绕过宿主依赖与兼容性检查。
-  if (state && state.managedByHost === true) return null;
+  // 双通道（1.47.0）：默认显示本插件的全自动更新；宿主能管当前安装时，卡片里可以直接切到
+  // 「DSH 官方更新」。切到官方后本插件不再自动替换文件，只保留来源切换和官方入口说明。
   // 【2026-09-25 血案】宿主进程还没加载到这一版插件代码时（典型场景：包文件已被替换成新版，
   // 但 DSH 还跑着启动时载入的旧 host —— 桌面端更新插件后没重启就是这个样子），
   // getUpdateState 这个接口在旧 host 里根本不存在，读状态必然失败。
@@ -3257,9 +3257,54 @@ function bibSetVersionSection(props) {
   // 不写清楚用户会以为按钮点漏了。
   const phase = props.phase === 'check' || props.phase === 'install' ? props.phase : null;
   const disabled = state.disabled === true;
+  // 官方更新只对宿主能管理的安装可用（DSH 0.2.2-rc.1+ 的 registry / 固定 commit Git）。
+  // 默认来源是本插件（self）；只有用户显式选了 official 且宿主可用才停用本插件的自动更新。
+  const officialAvailable = state.managedByHost === true;
+  const officialActive = officialAvailable && state.updateSource === 'official';
   // 「手动更新」= 自动下载关掉了。方向必须按 `=== false` 判定：任何非 false 的值都算全自动。
   const manual = state.autoUpdate === false;
   const shown = function (value) { return typeof value === 'string' && value.length > 0 ? value : t('ui.versionUnknown'); };
+  // 更新来源：两条路二选一。官方选项只在宿主能管当前安装时出现；不能管时说明为何只有本插件更新。
+  const sourceRow = disabled ? null : React.createElement('div', { className: 'bib-set-data-row' },
+    React.createElement('div', { className: 'bib-set-data-copy' },
+      React.createElement('p', { className: 'bib-set-data-title' }, t('ui.updateSourceTitle')),
+      React.createElement('p', { className: 'bib-set-data-desc' }, officialActive
+        ? t('ui.updateSourceOfficialShort')
+        : officialAvailable ? t('ui.updateSourceDesc') : t('ui.updateSourceUnavailable'))),
+    officialAvailable ? React.createElement('div', { className: 'bib-set-data-button-group' },
+      React.createElement(bibSetQuotaMode, {
+        id: BIB_SET_UPDATE_SOURCE_ID,
+        label: t('ui.updateSourceTitle'),
+        value: officialActive ? 'official' : 'self',
+        disabled: busy,
+        normalize: function (value) { return value === 'official' ? 'official' : 'self'; },
+        onSelect: function (value) {
+          if (busy || !props.onSelectSource) return;
+          const next = value === 'official' ? 'official' : 'self';
+          if ((next === 'official') === officialActive) return;
+          props.onSelectSource(next);
+        },
+        options: [
+          { value: 'self', label: t('ui.updateSourceSelf') },
+          { value: 'official', label: t('ui.updateSourceOfficial') },
+        ],
+      })) : null);
+  if (officialActive) {
+    return React.createElement('section', { className: 'bib-set-card bib-set-card--panel', 'aria-labelledby': 'bib-set-version-title' },
+      bibSetCardHeader({
+        static: true,
+        titleId: 'bib-set-version-title',
+        title: t('ui.versionAndUpdateTitle'),
+        description: t('ui.versionAndUpdateDesc'),
+      }),
+      React.createElement('div', { className: 'bib-set-data-actions' },
+        sourceRow,
+        React.createElement('div', { className: 'bib-set-data-row' },
+          React.createElement('div', { className: 'bib-set-data-copy' },
+            React.createElement('p', { className: 'bib-set-data-title' }, t('ui.updateSourceOfficialActive')),
+            React.createElement('p', { className: 'bib-set-data-desc' },
+              t('ui.versionRunning', { version: shown(state.runningVersion) }) + ' · ' + t('ui.updateSourceOfficialDesc'))))));
+  }
   // 方向由 host 判定（见 getUpdateState）：update = 磁盘已是新版待重启；rollback = 用户点过回滚、
   // 磁盘比运行版本旧；downgrade = 磁盘比运行版本旧，但不是用户回滚的（插件被外部装成了旧版）。
   // 三者都只有重启才生效，但说法必须分开：把外部降级说成「已回滚」既冤枉用户又让人看不懂。
@@ -3324,6 +3369,7 @@ function bibSetVersionSection(props) {
       description: t('ui.versionAndUpdateDesc'),
     }),
     React.createElement('div', { className: 'bib-set-data-actions' },
+      sourceRow,
       // ① 状态：结论在上（大字），事实在下（小字）；按钮就贴在结论右侧 —— 结论与处置同一处，
       // 不再让用户去「更新方式」那一行找按钮（那里是设置，不是动作）。
       React.createElement('div', { className: 'bib-set-data-row' },
@@ -3567,7 +3613,10 @@ function BibSetDshGoPage(props) {
   const upNull = deps.updateState == null;
   const upBusy = deps.updateBusy === true;
   const upPhase = deps.updatePhase === 'check' || deps.updatePhase === 'install' ? deps.updatePhase : null;
-  const upDisabled = update.disabled === true;
+  const upSelfDisabled = update.disabled === true;
+  const upOfficialAvailable = update.managedByHost === true;
+  const upOfficialMode = upOfficialAvailable && update.updateSource === 'official';
+  const upDisabled = upSelfDisabled || upOfficialMode;
   const upManual = update.autoUpdate === false;
   const upShown = function (v) { return typeof v === 'string' && v.length > 0 ? v : t('ui.versionUnknown'); };
   const upRestartKind = bibSetRestartKind(update);
@@ -3578,7 +3627,8 @@ function BibSetDshGoPage(props) {
   const upShowFallback = !upDisabled && (upCanRollback || upHeld);
   const upShowInstall = !upDisabled && upAvailable && !upHeld;
   let upStatus = t(upLatest ? 'ui.updateUpToDate' : 'ui.updateErrorCheckFailed');
-  if (upDisabled) upStatus = t('ui.updateDisabled');
+  if (upSelfDisabled) upStatus = t('ui.updateDisabled');
+  else if (upOfficialMode) upStatus = t('ui.updateSourceOfficialActive');
   else if (upBusy && upPhase === 'install' && upLatest) upStatus = t('ui.updateInstalling', { version: upLatest });
   else if (upRestartKind === 'update') upStatus = t('ui.updatePendingRestart', { version: upShown(update.diskVersion) });
   else if (upRestartKind === 'rollback') upStatus = t('ui.updateRolledBack', { version: upShown(update.diskVersion) });
@@ -3606,10 +3656,33 @@ function BibSetDshGoPage(props) {
   const upActionBar = upButtons.length > 0 ? React.createElement('div', { className: 'bib-go-actions' }, upButtons) : null;
   const upStatusRow = React.createElement(BibSetGoRow, {
     title: upStatus,
-    desc: upDisabled
+    desc: upSelfDisabled
       ? t('ui.versionRunning', { version: upShown(update.runningVersion) }) + ' · ' + t('ui.updateDisabledWhy')
-      : upFacts.join(' · '),
+      : upOfficialMode
+        ? t('ui.versionRunning', { version: upShown(update.runningVersion) }) + ' · ' + t('ui.updateSourceOfficialDesc')
+        : upFacts.join(' · '),
   });
+  const upSourceRow = (!upNull && !upSelfDisabled && upOfficialAvailable)
+    ? React.createElement(BibSetGoRow, {
+      title: t('ui.updateSourceTitle'),
+      desc: upOfficialMode ? t('ui.updateSourceOfficialShort') : t('ui.updateSourceDesc'),
+      stack: true,
+      control: React.createElement(BibSetGoSegmented, {
+        label: t('ui.updateSourceTitle'), value: upOfficialMode ? 'official' : 'self', disabled: upBusy,
+        options: [
+          { value: 'self', label: t('ui.updateSourceSelf') },
+          { value: 'official', label: t('ui.updateSourceOfficial') },
+        ],
+        onChange: function (value) { if (!upBusy && deps.onSelectUpdateSource) deps.onSelectUpdateSource(value === 'official' ? 'official' : 'self'); },
+      }),
+    })
+    : null;
+  const upSourceNoteRow = (!upNull && !upSelfDisabled && !upOfficialAvailable)
+    ? React.createElement(BibSetGoRow, {
+      title: t('ui.updateSourceTitle'),
+      desc: t('ui.updateSourceUnavailable'),
+    })
+    : null;
   const upErrorRow = (update.lastError && !upDisabled) ? React.createElement('div', { className: 'bib-go-static-row' },
     React.createElement('span', { className: 'bib-go-srow-desc' }, updateErrorText(update.lastErrorKind || update.lastError))) : null;
   const upModeRow = upDisabled ? null : React.createElement(BibSetGoRow, {
@@ -3749,7 +3822,9 @@ function BibSetDshGoPage(props) {
         React.createElement(BibSetGoCard, null,
           upNull
             ? React.createElement(BibSetGoRow, { title: deps.updateError ? t('ui.versionUnavailable') : t('ui.loadingInfoBarSettings') })
-            : upStatusRow,
+            : upSourceRow,
+          upNull ? null : upSourceNoteRow,
+          upNull ? null : upStatusRow,
           upNull ? null : upErrorRow,
           upNull ? null : upModeRow,
           upNull ? null : upFallbackRow,
@@ -3900,6 +3975,11 @@ function InfoBarSettingsSection() {
     const enabled = next !== false;
     setUpdateState(function (prev) { return prev ? Object.assign({}, prev, { autoUpdate: enabled }) : prev; });
     runUpdateAction('mode', function () { return rpc('setUpdateAuto', { enabled: enabled }); });
+  }
+  function onSelectUpdateSource(next) {
+    const source = next === 'official' ? 'official' : 'self';
+    setUpdateState(function (prev) { return prev ? Object.assign({}, prev, { updateSource: source }) : prev; });
+    runUpdateAction('source', function () { return rpc('setUpdateSource', { source: source }); });
   }
   // 安装确认（2026-11-13）：对齐 ChatGPT 订阅插件（dsh-chatgpt-sub）的同款确认窗 ——
   // 新宿主用原生 RiskConfirmation（「安装新版本？」+ 说明 + 勾选「我已了解」后才能点确认）；
@@ -4417,6 +4497,7 @@ function InfoBarSettingsSection() {
         updateBusy: updateBusy,
         updatePhase: updatePhase,
         onToggleUpdateAuto: onToggleUpdateAuto,
+        onSelectUpdateSource: onSelectUpdateSource,
         onCheckUpdate: onCheckUpdate,
         onInstallUpdate: onInstallUpdate,
         onForceUpdate: onForceUpdate,
@@ -4505,6 +4586,7 @@ function InfoBarSettingsSection() {
       updateBusy: updateBusy,
       updatePhase: updatePhase,
       onToggleUpdateAuto: onToggleUpdateAuto,
+      onSelectUpdateSource: onSelectUpdateSource,
       onCheckUpdate: onCheckUpdate,
       onInstallUpdate: onInstallUpdate,
       onForceUpdate: onForceUpdate,

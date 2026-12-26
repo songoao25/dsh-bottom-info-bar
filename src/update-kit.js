@@ -626,7 +626,11 @@ export function createSelfUpdater(options) {
   const backupRoot = join(dataDir, 'update-backup')
   const lockFile = join(dataDir, 'update.lock')
 
-  let state = { autoUpdate: true, pendingVersion: null, holdVersion: null, updatedAt: null, lastError: null, lastCheckAt: null }
+  // Update source is the integrating plugin's choice: 'self' means its own
+  // full-auto updater (the default); 'official' lets the DSH plugin page handle
+  // updates. The kit stores the preference, while the caller checks whether the
+  // host can manage this install before honoring 'official'.
+  let state = { autoUpdate: true, updateSource: 'self', pendingVersion: null, holdVersion: null, updatedAt: null, lastError: null, lastCheckAt: null }
   const inFlight = { check: null, install: null }
 
   function diskManifest() { return readManifestAt(packageDir) }
@@ -704,6 +708,7 @@ export function createSelfUpdater(options) {
       if (parsed) {
         state = {
           autoUpdate: parsed.autoUpdate !== false,
+          updateSource: parsed.updateSource === 'official' ? 'official' : 'self',
           pendingVersion: typeof parsed.pendingVersion === 'string' ? parsed.pendingVersion : null,
           holdVersion: typeof parsed.holdVersion === 'string' ? parsed.holdVersion : null,
           updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : null,
@@ -947,6 +952,14 @@ export function createSelfUpdater(options) {
     },
     setAutoUpdate(enabled) {
       state.autoUpdate = enabled !== false
+      saveState()
+      return updater.getState()
+    },
+    // Two-path integrations persist which update source the user picked. The
+    // default is the plugin's own full-auto updater ('self'). This method only
+    // stores the preference; it never invokes either update engine.
+    setUpdateSource(source) {
+      state.updateSource = source === 'official' ? 'official' : 'self'
       saveState()
       return updater.getState()
     },

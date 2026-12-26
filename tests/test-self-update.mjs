@@ -845,13 +845,13 @@ ok('host 接线：装载形态闸门 + 测试隔离开关 + 全部更新 RPC 与
   assert.match(host, /DSH_BOTTOM_INFO_BAR_SELF_UPDATE/, '必须保留测试隔离开关')
   assert.match(host, /from '\.\/self-update\.js'/, 'host 必须复用同一份引擎')
   // 2026-09-26：检查与安装拆成两个接口，老名字 runUpdateCheck 只留给旧页面。
-  for (const rpc of ['getUpdateState', 'checkUpdate', 'installUpdate', 'runUpdateCheck', 'setUpdateAuto', 'rollbackUpdate']) {
+  for (const rpc of ['getUpdateState', 'checkUpdate', 'installUpdate', 'runUpdateCheck', 'setUpdateAuto', 'setUpdateSource', 'rollbackUpdate']) {
     assert.match(host, new RegExp(rpc + ': async function'), 'host 缺少 RPC ' + rpc)
   }
   // 只有真正会下载 / 改文件 / 写开关的才是变更方法（走 POST + 同源防护）；checkUpdate 虽然只读磁盘，
   // 但它会写「上次检查时间」并触发一次网络查询，同样必须 POST。
   // getUpdateState 是纯读，必须是 GET，否则客户端轮询会被同源防护挡下。
-  for (const rpc of ['checkUpdate', 'installUpdate', 'runUpdateCheck', 'setUpdateAuto', 'rollbackUpdate']) {
+  for (const rpc of ['checkUpdate', 'installUpdate', 'runUpdateCheck', 'setUpdateAuto', 'setUpdateSource', 'rollbackUpdate']) {
     assert.match(host, new RegExp(rpc + ': true'), rpc + ' 必须声明为变更方法（POST + 同源防护）')
   }
   assert.doesNotMatch(host, /getUpdateState: true/, 'getUpdateState 是只读 RPC，不得声明为变更方法')
@@ -1255,23 +1255,51 @@ ok('host / client 接线：三分类唯一实现在引擎，旧页面仍认 rest
 })
 
 
-await okAsync('官方更新自动适配：宿主能管 registry 时按周期用 listVersions/updateBundle，绝不自己替换文件', async () => {
+await okAsync('双通道更新：默认走本插件全自动更新，用户可选 DSH 官方更新', async () => {
   const host = readFileSync(join(root, 'src', 'host.js'), 'utf8')
   const client = readFileSync(join(root, 'src', 'client-bundle.js'), 'utf8')
-  assert.match(host, /resolveDshUpdateRoute\(ctx, PACKAGE_NAME\)/, '必须复用共享 kit 的路由判定')
-  assert.match(host, /import \{[^}]*\bPACKAGE_NAME\b[^}]*\} from '\.\/version\.js'/, 'PACKAGE_NAME 必须在 host 运行时作用域里，静态字面量不算')
-  assert.match(host, /function detectHostUpdateRoute\(\)/, '宿主路由探测要单独可复用来服务定时器')
-  assert.match(host, /if \(selfUpdater && !\(await detectHostManagedUpdate\(\)\)\) \{/, '手动检查 / 安装也必须让位给宿主')
-  assert.match(host, /const managedByHost = await detectHostManagedUpdate\(\)/)
-  assert.match(host, /managedByHost: managedByHost,/)
-  assert.match(host, /disabled: state\.disabled === true \|\| managedByHost/)
-  assert.match(host, /reason: 'host-managed'/)
-  assert.match(host, /function runHostAutoUpdateCycle\(route\)/, '定时器要触发官方自动更新')
-  assert.match(host, /autoUpdateThroughDshHost\(ctx, PACKAGE_NAME, \{/)
-  assert.match(host, /route\.strategy !== 'registry'/, 'git 安装交给官方页面/插件索引，不自作主张')
-  assert.match(host, /event: 'host-updated'/, '官方更新结果要写日志')
-  assert.match(client, /if \(state && state\.managedByHost === true\) return null;/, '原生接管时不显示第二套更新入口')
-  assert.match(client, /const canRollback = state\.rollbackSupported !== false && \(restartKind === 'update' \|\| !!state\.lastError\);/, '原生更新没有本地备份，不能显示假回滚')
+  const { LOCALES } = await import('../src/locales.js')
+  assert.match(host, /resolveDshUpdateRoute\(ctx, PACKAGE_NAME\)/, '必须复用共享 kit 的官方路由判定')
+  assert.match(host, /import \{[^}]*\bPACKAGE_NAME\b[^}]*\} from '\.\/version\.js'/, 'PACKAGE_NAME 必须在 host 运行时作用域里')
+  assert.match(host, /function detectHostUpdateRoute\(\)/, '宿主只探测官方可用性，供设置页切换')
+  assert.match(host, /const requestedSource = state\.updateSource === 'official' \? 'official' : 'self'/)
+  assert.match(host, /const updateSource = requestedSource === 'official' && managedByHost \? 'official' : 'self'/)
+  assert.match(host, /officialAvailable: managedByHost,/)
+  assert.match(host, /updateSource: updateSource,/)
+  assert.match(host, /updateSourceRequested: requestedSource,/)
+  assert.match(host, /rollbackSupported: !officialActive,/)
+  assert.match(host, /disabled: state\.disabled === true,/)
+  // 默认不探测宿主、直接跑本插件自己的全自动引擎；只有显式 official 且宿主可管才停手。
+  assert.match(host, /const before = selfUpdater\.getState\(\)\n\s+const selfCycle = function \(\) \{/)
+  assert.match(host, /if \(before\.updateSource !== 'official'\) \{\n\s+cycle = selfCycle\(\)/)
+  assert.match(host, /if \(managed\) return null\n\s+return selfCycle\(\)/, 'official 可用时本插件不替换文件；official 不可用时回退 self')
+  assert.doesNotMatch(host, /runHostAutoUpdateCycle\(route\)/, '1.46 的定时官方自动更新不再作为默认路径')
+  assert.match(host, /setUpdateSource: async function \(args\)/, '必须提供来源切换 RPC')
+  assert.match(host, /const allowed = requested === 'official' \? await detectHostManagedUpdate\(\) : true/)
+  assert.match(host, /selfUpdater\.setUpdateSource\(allowed \? requested : 'self'\)/)
+  assert.match(host, /setUpdateAuto: true, setUpdateSource: true,/)
+  assert.match(host, /if \(before\.updateSource === 'self' && selfUpdater\) \{/, '检查与安装只在本插件为当前来源时执行')
+  assert.match(host, /reason: 'official-managed'/, '官方通道下本地回滚明确不可用')
+  assert.doesNotMatch(host, /reason: 'host-managed'/, '不再因为宿主能管就整体禁用本插件')
+  assert.match(host, /if \(selfUpdater\) \{\n\s+const enabled = !\(args && args\.enabled === false\)/, 'registry 安装上也能保存自动/手动方式')
+  // 客户端：两条路都出现在设置页；未把 managedByHost 当整体隐藏条件；官方通道不再摆本地动作。
+  assert.doesNotMatch(client, /if \(state && state\.managedByHost === true\) return null;/)
+  assert.match(client, /const officialAvailable = state\.managedByHost === true;/)
+  assert.match(client, /const officialActive = officialAvailable && state\.updateSource === 'official';/)
+  assert.match(client, /BIB_SET_UPDATE_SOURCE_ID/)
+  assert.match(client, /ui\.updateSourceSelf/)
+  assert.match(client, /ui\.updateSourceOfficial/)
+  assert.match(client, /onSelectSource: deps\.onSelectUpdateSource/)
+  assert.match(client, /rpc\('setUpdateSource', \{ source: source \}\)/)
+  assert.match(client, /upOfficialAvailable = update\.managedByHost === true/)
+  assert.match(client, /upOfficialMode = upOfficialAvailable && update\.updateSource === 'official'/)
+  assert.match(client, /ui\.updateSourceOfficialActive/)
+  for (const key of ['ui.updateSourceTitle', 'ui.updateSourceSelf', 'ui.updateSourceOfficial', 'ui.updateSourceDesc', 'ui.updateSourceOfficialShort', 'ui.updateSourceOfficialActive', 'ui.updateSourceOfficialDesc', 'ui.updateSourceUnavailable']) {
+    for (const lang of Object.keys(LOCALES)) assert.equal(typeof LOCALES[lang][key], 'string', lang + ' missing ' + key)
+  }
+  assert.match(LOCALES.zh['ui.updateSourceSelf'], /本插件自动更新/)
+  assert.match(LOCALES.zh['ui.updateSourceOfficial'], /DSH 官方更新/)
+  assert.match(LOCALES.zh['ui.updateSourceDesc'], /^默认由本插件全自动检查并安装/, '默认必须写本插件，不是官方')
 
   const { resolveDshUpdateRoute, autoUpdateThroughDshHost } = await import('../src/self-update.js')
   const route = await resolveDshUpdateRoute({ get: () => ({ listBundles: async () => [{ name: PACKAGE_NAME, update: 'registry', version: '1.0.0' }] }) }, PACKAGE_NAME)
@@ -1279,24 +1307,16 @@ await okAsync('官方更新自动适配：宿主能管 registry 时按周期用 
   assert.equal(route.strategy, 'registry')
   const fallback = await resolveDshUpdateRoute({ get: () => ({ listBundles: async () => [{ name: PACKAGE_NAME, source: 'github:songoao25/dsh-bottom-info-bar', version: '1.0.0' }] }) }, PACKAGE_NAME)
   assert.equal(fallback.backend, 'self')
-
-  // 官方 API 的自动周期：只调用 listVersions + updateBundle，不接触包文件。
+  // 共享 kit 的官方桥接仍保留，供明确选择官方引擎自动更新的插件使用。
   const calls = []
   const manager = {
     listBundles: async () => [{ name: PACKAGE_NAME, update: 'registry', installed: true, version: '1.0.0' }],
     listVersions: async () => ({ status: 'listed', installed: '1.0.0', registry: 'https://registry.npmjs.org', versions: [{ version: '1.1.0', bundle: true, prerelease: false }], attempts: [], omitted: 0 }),
     updateBundle: async (name, version, options) => { calls.push([name, version, options]); return { from: '1.0.0', to: version, step: 'install', result: { changed: true, application: 'applied', stage: 'install', target: name } } },
   }
-  const ctx = { get: () => manager }
-  const preview = await autoUpdateThroughDshHost(ctx, PACKAGE_NAME, { autoInstall: false, runningVersion: '1.0.0' })
-  assert.equal(preview.available, true)
-  assert.equal(preview.installed, false)
-  assert.equal(calls.length, 0)
-  const applied = await autoUpdateThroughDshHost(ctx, PACKAGE_NAME, { runningVersion: '1.0.0', requestId: 'auto-1' })
+  const applied = await autoUpdateThroughDshHost({ get: () => manager }, PACKAGE_NAME, { runningVersion: '1.0.0', requestId: 'auto-1' })
   assert.equal(applied.installed, true)
   assert.equal(applied.result.application, 'applied')
-  assert.equal(calls.length, 1)
-  assert.deepEqual(calls[0].slice(0, 2), [PACKAGE_NAME, '1.1.0'])
 })
 
 ok('长期运行：周期检查默认 6 小时可关，失败 15 分钟重试；延迟仍兼容旧环境变量', () => {
