@@ -125,7 +125,7 @@ check('移除判定按宿主过滤原生字段（新宿主原生按钮不算插�
 const tailSel = '.bi-tail';
 check('尾巴规则存在（圆环与末节点同组）', declarations(tailSel) !== null, true);
 check('尾巴用 inline-flex', has(tailSel, 'display: inline-flex'), true);
-check('尾巴不参与 flex 伸缩', has(tailSel, 'flex: 0 0 auto'), true);
+check('尾巴可收缩不放大：给长模型名/错误让出宽度', has(tailSel, 'flex: 0 1 auto') && has(tailSel, 'min-width: 0'), true);
 check('尾巴内文本不折行', has(tailSel, 'white-space: nowrap'), true);
 check('主行组装走 attachContextMeter', clientSrc.includes('...attachContextMeter(nodes, contextNode, React.createElement)'), true);
 check('旧的裸追加写法已移除（圆环不得作为独立子项）', /\.\.\.nodes,\s*contextNode\)/.test(clientSrc), false);

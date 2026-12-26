@@ -92,7 +92,7 @@ check('标签与数据通过 metric 组件统一 4px 边界，不依赖普通字
   && clientSrc.includes("metric(t('ui.session'), costTxt)")
   && clientSrc.includes("metric(t('ui.cacheHit'), hit + '%')"), true);
 check('超长模型名不会被根容器裁切：模型详情可整体换行，视觉胶囊保留能力词并省略过长型号', !clientSrc.includes('display: block; overflow: hidden; font-size: 12px')
-  && clientSrc.includes('.bi-row2 > .bi-model-group { white-space: normal; }')
+  && clientSrc.includes('.bi-row2 > .bi-model-group, .bi-tail .bi-model-group { white-space: normal; }')
   && clientSrc.includes('.bi-model-detail { display: inline-flex;')
   && clientSrc.includes('.bi-vision-model { min-width: 0; overflow: hidden; text-overflow: ellipsis; }')
   && clientSrc.includes("React.createElement('span', { className: 'bi-vision-kind' }, t('ui.vision'))"), true);
