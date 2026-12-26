@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.47.2](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.47.1...v1.47.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **go:** make segmented controls accessible and viewport-responsive ([#421](https://github.com/songoao25/dsh-bottom-info-bar/issues/421)) ([96585c3](https://github.com/songoao25/dsh-bottom-info-bar/commit/96585c3121025b6539185f2afaf83ebb66a9829b))
+
 ## [1.47.1](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.47.0...v1.47.1) (2026-12-26)
 
 
