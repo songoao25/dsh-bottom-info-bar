@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.47.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.46.0...v1.47.0) (2026-12-26)
+
+
+### Features
+
+* default to plugin auto-updates and offer official update source ([#417](https://github.com/songoao25/dsh-bottom-info-bar/issues/417)) ([67f31cd](https://github.com/songoao25/dsh-bottom-info-bar/commit/67f31cdbdcf00401af910bda21298e21ce407582))
+
 ## [1.46.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.45.1...v1.46.0) (2026-12-26)
 
 
