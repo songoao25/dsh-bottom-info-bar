@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.45.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.44.0...v1.45.0) (2026-12-26)
+
+
+### Features
+
+* support Morph Ultra daily allowance ([#411](https://github.com/songoao25/dsh-bottom-info-bar/issues/411)) ([a423034](https://github.com/songoao25/dsh-bottom-info-bar/commit/a423034e270eaa376de66f2aab277d9d58d8f218))
+
 ## [1.44.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.43.0...v1.44.0) (2026-12-25)
 
 
