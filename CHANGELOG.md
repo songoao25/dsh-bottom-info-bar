@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.47.1](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.47.0...v1.47.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* route registry auto-updates through DSH and fix narrow layouts ([#419](https://github.com/songoao25/dsh-bottom-info-bar/issues/419)) ([453bc17](https://github.com/songoao25/dsh-bottom-info-bar/commit/453bc17bbc2fb971f4e340fd8101c44600862ff2))
+
 ## [1.47.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.46.0...v1.47.0) (2026-12-26)
 
 
