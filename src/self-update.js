@@ -15,6 +15,7 @@ export const SELF_UPDATE_MAX_DELAY_MS = kit.SELF_UPDATE_MAX_DELAY_MS
 export const UPDATE_ERROR_KINDS = kit.UPDATE_ERROR_KINDS
 export const SELF_UPDATE_DEFAULT_RETRY_MS = kit.SELF_UPDATE_DEFAULT_RETRY_MS
 export const resolveDshUpdateRoute = kit.resolveDshUpdateRoute
+export const autoUpdateThroughDshHost = kit.autoUpdateThroughDshHost
 export const describeUpdateError = kit.describeUpdateError
 export const classifyRestart = kit.classifyRestart
 export const parseTar = kit.parseTar
