@@ -968,7 +968,7 @@ ok('设置页三层组织：状态 / 设置 / 兜底，动作按钮与设置分�
   assert.match(client, /manual \? t\('ui\.updateModeManualDesc'\) : t\('ui\.updateModeAutoDesc'\)/)
   // ③ 兜底层：回滚的唯一依据不再是 pendingVersion —— 它为了定位备份而永不清除，
   //    原来那样写会让「回滚到上一版」一旦更新成功就永久常驻（用户说「像乱加上去的」）。
-  assert.match(client, /const canRollback = restartKind === 'update' \|\| !!state\.lastError;/)
+  assert.match(client, /const canRollback = state\.rollbackSupported !== false && \(restartKind === 'update' \|\| !!state\.lastError\);/)
   assert.doesNotMatch(client, /canRollback = !!state\.pendingVersion/)
   // 失败原因讲人话：读代号，绝不把英文报错回显给用户
   assert.match(client, /updateErrorText\(state\.lastErrorKind \|\| state\.lastError\)/)
@@ -1247,7 +1247,7 @@ ok('host / client 接线：三分类唯一实现在引擎，旧页面仍认 rest
     '旧页面只认 restartDirection，不能改它的语义')
   // client：结论行三种说法分开
   assert.match(client, /else if \(restartKind === 'downgrade'\) statusText = t\('ui\.updateDowngradePending'/)
-  assert.match(client, /const canRollback = restartKind === 'update' \|\| !!state\.lastError;/)
+  assert.match(client, /const canRollback = state\.rollbackSupported !== false && \(restartKind === 'update' \|\| !!state\.lastError\);/)
   // 信息栏标记的悬浮提示按方向选，绝不再一律说「已更新到 X」
   assert.match(client, /const restartTitle = restartKind === 'rollback'/)
   assert.match(client, /title: restartTitle,/)
@@ -1255,23 +1255,48 @@ ok('host / client 接线：三分类唯一实现在引擎，旧页面仍认 rest
 })
 
 
-await okAsync('原生更新接管：host 先问 pluginManager，registry / 固定 commit git 不再自更新；client 隐藏重复卡片', async () => {
+await okAsync('官方更新自动适配：宿主能管 registry 时按周期用 listVersions/updateBundle，绝不自己替换文件', async () => {
   const host = readFileSync(join(root, 'src', 'host.js'), 'utf8')
   const client = readFileSync(join(root, 'src', 'client-bundle.js'), 'utf8')
   assert.match(host, /resolveDshUpdateRoute\(ctx, PACKAGE_NAME\)/, '必须复用共享 kit 的路由判定')
-  assert.match(host, /hostManagedUpdate = route && route\.backend === 'host'/)
+  assert.match(host, /import \{[^}]*\bPACKAGE_NAME\b[^}]*\} from '\.\/version\.js'/, 'PACKAGE_NAME 必须在 host 运行时作用域里，静态字面量不算')
+  assert.match(host, /function detectHostUpdateRoute\(\)/, '宿主路由探测要单独可复用来服务定时器')
   assert.match(host, /if \(selfUpdater && !\(await detectHostManagedUpdate\(\)\)\) \{/, '手动检查 / 安装也必须让位给宿主')
   assert.match(host, /const managedByHost = await detectHostManagedUpdate\(\)/)
   assert.match(host, /managedByHost: managedByHost,/)
   assert.match(host, /disabled: state\.disabled === true \|\| managedByHost/)
   assert.match(host, /reason: 'host-managed'/)
+  assert.match(host, /function runHostAutoUpdateCycle\(route\)/, '定时器要触发官方自动更新')
+  assert.match(host, /autoUpdateThroughDshHost\(ctx, PACKAGE_NAME, \{/)
+  assert.match(host, /route\.strategy !== 'registry'/, 'git 安装交给官方页面/插件索引，不自作主张')
+  assert.match(host, /event: 'host-updated'/, '官方更新结果要写日志')
   assert.match(client, /if \(state && state\.managedByHost === true\) return null;/, '原生接管时不显示第二套更新入口')
-  const { resolveDshUpdateRoute } = await import('../src/self-update.js')
+  assert.match(client, /const canRollback = state\.rollbackSupported !== false && \(restartKind === 'update' \|\| !!state\.lastError\);/, '原生更新没有本地备份，不能显示假回滚')
+
+  const { resolveDshUpdateRoute, autoUpdateThroughDshHost } = await import('../src/self-update.js')
   const route = await resolveDshUpdateRoute({ get: () => ({ listBundles: async () => [{ name: PACKAGE_NAME, update: 'registry', version: '1.0.0' }] }) }, PACKAGE_NAME)
   assert.equal(route.backend, 'host')
   assert.equal(route.strategy, 'registry')
   const fallback = await resolveDshUpdateRoute({ get: () => ({ listBundles: async () => [{ name: PACKAGE_NAME, source: 'github:songoao25/dsh-bottom-info-bar', version: '1.0.0' }] }) }, PACKAGE_NAME)
   assert.equal(fallback.backend, 'self')
+
+  // 官方 API 的自动周期：只调用 listVersions + updateBundle，不接触包文件。
+  const calls = []
+  const manager = {
+    listBundles: async () => [{ name: PACKAGE_NAME, update: 'registry', installed: true, version: '1.0.0' }],
+    listVersions: async () => ({ status: 'listed', installed: '1.0.0', registry: 'https://registry.npmjs.org', versions: [{ version: '1.1.0', bundle: true, prerelease: false }], attempts: [], omitted: 0 }),
+    updateBundle: async (name, version, options) => { calls.push([name, version, options]); return { from: '1.0.0', to: version, step: 'install', result: { changed: true, application: 'applied', stage: 'install', target: name } } },
+  }
+  const ctx = { get: () => manager }
+  const preview = await autoUpdateThroughDshHost(ctx, PACKAGE_NAME, { autoInstall: false, runningVersion: '1.0.0' })
+  assert.equal(preview.available, true)
+  assert.equal(preview.installed, false)
+  assert.equal(calls.length, 0)
+  const applied = await autoUpdateThroughDshHost(ctx, PACKAGE_NAME, { runningVersion: '1.0.0', requestId: 'auto-1' })
+  assert.equal(applied.installed, true)
+  assert.equal(applied.result.application, 'applied')
+  assert.equal(calls.length, 1)
+  assert.deepEqual(calls[0].slice(0, 2), [PACKAGE_NAME, '1.1.0'])
 })
 
 ok('长期运行：周期检查默认 6 小时可关，失败 15 分钟重试；延迟仍兼容旧环境变量', () => {

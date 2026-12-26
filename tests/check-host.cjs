@@ -43,9 +43,9 @@ const builtins = new Set([
   'apply', // 插件入口（对象形式 apply(ctx)）
   'next',  // waterfall 事件回调参数（llm/stream 的 next()）
   // Node 标准库导入与全局（静态形态）
-  'existsSync', 'mkdirSync', 'readFileSync', 'readdirSync', 'renameSync', 'rmSync', 'statSync', 'openSync', 'writeSync', 'readSync', 'fsyncSync', 'closeSync', 'chmodSync', 'realpathSync', 'randomUUID', 'createHash', 'createHmac', 'homedir', 'join', 'dirname', 'basename', 'resolve', 'isAbsolute',
+  'existsSync', 'mkdirSync', 'readFileSync', 'readdirSync', 'renameSync', 'rmSync', 'statSync', 'openSync', 'writeSync', 'readSync', 'fsyncSync', 'closeSync', 'chmodSync', 'realpathSync', 'appendFileSync', 'randomUUID', 'createHash', 'createHmac', 'homedir', 'join', 'dirname', 'basename', 'resolve', 'isAbsolute',
   // 自更新（src/self-update.js 的导入）走同一套静态白名单
-  'fileURLToPath', 'createSelfUpdater', 'classifyRestart', 'compareSemver', 'selfUpdateDelayMs', 'selfUpdateIntervalMs', 'resolveDshUpdateRoute', 'SELF_UPDATE_DEFAULT_RETRY_MS',
+  'fileURLToPath', 'createSelfUpdater', 'classifyRestart', 'compareSemver', 'selfUpdateDelayMs', 'selfUpdateIntervalMs', 'resolveDshUpdateRoute', 'autoUpdateThroughDshHost', 'SELF_UPDATE_DEFAULT_RETRY_MS',
   // 启动诊断采样器（src/startup-trace.js 的导入）
   'createStartupTrace',
   // 更新亮点（src/whats-new.js 的导入）

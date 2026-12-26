@@ -6,7 +6,7 @@
 // DSH_BOTTOM_INFO_BAR_DATA_DIR 覆盖目录），重启/中断后真实累计花费不丢失。
 // 订阅额度：本插件只读令牌（~/.codex/auth.json / opencode auth.json）查询额度、仅作显示；
 // 令牌的绑定/续期/写回由独立插件 dsh-chatgpt-sub 维护，本插件不写回、不续期、不注入凭据。
-import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, realpathSync, renameSync, rmSync, statSync, writeSync } from 'node:fs'
+import { appendFileSync, chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, realpathSync, renameSync, rmSync, statSync, writeSync } from 'node:fs'
 import { createHash, createHmac, randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
@@ -29,10 +29,10 @@ import {
   parseCerebrasCreditBalance, cerebrasActionId, parseAzureOpenAiSpend,
 } from './session-accounts.js'
 // 版本身份与语义化比较的唯一来源（包名/registry 地址/包版本/semver 比较，见 src/version.js）
-import { PACKAGE_DIR, PACKAGE_FILE, UPDATE_REGISTRY_URL, compareSemver, packageVersion } from './version.js'
+import { PACKAGE_DIR, PACKAGE_FILE, PACKAGE_NAME, UPDATE_REGISTRY_URL, compareSemver, packageVersion } from './version.js'
 // 自更新引擎（宿主没有「更新」动作，插件自己更新自己；见 docs/DECISIONS-AUTO-UPDATE.md）
 import { classifyRestart, createSelfUpdater, selfUpdateDelayMs } from './self-update.js'
-import { SELF_UPDATE_DEFAULT_RETRY_MS, resolveDshUpdateRoute, selfUpdateIntervalMs } from './self-update.js'
+import { SELF_UPDATE_DEFAULT_RETRY_MS, autoUpdateThroughDshHost, resolveDshUpdateRoute, selfUpdateIntervalMs } from './self-update.js'
 // 更新亮点通知（2026-12-23 方向一「一句话」）：数据与判定全在 whats-new.js 纯逻辑里，
 // host 只负责状态落盘与把结论塞进更新状态 payload，客户端不做版本比较。
 import { dismissWhatsNew, evaluateWhatsNew, markWhatsNewRecordSeen, pendingWhatsNewEntries } from './whats-new.js'
@@ -3333,22 +3333,61 @@ export default {
     // DSH 0.2.2-rc.1 起，官方插件管理器会为「registry / 固定 commit 的 git」安装提供更新：
     // 依赖树、engines.dsh 兼容性、取消与失败恢复都由宿主负责。这类安装不能再由插件自己覆盖
     // 包文件，否则绕过宿主检查。探测失败 / 旧宿主 / GitHub 分支安装继续走自更新。
-    let hostManagedUpdate = false
     let hostUpdateProbe = null
-    function detectHostManagedUpdate() {
+    function appendHostUpdateLog(entry) {
+      try {
+        mkdirSync(DATA_DIR, { recursive: true })
+        appendFileSync(join(DATA_DIR, 'update-log.jsonl'), JSON.stringify(Object.assign({ ts: Date.now(), backend: 'host' }, entry)) + '\n')
+      } catch (err) { /* 诊断日志失败不影响更新 */ }
+    }
+    function detectHostUpdateRoute() {
       if (hostUpdateProbe) return hostUpdateProbe
       const probe = Promise.resolve().then(function () {
         return resolveDshUpdateRoute(ctx, PACKAGE_NAME)
       }).then(function (route) {
-        hostManagedUpdate = route && route.backend === 'host'
         // 服务尚未就绪时不要永久缓存「旧宿主」结论；下一次状态读取再探。
         const transient = route && route.backend === 'self'
           && (route.reason === 'host-update-api-unavailable' || route.reason === 'host-inventory-failed' || route.reason === 'bundle-not-listed')
         if (transient) hostUpdateProbe = null
-        return hostManagedUpdate
-      }).catch(function () { hostUpdateProbe = null; return false })
+        return route || null
+      }).catch(function () { hostUpdateProbe = null; return null })
       hostUpdateProbe = probe
       return probe
+    }
+    function detectHostManagedUpdate() {
+      return detectHostUpdateRoute().then(function (route) { return !!(route && route.backend === 'host') })
+    }
+    // 官方自动更新适配：registry 安装只让 DSH 自己算版本、校验兼容性、卸载重装与失败恢复；
+    // 本插件只负责定时触发（listVersions → updateBundle），不再自己替换文件。
+    // 需要重启的重启生效；HMR 生效时宿主会直接装好并重新加载。
+    function runHostAutoUpdateCycle(route) {
+      const before = selfUpdater ? selfUpdater.getState() : null
+      const running = before ? before.runningVersion : packageVersion()
+      if (packageVersion() !== running) return Promise.resolve({ handled: true, installed: false, skipped: 'restart-required' })
+      const autoInstall = !before || before.autoUpdate !== false
+      return autoUpdateThroughDshHost(ctx, PACKAGE_NAME, {
+        route: route,
+        runningVersion: running,
+        autoInstall: autoInstall,
+        requestId: randomUUID(),
+      }).then(function (result) {
+        if (!result || result.handled !== true) return result
+        if (result.listed && result.listed.status !== 'listed') {
+          appendHostUpdateLog({ event: 'host-check-failed', problem: result.listed.problem || 'unknown', reason: result.listed.reason || '' })
+          return result
+        }
+        if (result.installed === true) {
+          appendHostUpdateLog({ event: 'host-updated', version: result.latest, application: result.result && result.result.application })
+        } else if (result.result && result.result.ok !== true) {
+          appendHostUpdateLog({ event: 'host-update-failed', version: result.latest, error: result.result.error || result.result.application || 'failed' })
+        } else if (result.available === true && autoInstall === false) {
+          appendHostUpdateLog({ event: 'host-update-available', version: result.latest, mode: 'manual' })
+        }
+        return result
+      }).catch(function (error) {
+        appendHostUpdateLog({ event: 'host-update-failed', version: null, error: error && error.message ? error.message : String(error) })
+        return { handled: true, installed: false, available: false, failed: true }
+      })
     }
     if (SELF_UPDATE_ENABLED) {
       selfUpdater = createSelfUpdater({
@@ -3376,13 +3415,23 @@ export default {
         const tick = function () {
           if (disposed || updatePageVisited) return
           let failedCheck = false
-          detectHostManagedUpdate().then(function (managed) {
-            if (disposed || managed || updatePageVisited) return null
+          detectHostUpdateRoute().then(function (route) {
+            if (disposed || updatePageVisited) return null
+            // 宿主能管 registry 安装：定时检查 + 按模式自动/手动可用，但安装永远交给宿主。
+            if (route && route.backend === 'host') {
+              if (route.strategy !== 'registry') return null
+              return runHostAutoUpdateCycle(route).then(function (result) {
+                if (!result || result.failed === true) failedCheck = true
+                else if (result.listed && result.listed.status !== 'listed') failedCheck = true
+                else if (result.result && result.result.ok !== true) failedCheck = true
+              })
+            }
+            // 旧宿主 / GitHub 分支等宿主不能管的安装：继续走原来的兜底自更新。
             return selfUpdater.run().then(function (state) {
               if (state && state.latest === null) failedCheck = true
             })
           }).catch(function () { failedCheck = true }).then(function () {
-            if (disposed || updatePageVisited || hostManagedUpdate) return
+            if (disposed || updatePageVisited) return
             if (SELF_UPDATE_INTERVAL_MS <= 0) return
             arm(failedCheck ? Math.min(SELF_UPDATE_DEFAULT_RETRY_MS, SELF_UPDATE_INTERVAL_MS) : SELF_UPDATE_INTERVAL_MS)
           })
@@ -3460,6 +3509,7 @@ export default {
       return Object.assign({}, state, {
         latest: latest,
         managedByHost: managedByHost,
+        rollbackSupported: !managedByHost,
         disabled: state.disabled === true || managedByHost,
         diskVersion: current,
         available: !!latest && compareSemver(latest, current) > 0,
