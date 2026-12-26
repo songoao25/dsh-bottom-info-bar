@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.45.1](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.45.0...v1.45.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* prefer host-managed updates and vendor hardened update kit ([#413](https://github.com/songoao25/dsh-bottom-info-bar/issues/413)) ([50068db](https://github.com/songoao25/dsh-bottom-info-bar/commit/50068db318b227b9841f809d7dc30f24ff87afda))
+
 ## [1.45.0](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.44.0...v1.45.0) (2026-12-26)
 
 
