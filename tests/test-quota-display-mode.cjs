@@ -217,7 +217,7 @@ const sectionOn = function (fields) {
   });
 };
 check('④ 三个窗口字段全开 → 整区渲染', (function () {
-  const section = sectionOn(['subWindow5h', 'subWindowWeek', 'subWindowMonth']);
+  const section = sectionOn(['subWindow5h', 'subWindowDay', 'subWindowWeek', 'subWindowMonth']);
   return !!section && section.type === 'section';
 })(), true);
 check('④ 仅周窗口开启 → 整区仍渲染', (function () {
@@ -225,9 +225,9 @@ check('④ 仅周窗口开启 → 整区仍渲染', (function () {
   return !!section && section.type === 'section';
 })(), true);
 check('④ 三个窗口字段全关 → 整区隐藏（与其它设置区显隐规则一致）', sectionOn([]), null);
-check('④ 显隐判定只认这三个窗口字段（subWindow5h / subWindowWeek / subWindowMonth）', (function () {
+check('④ 显隐判定只认这四个窗口字段（subWindow5h / subWindowDay / subWindowWeek / subWindowMonth）', (function () {
   const body = extractFunctionFrom(clientSrc, 'bibSetQuotaDisplaySection');
-  return body.indexOf("['subWindow5h', 'subWindowWeek', 'subWindowMonth']") !== -1;
+  return body.indexOf("['subWindow5h', 'subWindowDay', 'subWindowWeek', 'subWindowMonth']") !== -1;
 })(), true);
 // 2026-11-12：这一区回归一级卡头（与其他区块同一层级）——标题 id 由 bibSetCardHeader 的
 // titleId 承载，section 的 aria-labelledby 指向同一 id；说明走卡头 desc（原生分支另有

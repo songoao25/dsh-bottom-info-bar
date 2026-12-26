@@ -3,7 +3,7 @@
 // v1.7：新增小米 MiMo Token Plan 三集群（月度 Credits 额度窗）
 // v1.16.0：新增 MiniMax（海螺）Token Plan 双站点（Global minimax / CN minimax-cn，5 小时 + 周窗口）
 // v1.22.0：新增阿里 Token Plan 中国站/国际站（百炼 Credits 订阅，月度窗口）与 Kimi For Coding（5 小时 + 周窗口）
-export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'dsh-opencode-go', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'qwen-token-plan-team', 'qwen-token-plan-team-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass', 'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl', 'zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'ollama', 'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter', 'vercel-ai-gateway', 'fireworks-nexus', 'nexus', 'mistral', 'github-copilot', 'v0', 'qoder', 'qoder-cn', 'cursor', 'trae', 'codebuddy', 'workbuddy', 'workbuddy-global', 'scnet', 'scnet-token-plan', 'longcat', 'jetbrains-ai', 'zed', 'windsurf', 'devin', 'augment', 'antigravity', 'perplexity', 'google', 'qianfan', 'baidu-qianfan', 'sensenova-token-plan', 'comate', 'meta', 'ctyun']
+export const SUBSCRIPTION_PROVIDERS = ['codex', 'chatgpt', 'chatgpt-siwc', 'opencode-go', 'opencode', 'dsh-opencode-go', 'openai-codex', 'zai', 'zai-coding-cn', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'xiaomi-token-plan-ams', 'command', 'command-code', 'minimax', 'minimax-cn', 'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn', 'qwen-token-plan-team', 'qwen-token-plan-team-cn', 'kimi-coding', 'openkodo', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass', 'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl', 'zenmux', 'nanogpt', 'synthetic', 'morph', 'morphllm', 'ollama-cloud', 'ollama', 'new-api', 'one-api', 'sub2api', 'packycode', 'packyapi', 'anyrouter', 'agentrouter', 'vercel-ai-gateway', 'fireworks-nexus', 'nexus', 'mistral', 'github-copilot', 'v0', 'qoder', 'qoder-cn', 'cursor', 'trae', 'codebuddy', 'workbuddy', 'workbuddy-global', 'scnet', 'scnet-token-plan', 'longcat', 'jetbrains-ai', 'zed', 'windsurf', 'devin', 'augment', 'antigravity', 'perplexity', 'google', 'qianfan', 'baidu-qianfan', 'sensenova-token-plan', 'comate', 'meta', 'ctyun']
 // 云账单 provider 集合：这些 provider 走"账单型"显示（本月真实花费 / 预算%），与余额型/额度型互斥（FR-14）
 export const BILLING_PROVIDERS = ['together', 'fireworks', 'amazon-bedrock', 'cloudflare-ai-gateway', 'cloudflare-workers-ai', 'huggingface', 'openai', 'anthropic', 'xai', 'baseten', 'qiniu', 'groq', 'replit', 'azure-openai-responses']
 
@@ -314,6 +314,24 @@ export const CREDENTIAL_CATALOG = [
       { ref: 'MISTRAL_API_KEY', inline: false },
     ],
     detectRefs: ['MISTRAL_API_KEY'],
+  },
+  {
+    id: 'morph',
+    label: 'Morph',
+    mode: 'subscription',
+    providers: ['morph', 'morphllm'],
+    official: true,
+    verification: 'third-party',
+    // Morph Ultra 订阅（$200/月，日额度窗口）：官方只读用量接口
+    // GET api.morphllm.com/api/v1/account/usage（docs.morphllm.com，
+    // 2026-12-02 更新）以 Bearer 推理 Key 读 ultraDailyAllowance
+    // {date,limit,spent,resetsAt}（USD，API 标价口径）；Ultra 不覆盖
+    // 该 Key 或无日限额时为 null，按无套餐明确提示。推理 Key 本身可查，
+    // 不重复输入。
+    credentials: [
+      { ref: 'MORPH_API_KEY', inline: false },
+    ],
+    detectRefs: ['MORPH_API_KEY'],
   },
   {
     id: 'codex',
@@ -1056,7 +1074,7 @@ export const PROVIDER_DEFAULT_CURRENCY = {
   'qwen-token-plan': 'USD', 'qwen-token-plan-individual': 'USD', 'together': 'USD', 'openkodo': 'USD',
   'clinebot': 'USD', 'clinepass': 'USD', 'cline-pass': 'USD', 'stepfun-plan-intl': 'USD',
   'vercel-ai-gateway': 'USD', 'xai': 'USD', 'fireworks-nexus': 'USD', 'nexus': 'USD',
-  'zenmux': 'USD', 'nanogpt': 'USD', 'synthetic': 'USD', 'ollama-cloud': 'USD', 'ollama': 'USD',
+  'zenmux': 'USD', 'nanogpt': 'USD', 'synthetic': 'USD', 'morph': 'USD', 'morphllm': 'USD', 'ollama-cloud': 'USD', 'ollama': 'USD',
   'new-api': 'USD', 'one-api': 'USD', 'sub2api': 'USD', 'packycode': 'CNY', 'packyapi': 'CNY',
   'anyrouter': 'USD', 'agentrouter': 'USD',
   'qianfan': 'CNY', 'baidu-qianfan': 'CNY', 'xfyun-coding': 'CNY', 'xfyun-token': 'CNY',
@@ -1202,6 +1220,10 @@ export const PROVIDER_IDENTITY = {
   'zenmux': { account: 'zenmux', subscription: 'zenmux', billing: null },
   'nanogpt': { account: 'nanogpt', subscription: 'nanogpt', billing: null },
   'synthetic': { account: 'synthetic', subscription: 'synthetic', billing: null },
+  // Morph Ultra：官方 account/usage 接口读日额度窗口（ultraDailyAllowance），
+  // morphllm 为手写别名，归同一账户与订阅源。
+  'morph': { account: 'morph', subscription: 'morph', billing: null },
+  'morphllm': { account: 'morph', subscription: 'morph', billing: null },
   'ollama-cloud': { account: 'ollama-cloud', subscription: 'ollama-cloud', billing: null },
   'ollama': { account: 'ollama-cloud', subscription: 'ollama-cloud', billing: null },
   'new-api': { account: 'custom-gateway', subscription: 'custom-gateway', billing: null },
@@ -1375,6 +1397,7 @@ export const FIELD_REGISTRY = [
   // ---------- 插件信息 · 订阅制（subscription） ----------
   { id: 'expiry', label: "field.expiry.label", group: 'plugin', section: 'subscription', colorKind: 'inherit', note: "field.expiry.note" },
   { id: 'subWindow5h', label: "field.subWindow5h.label", group: 'plugin', section: 'subscription', colorKind: 'inherit', note: "field.subWindow5h.note" },
+  { id: 'subWindowDay', label: "field.subWindowDay.label", group: 'plugin', section: 'subscription', colorKind: 'inherit', note: "field.subWindowDay.note" },
   { id: 'subWindowWeek', label: "field.subWindowWeek.label", group: 'plugin', section: 'subscription', colorKind: 'inherit', note: "field.subWindowWeek.note" },
   { id: 'subWindowMonth', label: "field.subWindowMonth.label", group: 'plugin', section: 'subscription', colorKind: 'inherit', note: "field.subWindowMonth.note" },
   { id: 'resetCountdown', label: "field.resetCountdown.label", group: 'plugin', section: 'subscription', colorKind: 'inherit', note: "field.resetCountdown.note" },
@@ -1442,7 +1465,7 @@ export const FIELD_MODES = {
   // 两组不会同时渲染：原生入口探测结果决定用哪一组（见 client-bundle 的 nativePills）。
   native: ['nativeActivity', 'nativeUsage', 'turnsSteps', 'llmTime', 'toolTime', 'avgTTFT', 'outputSpeed', 'cacheHit', 'tokensIO'],
   balance: ['customText', 'anchorGroup', 'mainTime', 'worldTime', 'unmapped', 'noKeyHint', 'balance', 'balanceError', 'period', 'countdown', 'sessionCost', 'todaySpend', 'last30dSpend', 'usageError'],
-  subscription: ['customText', 'subServiceGroup', 'mainTime', 'worldTime', 'expiry', 'subWindow5h', 'subWindowWeek', 'subWindowMonth', 'resetCountdown', 'subBalance', 'sessionCost', 'todaySpend', 'last30dSpend'],
+  subscription: ['customText', 'subServiceGroup', 'mainTime', 'worldTime', 'expiry', 'subWindow5h', 'subWindowDay', 'subWindowWeek', 'subWindowMonth', 'resetCountdown', 'subBalance', 'sessionCost', 'todaySpend', 'last30dSpend'],
   billing: ['customText', 'billingServiceGroup', 'mainTime', 'worldTime', 'billingSpend', 'budget', 'freeQuota'],
   // 公共尾部（提醒 + 圆环）三种模式共用。提醒（refreshFailure/persistWarning/updateNotice/
   // updateFailure）没有用户开关 —— 显隐只由各自的数据条件决定（2026-11-12 起移除提醒开关组）。

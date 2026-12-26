@@ -127,7 +127,7 @@ check('分组：原生组 = 新宿主两个按钮开关 + 旧宿主七个统计�
 check('分组：上下文圆环归入插件组（它住在主行，两种模式都可见）',
   FIELD_REGISTRY.find((f) => f.id === 'contextUsage').group === 'plugin', true);
 check('分组：提醒组已移除（不再有任何字段归 notice）', FIELD_REGISTRY.every((f) => f.group !== 'notice'), true);
-check('分组：插件组 22 条（21 条插件字段 + 接管过来的上下文圆环），且没有字段落在三组之外', FIELD_REGISTRY.filter((f) => f.group === 'plugin').length === 22
+check('分组：插件组 23 条（22 条插件字段 + 接管过来的上下文圆环），且没有字段落在三组之外', FIELD_REGISTRY.filter((f) => f.group === 'plugin').length === 23
   && FIELD_REGISTRY.every((f) => FIELD_GROUP_ORDER.includes(f.group)), true);
 check('分组：两组都有分工说明文案，且原生组说明点名「完整模式」（开关与模式的关系只讲一次，不设模式开关）',
   ['group.native.desc', 'group.plugin.desc'].every((key) => typeof t(key) === 'string' && t(key).length > 0)

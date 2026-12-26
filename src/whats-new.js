@@ -19,6 +19,13 @@ export const WHATS_NEW_TTL_MS = 7 * 24 * 3600 * 1000
 // 新增服务商适配 / 大版本时在这里加一条，minVersion 写该功能首次发布的版本。
 export const WHATS_NEW_ENTRIES = [
   {
+    id: 'morph-ultra',
+    minVersion: '1.45.0',
+    kind: 'provider',
+    date: '2026-12-26',
+    title: { zh: '新增 Morph Ultra 用量', en: 'Morph Ultra usage added' },
+  },
+  {
     id: 'atlas-cloud',
     minVersion: '1.44.0',
     kind: 'provider',

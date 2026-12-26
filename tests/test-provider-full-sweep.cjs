@@ -31,7 +31,7 @@ function extractFn(name) {
   return eval('(' + hostSrc.slice(start, i + 1) + ')')
 }
 
-const WINDOW_LABELS = { five_hour: '5 小时', seven_day: '周', monthly: '月' }
+const WINDOW_LABELS = { five_hour: '5 小时', daily: '日', seven_day: '周', monthly: '月' }
 const parseFiniteNonNegativeAmount = extractFn('parseFiniteNonNegativeAmount')
 const parsePercent = extractFn('parsePercent')
 const normalizeResetAt = extractFn('normalizeResetAt')
@@ -58,6 +58,7 @@ const parseFireworksNexusUsage = extractFn('parseFireworksNexusUsage')
 const MISTRAL_PLAN_NAMES = { FREE: 'Mistral Free', INDIVIDUAL: 'Mistral Individual', EDU: 'Mistral EDU', TEAM: 'Mistral Team' }
 const parseMistralUsage = extractFn('parseMistralUsage')
 const parseAtlasCloudBalance = extractFn('parseAtlasCloudBalance')
+const parseMorphUsage = extractFn('parseMorphUsage')
 
 let pass = 0
 let fail = 0
@@ -367,8 +368,46 @@ for (let bonus = 0; bonus <= 100; bonus += 3.7) {
 }
 check('属性：Atlas 金额恒 ≥0 且 granted 随 bonus 单调不减', atlasPropertyOk, true)
 
+// ---------- Morph Ultra 日额度（官方 account/usage 字段） ----------
+const morph = parseMorphUsage({
+  account: 'personal', currency: 'USD',
+  start: '2026-12-26T00:00:00Z', end: '2026-12-27T00:00:00Z',
+  total: { spend: 21, requests: 10, inputTokens: 1000, cachedInputTokens: 200, outputTokens: 300 },
+  days: [], models: [],
+  ultraDailyAllowance: { date: '2026-12-26', limit: 70, spent: 21, resetsAt: '2026-12-27T00:00:00Z' },
+}, WINDOW_LABELS)
+check('Morph 日窗口百分比 spent/limit', windowsOf(morph), [['daily', 30]])
+check('Morph 套餐名', morph.plan, 'Morph Ultra')
+check('Morph 剩余金额 limit-spent', [morph.balance, morph.balanceCurrency], [49, 'USD'])
+check('Morph resetsAt 用官方值', morph.windows[0].resetsAt, Date.parse('2026-12-27T00:00:00Z'))
+const morphOver = parseMorphUsage({ currency: 'USD', ultraDailyAllowance: { limit: 70, spent: 91, resetsAt: '2026-12-27T00:00:00Z' } }, WINDOW_LABELS)
+check('Morph spent>limit 百分比钳 100 不溢出', windowsOf(morphOver), [['daily', 100]])
+check('Morph spent>limit 剩余下限 0', morphOver.balance, 0)
+const morphNoPlan = parseMorphUsage({ currency: 'USD', ultraDailyAllowance: null }, WINDOW_LABELS)
+check('Morph allowance=null 走 noPlan 不显示假 0%', [morphNoPlan.windows.length, morphNoPlan.noPlan], [0, true])
+check('Morph limit=0 返回 null 保留旧快照', parseMorphUsage({ currency: 'USD', ultraDailyAllowance: { limit: 0, spent: 0 } }, WINDOW_LABELS), null)
+check('Morph limit 缺失返回 null', parseMorphUsage({ currency: 'USD', ultraDailyAllowance: { spent: 1 } }, WINDOW_LABELS), null)
+check('Morph limit 非数字返回 null', parseMorphUsage({ currency: 'USD', ultraDailyAllowance: { limit: 'abc', spent: 1 } }, WINDOW_LABELS), null)
+check('Morph spent 缺失返回 null', parseMorphUsage({ currency: 'USD', ultraDailyAllowance: { limit: 70 } }, WINDOW_LABELS), null)
+check('Morph spent 负数返回 null', parseMorphUsage({ currency: 'USD', ultraDailyAllowance: { limit: 70, spent: -1 } }, WINDOW_LABELS), null)
+check('Morph spent 非数字返回 null', parseMorphUsage({ currency: 'USD', ultraDailyAllowance: { limit: 70, spent: 'x' } }, WINDOW_LABELS), null)
+check('Morph 异币种不冒充 USD 返回 null', parseMorphUsage({ currency: 'CNY', ultraDailyAllowance: { limit: 70, spent: 7 } }, WINDOW_LABELS), null)
+check('Morph currency 缺失返回 null', parseMorphUsage({ ultraDailyAllowance: { limit: 70, spent: 7 } }, WINDOW_LABELS), null)
+check('Morph allowance 字段缺失返回 null', parseMorphUsage({ currency: 'USD' }, WINDOW_LABELS), null)
+check('Morph 垃圾响应 null', parseMorphUsage({ hello: 1 }, WINDOW_LABELS), null)
+check('Morph resetsAt 缺失不编倒计时', parseMorphUsage({ currency: 'USD', ultraDailyAllowance: { limit: 70, spent: 7 } }, WINDOW_LABELS).windows[0].resetsAt, null)
+let morphPropertyOk = true
+let morphPrev = -1
+for (let spent = 0; spent <= 200; spent += 3.7) {
+  const parsed = parseMorphUsage({ currency: 'USD', ultraDailyAllowance: { limit: 70, spent: spent, resetsAt: '2026-12-27T00:00:00Z' } }, WINDOW_LABELS)
+  const pct = parsed && parsed.windows[0] && parsed.windows[0].usedPercent
+  if (pct == null || pct < 0 || pct > 100 || pct < morphPrev || parsed.balance < 0) morphPropertyOk = false
+  else morphPrev = pct
+}
+check('属性：Morph 百分比恒在 [0,100] 且 spent 单调时不减、剩余恒 ≥0', morphPropertyOk, true)
+
 // ---------- 登记一致性（constants 静态核对） ----------
-for (const id of ['zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'new-api', 'sub2api', 'packycode', 'qwen-token-plan-team', 'fireworks-nexus', 'nexus', 'mistral']) {
+for (const id of ['zenmux', 'nanogpt', 'synthetic', 'ollama-cloud', 'new-api', 'sub2api', 'packycode', 'qwen-token-plan-team', 'fireworks-nexus', 'nexus', 'mistral', 'morph', 'morphllm']) {
   check('订阅集合含 ' + id, constantsSrc.includes("'" + id + "'"), true)
 }
 for (const id of ['qianfan', 'xfyun-coding', 'sensenova-token-plan', 'jdcloud-token-plan', 'huaweicloud-maas', 'ctyun', 'youdao-zhiyun-token-plan', 'codebuddy', 'qoder-cn', 'cubence', 'rightcode', 'cursor', 'antigravity', 'devin', 'augment', 'jetbrains-ai', 'perplexity', 'kilo', 'venice', 'radius', 'meta', 'scnet', 'scnet-token-plan', 'longcat', 'modelscope', 'kwaikat', 'streamlake', 'opendesign', 'open-design', 'byteplus', 'byteplus-modelark']) {
@@ -378,7 +417,7 @@ for (const id of ['atlascloud', 'atlas-cloud']) {
   check('Atlas 身份登记含 ' + id + '（余额模式，不进订阅集合）',
     constantsSrc.includes("'" + id + "': { account: 'atlascloud', subscription: null, billing: null }"), true)
 }
-for (const ref of ['ZENMUX_MANAGEMENT_API_KEY', 'NANOGPT_API_KEY', 'SYNTHETIC_API_KEY', 'OLLAMA_API_KEY', 'CUSTOM_GATEWAY_BASE_URL', 'CUSTOM_GATEWAY_API_KEY', 'AI_GATEWAY_API_KEY', 'NEXUS_DSH_FIREWORKS_API_KEY', 'MISTRAL_API_KEY', 'ATLASCLOUD_API_KEY']) {
+for (const ref of ['ZENMUX_MANAGEMENT_API_KEY', 'NANOGPT_API_KEY', 'SYNTHETIC_API_KEY', 'OLLAMA_API_KEY', 'CUSTOM_GATEWAY_BASE_URL', 'CUSTOM_GATEWAY_API_KEY', 'AI_GATEWAY_API_KEY', 'NEXUS_DSH_FIREWORKS_API_KEY', 'MISTRAL_API_KEY', 'ATLASCLOUD_API_KEY', 'MORPH_API_KEY']) {
   check('凭据目录含 ' + ref, constantsSrc.includes(ref), true)
 }
 

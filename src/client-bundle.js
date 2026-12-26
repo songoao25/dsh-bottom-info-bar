@@ -591,11 +591,12 @@ function buildFieldColorCss() {
 }
 const FIELD_COLOR_CSS = buildFieldColorCss();
 // 订阅窗口元表（一个概念只允许一张表）：key → 字段 id / 排序优先级 / 完整标签字典键 / 紧凑缩写。
-// 三个窗口是三个独立字段，各自开关、各自着色，两种模式一视同仁；未知 key 走兜底（字段回 subWindow5h、标签回传进来的 label）。
+// 四个窗口是四个独立字段，各自开关、各自着色，两种模式一视同仁；未知 key 走兜底（字段回 subWindow5h、标签回传进来的 label）。
 const WINDOW_META = {
   five_hour: { field: 'subWindow5h', priority: 1, labelKey: 'host.hour', short: '5h' },
-  seven_day: { field: 'subWindowWeek', priority: 2, labelKey: 'ui.weekly', short: null },
-  monthly: { field: 'subWindowMonth', priority: 3, labelKey: 'ui.monthly', short: null },
+  daily: { field: 'subWindowDay', priority: 2, labelKey: 'ui.daily', short: null },
+  seven_day: { field: 'subWindowWeek', priority: 3, labelKey: 'ui.weekly', short: null },
+  monthly: { field: 'subWindowMonth', priority: 4, labelKey: 'ui.monthly', short: null },
 };
 function windowMeta(key) {
   return Object.hasOwn(WINDOW_META, key) ? WINDOW_META[key] : null;
@@ -2635,7 +2636,7 @@ function bibSetQuotaMode(props) {
 // 三个订阅窗口字段（5 小时 / 周 / 月）全关时整区隐藏，与其它设置区的显隐规则一致。
 const BIB_SET_QUOTA_MODE_ID = 'bib-set-quota-mode';
 function bibSetQuotaDisplaySection(props) {
-  const windowsOn = ['subWindow5h', 'subWindowWeek', 'subWindowMonth'].some(function (id) { return props.fieldOn(id); });
+  const windowsOn = ['subWindow5h', 'subWindowDay', 'subWindowWeek', 'subWindowMonth'].some(function (id) { return props.fieldOn(id); });
   if (!windowsOn) return null;
   const native = !!BIB_SET_NATIVE_SEGMENTED;
   const mode = normalizeQuotaDisplayMode(props.modeOf());
@@ -3427,8 +3428,8 @@ function bibSetDataCard(props) {
 // 不额外要求触屏或手机宽度：平板/大窗/鼠标仍是 DSH Go，尺寸差异交给 CSS 断点。
 // 控件全部自绘（开关 52×32 / 分段 36 / 按钮 44）；卡片玻璃面、卡内无分割线（行间 2、分组 24）。
 // 动作全部复用原设置页的同一批函数（rpc / 字段语义不变）。
-const BIB_GO_MINIMAL_FIELDS = ['contextUsage', 'balance', 'subBalance', 'subWindow5h', 'subWindowWeek', 'subWindowMonth', 'billingSpend'];
-const BIB_GO_ACCOUNT_FIELDS = ['anchorGroup', 'subServiceGroup', 'billingServiceGroup', 'balance', 'subBalance', 'subWindow5h', 'subWindowWeek', 'subWindowMonth', 'resetCountdown', 'expiry', 'billingSpend', 'budget', 'freeQuota'];
+const BIB_GO_MINIMAL_FIELDS = ['contextUsage', 'balance', 'subBalance', 'subWindow5h', 'subWindowDay', 'subWindowWeek', 'subWindowMonth', 'billingSpend'];
+const BIB_GO_ACCOUNT_FIELDS = ['anchorGroup', 'subServiceGroup', 'billingServiceGroup', 'balance', 'subBalance', 'subWindow5h', 'subWindowDay', 'subWindowWeek', 'subWindowMonth', 'resetCountdown', 'expiry', 'billingSpend', 'budget', 'freeQuota'];
 // 宽屏增量列（todaySpend / last30dSpend）与花费同组：只在卡片宽到装得下时出现，
 // 但开关在这里就得能关——用户不必猜「为什么宽屏多了一列」。
 const BIB_GO_COST_FIELDS = ['sessionCost', 'todaySpend', 'last30dSpend', 'period', 'countdown', 'contextUsage'];
@@ -5682,7 +5683,7 @@ module.exports = {
             if (i > 0) winNodes.push(' · ');
             const remaining = remainingPercent(w);
             const numberClass = remaining <= LOW_QUOTA_PERCENT ? 'bi-quota-low' : '';
-            // 每个窗口独立 data-field（subWindow5h/Week/Month），色变量按字段注入；「低」字标签保留
+            // 每个窗口独立 data-field（subWindow5h/Day/Week/Month），色变量按字段注入；「低」字标签保留
             winNodes.push(fieldSpan((windowMeta(w.key) || {}).field || 'subWindow5h', 'w' + i,
               metric(compactWindowLabel(w.key), quotaWindowPercent(w, windowMode) + '%', numberClass)));
             if (remaining <= LOW_QUOTA_PERCENT) winNodes.push(React.createElement('span', { key: 'low' + i, className: 'bi-low-status' }, t('ui.low')));
