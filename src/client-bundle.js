@@ -5467,7 +5467,7 @@ module.exports = {
         if (provider === 'qwen-token-plan' || provider === 'qwen-token-plan-cn' || provider === 'qwen-token-plan-individual' || provider === 'qwen-token-plan-individual-cn') return t('ui.qwenTokenPlan');
         if (provider === 'kimi-coding') return t('ui.kimiCoding');
         if (provider === 'openkodo') return 'OpenKodo';
-        if (provider === 'volcengine-ark' || provider === 'ark-agent-plan' || provider === 'ark-coding-plan') return 'Volcengine Ark';
+        if (provider === 'volcengine' || provider === 'volcengine-ark' || provider === 'ark-agent-plan' || provider === 'ark-coding-plan') return 'Volcengine Ark';
         if (provider === 'clinebot' || provider === 'clinepass' || provider === 'cline-pass') return 'ClinePass';
         if (provider === 'tokenhub-plan' || provider === 'tencent-tokenplan' || provider === 'tencent-token-plan') return 'Tencent Token Plan';
         if (provider === 'stepfun-plan' || provider === 'step-plan' || provider === 'stepfun-plan-intl') return 'StepFun Step Plan';

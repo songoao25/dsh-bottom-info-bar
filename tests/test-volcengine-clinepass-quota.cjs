@@ -155,9 +155,10 @@ for (const pct of [undefined, null, -5, 0, 0.5, 33.3, 100, 101, 1e9, '50', 'x', 
 check('属性：已用百分比恒在 [0,100] 整数或 null', propOk, true)
 
 // ---- 登记一致性 ----
-for (const pid of ['volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass']) {
+for (const pid of ['volcengine', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass']) {
   check('登记：SUBSCRIPTION_PROVIDERS 含 ' + pid, new RegExp("SUBSCRIPTION_PROVIDERS = \\[[^\\]]*'" + pid + "'").test(constantsSrc), true)
 }
+check('登记：火山方舟官方插件 volcengine 走 auto 源', constantsSrc.includes("'volcengine': { account: 'volcengine-ark', subscription: 'volcengine-ark', billing: null }"), true)
 check('登记：火山三源身份', constantsSrc.includes("'ark-agent-plan': { account: 'volcengine-ark', subscription: 'volcengine-agent', billing: null }")
   && constantsSrc.includes("'ark-coding-plan': { account: 'volcengine-ark', subscription: 'volcengine-coding', billing: null }")
   && constantsSrc.includes("'volcengine-ark': { account: 'volcengine-ark', subscription: 'volcengine-ark', billing: null }"), true)

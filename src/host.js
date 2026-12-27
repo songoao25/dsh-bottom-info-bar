@@ -7933,6 +7933,7 @@ export default {
       'qwen-token-plan-individual-cn': t('ui.qwenTokenPlan'),
       'kimi-coding': t('ui.kimiCoding'),
       openkodo: 'OpenKodo',
+      'volcengine': 'Volcengine Ark',
       'volcengine-ark': 'Volcengine Ark',
       'ark-agent-plan': 'Volcengine Ark',
       'ark-coding-plan': 'Volcengine Ark',
