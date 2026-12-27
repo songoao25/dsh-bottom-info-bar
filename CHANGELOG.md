@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.47.4](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.47.3...v1.47.4) (2026-12-27)
+
+
+### Bug Fixes
+
+* **host:** support renamed std:timer service on DSH 0.4 (closes [#427](https://github.com/songoao25/dsh-bottom-info-bar/issues/427)) ([#428](https://github.com/songoao25/dsh-bottom-info-bar/issues/428)) ([225a242](https://github.com/songoao25/dsh-bottom-info-bar/commit/225a242cbfb839cd0b41399195f345fbe0958b3d))
+
 ## [1.47.3](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.47.2...v1.47.3) (2026-12-27)
 
 
