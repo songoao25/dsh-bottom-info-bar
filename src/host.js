@@ -1,7 +1,7 @@
 // Bottom Info Bar（底部信息栏插件）— host half（静态 bundle 形态）
 // 业务：余额真实 API / 峰谷定价 / llm/stream 记账 / 会话聚合 / 显示名识别 / 订阅额度显示
 // RPC：webServer HTTP 路由（GET/POST /_dsh/dsh-bottom-info-bar/<method>，JSON 进出，宿主认证边界）
-// 依赖：inject ['credentials', 'timer']；可选服务 webServer / sessionController（按能力读取）
+// 依赖：inject ['credentials']；timer 服务按宿主版本可选注入（见 schedulePeriodicRefresh）
 // 记账持久化：追加账本 + 可恢复快照落盘 ~/.dsh/dsh-bottom-info-bar/（可用环境变量
 // DSH_BOTTOM_INFO_BAR_DATA_DIR 覆盖目录），重启/中断后真实累计花费不丢失。
 // 订阅额度：本插件只读令牌（~/.codex/auth.json / opencode auth.json）查询额度、仅作显示；
@@ -3302,7 +3302,10 @@ export const __settingsInternals = {
 // bundle 时无需以卸载为代价，也不会丢失历史账单。
 
 export default {
-  inject: ['credentials', 'timer'],
+  // timer 不写进顶层 inject：DSH 0.4.0-alpha.2 起服务名从 'timer' 改为
+  // 'std:timer'，顶层写死任一名字都会让另一代宿主等不到服务、插件不激活
+  // （Issue #427）。定时刷新改走可选注入，两个名字谁先就绪用谁。
+  inject: ['credentials'],
   apply(ctx) {
     const t = hostLocale.createHostTranslator(ctx);
     // 窗口标签：在 apply 内部按当前语言偏好重新计算（模块顶层 WINDOW_LABELS 仅作安全兜底）。
@@ -9475,7 +9478,6 @@ export default {
     if (cachedPricing) applyRemotePricingEntries(cachedPricing);
     backfillUnpricedRecords(); // 内置表已覆盖的部分先补算
     refreshRemotePricing('启动'); // 网络刷新异步进行；成功后内部会再次触发回填
-    ctx.interval(function () { refreshRemotePricing('定时'); }, REMOTE_PRICING_REFRESH_MS);
 
     // ---------- DSH Go 原生：插件二级页里的信息栏卡片 ----------
     // App 原生对话没有输入框下方的内联位；卡片挂在插件自己的二级页里（Plugins 按钮）。
@@ -9508,9 +9510,49 @@ export default {
     refreshActiveSubscriptions(); // 惰性：无客户端请求过订阅源则不发起网络请求
     refreshActiveBilling(); // v1.7：账单型同样惰性
     refreshActiveModelCatalog(); // M5：启动即拉一次 DSH 目录名（llm 缺失时静默回退，绝不崩溃）
-    ctx.interval(refreshAllBalances, 60000);
-    ctx.interval(refreshActiveSubscriptions, 60000);
-    ctx.interval(refreshActiveBilling, 60000); // v1.7
+
+    // ---------- 定时刷新（timer 服务双名兼容，Issue #427）----------
+    // DSH 0.4.0-alpha.2 起 timer 服务改名为 'std:timer'，旧宿主只有 'timer'。
+    // 顶层 inject 写死任一名字，另一代宿主就永远等不到服务、插件不激活。
+    // 这里用可选注入同时等两个名字：谁先就绪谁排程，periodicScheduled 保证
+    // 两代服务同时存在时也只排一份；都不存在时插件照常激活，只是没有定时刷新
+    // （启动即刷与按需刷新不受影响），不再整插件装不上。
+    let periodicScheduled = false;
+    const periodicDisposers = [];
+    function schedulePeriodic(intervalFn) {
+      if (periodicScheduled || typeof intervalFn !== 'function') return false;
+      periodicScheduled = true;
+      const jobs = [
+        [function () { refreshRemotePricing('定时'); }, REMOTE_PRICING_REFRESH_MS],
+        [refreshAllBalances, 60000],
+        [refreshActiveSubscriptions, 60000],
+        [refreshActiveBilling, 60000],
+      ];
+      for (const [fn, ms] of jobs) {
+        try {
+          const dispose = intervalFn(fn, ms);
+          if (typeof dispose === 'function') periodicDisposers.push(dispose);
+        } catch (err) { /* 单个定时器排不上不影响其余刷新与插件激活 */ }
+      }
+      return true;
+    }
+    let timerCallbackSeen = false;
+    function onTimerReady(timerCtx) {
+      timerCallbackSeen = true;
+      try { schedulePeriodic(timerCtx && timerCtx.interval); } catch (err) { /* 同上 */ }
+    }
+    if (ctx && typeof ctx.inject === 'function') {
+      for (const serviceName of ['std:timer', 'timer']) {
+        try { ctx.inject([serviceName], onTimerReady); } catch (err) { /* 该名字在此宿主不可注入时等另一个 */ }
+      }
+      // 回调已触发但没带 interval 的宿主/测试替身：退回主 ctx 的 interval。
+      // 回调还没触发时不碰 ctx.interval——未声明注入时读它可能抛 without inject。
+      if (!periodicScheduled && timerCallbackSeen) {
+        try { schedulePeriodic(ctx.interval); } catch (err) { /* 无定时刷新，插件照常运行 */ }
+      }
+    } else {
+      try { schedulePeriodic(ctx && ctx.interval); } catch (err) { /* 同上 */ }
+    }
 
     // Every bill is already durable. Disposal closes storage; only an explicit settings action clears data.
     // 清理函数是异步的：账本在 worker 线程里，先冲刷并关闭 worker 再放行宿主卸载/退出。
@@ -9518,6 +9560,9 @@ export default {
       if (disposed) return;
       disposed = true;
       try { startupTrace.dispose() } catch (err) { /* 诊断定时器清理失败不影响卸载 */ }
+      for (const dispose of periodicDisposers.splice(0)) {
+        try { dispose(); } catch (err) { /* 定时器已随宿主回收时重复清理无害 */ }
+      }
       if (ledgerClient) { try { await ledgerClient.close() } catch (err) { /* 关闭失败不影响卸载 */ } }
       ledger = null;
     };
