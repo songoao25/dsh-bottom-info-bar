@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { CREDENTIAL_CATALOG, SUBSCRIPTION_PROVIDERS } from '../src/constants.js'
+import { CREDENTIAL_CATALOG, PROVIDER_DEFAULT_CURRENCY, SUBSCRIPTION_PROVIDERS } from '../src/constants.js'
 import { accountForProvider, providerIdentityFor } from '../src/accounting.js'
 
 let pass = 0
@@ -28,6 +28,9 @@ await check('volcengine 在订阅 provider 集合中', () => {
 await check('volcengine-ark 凭据目录覆盖 volcengine', () => {
   const entry = CREDENTIAL_CATALOG.find((item) => item.id === 'volcengine-ark')
   assert.ok(entry && entry.providers.includes('volcengine'))
+})
+await check('volcengine 账本币种显式登记为 CNY', () => {
+  assert.equal(PROVIDER_DEFAULT_CURRENCY.volcengine, 'CNY')
 })
 await check('volcengine 花费并入火山方舟账户、走通用 auto 订阅源', () => {
   assert.deepEqual(providerIdentityFor('volcengine'), { account: 'volcengine-ark', subscription: 'volcengine-ark', billing: null })
@@ -83,6 +86,7 @@ function makeHarness(options = {}) {
   }
   globalThis.fetch = async (url, init) => {
     captured.fetchCalls.push({ url: String(url), init })
+    if (typeof options.fetchResponse === 'function') return options.fetchResponse(String(url))
     return options.fetchResponse ? options.fetchResponse : { ok: false, status: 500, json: async () => ({}) }
   }
   const dispose = plugin.apply(ctx)
@@ -151,6 +155,35 @@ try {
       assert.equal(usageFetches.length, 1)
       assert.ok(usageFetches[0].init.headers.Authorization.includes('Credential=AKLT-TEST/'))
       assert.deepEqual(captured.credentialRefs.slice(0, 2).sort(), ['VOLC_ACCESS_KEY', 'VOLC_SECRET_KEY'])
+    } finally { dispose() }
+  })
+
+  await check('volcengine 无 Agent Plan 时回落 Coding Plan 三窗口', async () => {
+    const codingResponse = {
+      ResponseMetadata: { RequestId: 'req-test-coding', Action: 'GetCodingPlanUsage' },
+      Result: {
+        Status: 'Running',
+        QuotaUsage: [
+          { Level: 'session', Percent: 10, ResetTimestamp: 1797500000 },
+          { Level: 'weekly', Percent: 20, ResetTimestamp: 1798000000 },
+          { Level: 'monthly', Percent: 30, ResetTimestamp: 1799000000 },
+        ],
+      },
+    }
+    const { captured, dispose } = makeHarness({
+      credentials: { VOLC_ACCESS_KEY: 'AKLT-TEST', VOLC_SECRET_KEY: 'secret-test' },
+      fetchResponse: (url) => url.includes('Action=GetAFPUsage')
+        ? { ok: true, status: 200, json: async () => ({ Result: { AFPFiveHour: { Quota: 0, Used: 0, Percent: 0 } } }) }
+        : { ok: true, status: 200, json: async () => codingResponse },
+    })
+    try {
+      const r = await invoke(captured.route, 'getSubscriptionSnapshot', selection)
+      assert.equal(r.status, 200)
+      assert.equal(r.payload.error, null)
+      assert.equal(r.payload.plan, 'Volcengine Ark Coding Plan')
+      assert.deepEqual(r.payload.windows.map((w) => [w.key, w.usedPercent]), [['five_hour', 10], ['seven_day', 20], ['monthly', 30]])
+      assert.equal(captured.fetchCalls.filter((entry) => entry.url.includes('Action=GetAFPUsage')).length, 1)
+      assert.equal(captured.fetchCalls.filter((entry) => entry.url.includes('Action=GetCodingPlanUsage')).length, 1)
     } finally { dispose() }
   })
 } finally {

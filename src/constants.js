@@ -1063,7 +1063,7 @@ export const DSH_PRESET_PROVIDERS = [
 export const PROVIDER_DEFAULT_CURRENCY = {
   'deepseek': 'CNY', 'deepseek-official': 'CNY', 'moonshotai-cn': 'CNY', 'stepfun': 'CNY',
   'xiaomi': 'CNY', 'xiaomi-token-plan-cn': 'CNY', 'qwen-token-plan-cn': 'CNY', 'qwen-token-plan-individual-cn': 'CNY', 'minimax-cn': 'CNY',
-  'volcengine-ark': 'CNY', 'ark-agent-plan': 'CNY', 'ark-coding-plan': 'CNY',
+  'volcengine': 'CNY', 'volcengine-ark': 'CNY', 'ark-agent-plan': 'CNY', 'ark-coding-plan': 'CNY',
   'tokenhub-plan': 'CNY', 'tencent-tokenplan': 'CNY', 'tencent-token-plan': 'CNY',
   'stepfun-plan': 'CNY', 'step-plan': 'CNY',
   'ant-ling': 'USD', 'anthropic': 'USD', 'amazon-bedrock': 'USD', 'azure-openai-responses': 'USD',
