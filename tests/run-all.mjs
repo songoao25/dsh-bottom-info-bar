@@ -54,6 +54,7 @@ const cases = [
   ['test-kimi-coding-plan（Kimi For Coding：窗口解析/双站回退/多种凭据形态/失败降级）', ['tests/test-kimi-coding-plan.cjs'], join(root), process.execPath],
   ['test-openkodo-quota（OpenKodo：官方用量接口三窗口/百分比优先/无套餐降级/属性检查）', ['tests/test-openkodo-quota.cjs'], join(root), process.execPath],
   ['test-volcengine-clinepass-quota（火山方舟双套餐 AK/SK 签名向量/AFP·QuotaUsage 解析 + ClinePass 三窗口）', ['tests/test-volcengine-clinepass-quota.cjs'], join(root), process.execPath],
+  ['test-volcengine-plugin-provider（官方 dsh-volcengine-plugin 的 provider=volcengine 订阅识别与 auto 额度源）', ['tests/test-volcengine-plugin-provider.mjs'], join(root), process.execPath],
   ['test-tencent-token-plan（腾讯云 Token Plan 个人版 TC3 签名向量/双池加权合并/PackageStatus 降级）', ['tests/test-tencent-token-plan.cjs'], join(root), process.execPath],
   ['test-stepfun-step-plan（阶跃 Step Plan 官方用量接口 Credit 桶加权合并/旧窗口/无套餐降级/属性检查）', ['tests/test-stepfun-step-plan.cjs'], join(root), process.execPath],
   ['test-provider-full-sweep（2026-12-19 全量清仓 ZenMux/NanoGPT/Synthetic/Ollama Cloud/通用网关/MiniMax 新形态/Kimi 月窗/B 档登记）', ['tests/test-provider-full-sweep.cjs'], join(root), process.execPath],
