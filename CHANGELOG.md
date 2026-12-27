@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.47.5](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.47.4...v1.47.5) (2026-12-27)
+
+
+### Bug Fixes
+
+* **quota:** recognize ArkCLI Volcengine plan providers ([#431](https://github.com/songoao25/dsh-bottom-info-bar/issues/431)) ([34f626d](https://github.com/songoao25/dsh-bottom-info-bar/commit/34f626dc6e58eec86162583d964cca6786827903))
+
 ## [1.47.4](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.47.3...v1.47.4) (2026-12-27)
 
 
