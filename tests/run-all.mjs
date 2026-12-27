@@ -78,6 +78,7 @@ const cases = [
   ['test-ledger-download（真实HTTP认证/完整下载/大账兼容拒绝）', ['tests/test-ledger-download.mjs'], join(root), process.execPath],
   ['test-field-settings（v1.9 PR2 设置落盘/白名单/密度持久/双重置/configVersion）', ['tests/test-field-settings.mjs'], join(root), process.execPath],
   ['test-connection-compat（Issue #313 DSH 0.2.3 移除 requestRejection 后 RPC 不得 500）', ['tests/test-connection-compat.mjs'], join(root), process.execPath],
+  ['test-timer-service-compat（Issue #427 timer/std:timer 双名兼容，定时刷新只排一份）', ['tests/test-timer-service-compat.mjs'], join(root), process.execPath],
   ['test-field-config-client（v1.9 PR2 客户端过滤/零回归着色/注册表一致性）', ['tests/test-field-config-client.cjs'], join(root), process.execPath],
   ['test-field-sections（设置页小节：完整划分 / 文案成对 / 与 group 及显隐零耦合）', ['tests/test-field-sections.cjs'], join(root), process.execPath],
   ['test-desktop-today-spend（issue #341：桌面主行今天花费 / 开关 / 两密度 / 设置页）', ['tests/test-desktop-today-spend.cjs'], join(root), process.execPath],
