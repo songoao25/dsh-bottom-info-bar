@@ -108,6 +108,7 @@ dsh plugin --profile web add dsh-bottom-info-bar
 - **v0** 读 `GET https://api.v0.dev/v1/user/billing`。没有月度总额，或结转后剩余高于月度总额时，信息栏改显示剩余 credits。官方定价把这些 credits 按美元计。
 - **Qoder** 和 **Qoder CN** 走官方 CLI 的流程：先用个人访问令牌换 job token，再读套餐用量。两站账号不通。模型 Key 读不了。
 - **Fireworks Nexus** 要把 provider id 设成 `fireworks-nexus` 才显示。默认的 `fireworks` 用同一把 Key，显示的是平台账单。
+- **火山方舟** 接受自定义 provider `volcengine-ark`、`ark-agent-plan`、`ark-coding-plan`，官方 `dsh-volcengine-plugin` 的 `volcengine`，以及 ArkCLI 的 `arkcli-agent-plan`、`arkcli-agent-plan-team`、`arkcli-coding-plan`、`arkcli-coding-plan-team`。ArkCLI 的 Agent Plan 与 Coding Plan provider 会直接查询对应套餐的额度接口。
 - **网关**包括 PackyCode、AnyRouter、AgentRouter 和自建站点。Key 只发往你填的站点地址。
 - **TypeSafe** 用控制台 Cookie 读 `GET https://console.typesafe.ai/api/billing/overview`，显示 `billing.balance` 美元余额。模型 Key 读不了。没带会话时这个接口返回 401。
 - **Lovable** 走官方工作区接口。Business 或 Enterprise 的 Key 需要 `workspaces:read`，先列出工作区，再读 `GET /v1/workspaces/{id}/credits/balance` 的 `available_credits`。信息栏显示这些 credits。每日免费 credits 和美元钱包不计入。Key 能看到多个工作区时，不猜用哪一个。
