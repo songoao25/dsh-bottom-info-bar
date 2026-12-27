@@ -145,7 +145,9 @@ check('订阅 provider 集合配置正确', JSON.stringify(SUBSCRIPTION_PROVIDER
   'qwen-token-plan-cn', 'qwen-token-plan', 'qwen-token-plan-individual', 'qwen-token-plan-individual-cn',
   // 2026-12-19 全量清仓：Qwen Team 变体
   'qwen-token-plan-team', 'qwen-token-plan-team-cn', 'kimi-coding', 'openkodo',
-  'volcengine', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan', 'clinebot', 'clinepass', 'cline-pass',
+  'volcengine', 'volcengine-ark', 'ark-agent-plan', 'ark-coding-plan',
+  'arkcli-agent-plan', 'arkcli-agent-plan-team', 'arkcli-coding-plan', 'arkcli-coding-plan-team',
+  'clinebot', 'clinepass', 'cline-pass',
   'tokenhub-plan', 'tencent-tokenplan', 'tencent-token-plan', 'stepfun-plan', 'step-plan', 'stepfun-plan-intl',
   // 2026-12-19 全量清仓：ZenMux/NanoGPT/Synthetic/Ollama Cloud/通用网关
   'zenmux', 'nanogpt', 'synthetic', 'morph', 'morphllm', 'ollama-cloud', 'ollama',
