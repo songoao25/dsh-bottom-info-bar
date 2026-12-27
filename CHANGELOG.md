@@ -2,6 +2,13 @@
 
 本项目的版本记录遵循 Keep a Changelog 与 语义化版本。
 
+## [1.47.3](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.47.2...v1.47.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* **quota:** recognize dsh-volcengine-plugin provider ([#425](https://github.com/songoao25/dsh-bottom-info-bar/issues/425)) ([f98ccbc](https://github.com/songoao25/dsh-bottom-info-bar/commit/f98ccbc3c6ec3a63cf56cb6d0d65d1ca9b23c95e))
+
 ## [1.47.2](https://github.com/songoao25/dsh-bottom-info-bar/compare/v1.47.1...v1.47.2) (2026-12-26)
 
 
