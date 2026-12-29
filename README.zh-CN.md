@@ -263,7 +263,7 @@ Codex 要多说一句：它的数字窗口是通过 Codex 官方客户端使用�
 
 **反馈、建议与验证** [5643023](https://github.com/5643023) · [The-Iron-Axe](https://github.com/The-Iron-Axe) · [xuezhaoyu](https://github.com/xuezhaoyu) · [hu77baba-del](https://github.com/hu77baba-del) · [Vergil-long](https://github.com/Vergil-long) · [xiaijiangxue](https://github.com/xiaijiangxue) · [xsstomy](https://github.com/xsstomy) · [momusticks](https://github.com/momusticks) · [AUXUWA](https://github.com/AUXUWA) · [time1337qaq-jpg](https://github.com/time1337qaq-jpg) · [Amor-ai](https://github.com/Amor-ai) · [ddfrcsf-code](https://github.com/ddfrcsf-code) · [PuerJJJ](https://github.com/PuerJJJ) · [youjieze0](https://github.com/youjieze0) · [Superhero-king](https://github.com/Superhero-king) · [x1902016396-cell](https://github.com/x1902016396-cell) · [jt-at-home](https://github.com/jt-at-home) · [Chaos-ting](https://github.com/Chaos-ting) · [seudut](https://github.com/seudut) · [Attack825](https://github.com/Attack825) · [HisenWeb](https://github.com/HisenWeb) · [koebuta](https://github.com/koebuta) · [y18791604675-hue](https://github.com/y18791604675-hue)
 
-[贡献依据与记录](CONTRIBUTORS.md) · [贡献指南](CONTRIBUTING.md)
+[贡献依据与记录](CONTRIBUTORS.md) · [贡献指南及维护者与 Agent 规范](CONTRIBUTING.md#public-contribution-review-and-recognition)
 
 <!-- COMMUNITY-CREDITS:END -->
 
